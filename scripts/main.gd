@@ -1430,6 +1430,11 @@ func _confirm_kick() -> void:
 		dismiss_tad_card()
 	logic.press_space()
 	_sync_kick_audio(phase_before, forward_before)
+	# Space #3 is already flight before _process samples the phase, so the
+	# advance watcher never sees the change and the ball cam never arms.
+	var was_meter := phase_before == KickLogic.Phase.AIMING or phase_before == KickLogic.Phase.POWER or phase_before == KickLogic.Phase.ACCURACY
+	if was_meter and logic.phase == KickLogic.Phase.FLIGHT:
+		_on_kick_launched()
 	if logic.insured:
 		run.consume_insurance()
 	refresh_view()

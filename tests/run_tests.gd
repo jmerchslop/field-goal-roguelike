@@ -110,6 +110,7 @@ func _finish_live() -> void:
 	_check_pk2b_live()
 	_check_fx1_live()
 	_check_cam1_live()
+	_check_cam_after_pick()
 	_check_tw1_live()
 	_check_bl1_live()
 	_check_floodlights_live()
@@ -9018,6 +9019,150 @@ func _check_cam1_live() -> void:
 			check(str(watched["text"]).begins_with("WIDE"), "the aimed kick is wide, got %s" % watched["text"])
 		if str(item["name"]) == "DOINK":
 			check(str(watched["text"]) == "DOINK", "the post aim is a doink, got %s" % watched["text"])
+	options.ball_cam = kept_cam
+	game.free()
+
+
+func _cam_calm(game) -> void:
+	game.force_weather(RunLogic.CLEAR)
+	game.set_wind(0.0, 0.0)
+	game.run.spot_yards = 0.0
+	game.logic.start_lateral_yards = 0.0
+	game.logic.aim_base = 0.0
+	game.logic.aim_degrees = 0.0
+	game.logic.sync_tee()
+
+
+func _cam_load(game, special: String) -> void:
+	var kick_number: int = game.run.kick_number
+	game.run.special_kicks[kick_number] = special
+	game.run.rungs.erase(kick_number)
+	game.run.awaiting_rung = false
+	game.run.spot_yards = 0.0
+	game.load_current_kick()
+	_cam_calm(game)
+
+
+func _cam_player_lock(game, label: String) -> void:
+	game._unhandled_input(_space_key())
+	var guard := 0
+	while game.logic.phase == KickLogic.Phase.POWER and guard < 600:
+		if game.logic.windup_left <= 0.0 and game.logic.needle_angle <= MeterGauge.MAX_ANGLE + 1.5:
+			break
+		game._process(1.0 / 60.0)
+		guard += 1
+	check(game.logic.phase == KickLogic.Phase.POWER, "%s is on the power arc before the lock, phase %s" % [label, game.logic.phase])
+	game._unhandled_input(_space_key())
+	# A full-power press waits for this frame's step, then the arc is accuracy.
+	game._process(1.0 / 60.0)
+	guard = 0
+	while game.logic.phase == KickLogic.Phase.ACCURACY and absf(game.logic.needle) > 0.35 and guard < 600:
+		game._process(1.0 / 60.0)
+		guard += 1
+	check(game.logic.phase == KickLogic.Phase.ACCURACY, "%s is still on the accuracy arc before the lock, phase %s" % [label, game.logic.phase])
+	game._unhandled_input(_space_key())
+	check(game.logic.phase == KickLogic.Phase.FLIGHT, "%s launches into flight, phase %s" % [label, game.logic.phase])
+
+
+func _cam_assert_follow(game, label: String) -> void:
+	var earlier_cam := 0.0
+	var earlier_ball := 0.0
+	var saw := false
+	var guard := 0
+	while game.logic.phase == KickLogic.Phase.FLIGHT and guard < 240:
+		game._process(1.0 / 60.0)
+		guard += 1
+		if game.logic.flight_elapsed < 0.25:
+			continue
+		var ball_z: float = game._ball_position().z
+		var cam_z: float = game._camera.position.z
+		var rest_z: float = game.camera_rig(game.logic.kick_distance, game.logic.start_lateral_yards)["position"].z
+		if not saw:
+			earlier_cam = cam_z
+			earlier_ball = ball_z
+			saw = true
+			check(game.cam_started and game.cam_w > 0.5, "%s arms the ball cam in flight, started %s weight %s" % [label, game.cam_started, game.cam_w])
+			check(cam_z < rest_z - 0.5, "%s leaves the tee camera, cam %s rest %s" % [label, cam_z, rest_z])
+			continue
+		if game.logic.flight_elapsed > 0.7 and ball_z < earlier_ball - 1.0:
+			check(cam_z < earlier_cam - 1.0, "%s keeps tracking the ball, cam %s to %s, ball %s to %s" % [label, earlier_cam, cam_z, earlier_ball, ball_z])
+			return
+	check(false, "%s tracks the ball through the flight" % label)
+
+
+func _cam_finish_make(game) -> void:
+	var guard := 0
+	while game.logic.phase == KickLogic.Phase.FLIGHT and guard < 400:
+		game._process(1.0 / 60.0)
+		guard += 1
+	check(game.logic.phase == KickLogic.Phase.RESULT and game.logic.result_text == "GOOD", "kick 1 is a make, got %s" % game.logic.result_text)
+	guard = 0
+	while game.result_age < 1.4 and guard < 160:
+		game._process(1.0 / 60.0)
+		guard += 1
+	game._unhandled_input(_space_key())
+
+
+func _check_cam_after_pick() -> void:
+	var options: GameSettings = get_root().get_node("Settings")
+	if options.binds.is_empty():
+		options._fill_default_binds()
+	options.apply_binds()
+	var kept_cam := bool(options.ball_cam)
+	options.ball_cam = true
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = false
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.tad_card_done = true
+	game.tad_card_age = -1.0
+	_cam_load(game, "")
+	_cam_player_lock(game, "kick 1")
+	_cam_assert_follow(game, "kick 1")
+	_cam_finish_make(game)
+	check(game.run.awaiting_offer and not game.run.awaiting_rung, "kick 1 opens a normal offer")
+	var kick_before: int = game.run.kick_number
+	game._choose_card(0)
+	check(not game.run.awaiting_offer and game.run.kick_number == kick_before + 1 and game.logic.phase == KickLogic.Phase.AIMING, "the offer pick starts the next kick")
+	_cam_load(game, "")
+	_cam_player_lock(game, "after the offer")
+	_cam_assert_follow(game, "after a normal offer pick")
+	_cam_load(game, SpecialKicks.LONG_OR_SAFE)
+	check(game.run.awaiting_rung, "LONG OR SAFE is waiting")
+	var safe_yards: float = game.run.distance_yards()
+	game._pick_rung(0)
+	check(not game.run.awaiting_rung and str(game.run.rungs.get(game.run.kick_number, "")) == "safe" and near(game.logic.kick_distance, safe_yards), "SAFE keeps the kick yardage")
+	_cam_calm(game)
+	_cam_player_lock(game, "SAFE")
+	_cam_assert_follow(game, "after SAFE")
+	_cam_load(game, SpecialKicks.LONG_OR_SAFE)
+	game._pick_rung(1)
+	check(str(game.run.rungs.get(game.run.kick_number, "")) == "long" and near(game.logic.kick_distance, safe_yards + KickConstants.LONG_YARDS), "LONG adds the extra yards")
+	_cam_calm(game)
+	_cam_player_lock(game, "LONG")
+	_cam_assert_follow(game, "after LONG")
+	game.logic.phase = KickLogic.Phase.RESULT
+	game.logic.result_text = "BONUS RING"
+	game.logic.shanked = false
+	game.logic.perfect = false
+	game.run.kick_resolved = false
+	game.run.awaiting_offer = false
+	game.run.awaiting_rung = false
+	game.run.mulligans_left = 0
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.cam_started = false
+	game.cam_delay = 0.0
+	game.result_age = 2.0
+	game.settle_kick()
+	check(game.run.awaiting_offer and game.run.ring_offer_live, "the ring pick is up")
+	game._choose_card(0)
+	check(not game.run.awaiting_offer and game.logic.phase == KickLogic.Phase.AIMING, "the ring pick returns to the tee")
+	_cam_load(game, "")
+	_cam_player_lock(game, "after the ring")
+	_cam_assert_follow(game, "after a ring pick")
 	options.ball_cam = kept_cam
 	game.free()
 
