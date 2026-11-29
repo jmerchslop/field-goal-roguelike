@@ -58,7 +58,7 @@ func _draw() -> void:
 		_draw_rung_choice(run)
 	elif run.awaiting_offer:
 		_draw_offer(run)
-	elif run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN or run.phase == RunLogic.Phase.FAR:
+	elif game.end_screen_up():
 		_draw_end_screen(run)
 	_draw_trophy(run)
 	_draw_cash_belt(run)
@@ -1206,6 +1206,8 @@ func belt_tip_lines(id: String, locked: bool) -> PackedStringArray:
 func _draw_belt_tooltip() -> void:
 	if hover_belt < 0 or hover_belt >= belt_hits.size() or game == null:
 		return
+	if game.end_screen_up():
+		return
 	var run: RunLogic = game.run
 	if run.awaiting_offer or run.awaiting_rung or run.awaiting_shop or game.paused or game.selecting:
 		return
@@ -2214,47 +2216,162 @@ func _paint_centered(key: String, text: String, top: float, scale: int, shake: V
 	BitmapFonts.paint(self, key, text, Vector2(x, top + shake.y), scale, Color.WHITE)
 
 
+static func end_variant(phase: int, end_reason: String, kick_number: int, _run_mode: String) -> Dictionary:
+	if phase == RunLogic.Phase.WIN:
+		return {"title": "YOU WIN", "why": "ALL %d KICKS MADE" % RunTable.count(), "won": true}
+	if phase == RunLogic.Phase.FAR:
+		return {"title": "THATS FAR ENOUGH", "why": "ALL %d KICKS MADE" % RunTable.ENDLESS_KICKS, "won": true}
+	var why := "OUT OF ATTEMPTS ON KICK %d" % kick_number
+	if end_reason == "too_weak":
+		why = "TOO WEAK ON KICK %d" % kick_number
+	return {"title": "GAME OVER", "why": why, "won": false}
+
+
+static func end_headline_size(title: String) -> int:
+	var size := 44
+	while size > 28 and BitmapFonts.measure_px("callout", title, size) > 552:
+		size -= 2
+	return size
+
+
+static func end_kicker_text(name: String, run_mode: String, tad_level: int) -> String:
+	var text := name.to_upper().replace("-", " ")
+	if run_mode == "standard" and tad_level > 0:
+		text += "  TAD %d" % tad_level
+	return text
+
+
+static func end_kicker_size(text: String) -> int:
+	var size := 16
+	while size > 12 and BitmapFonts.measure_px("ui", text, size) > 372:
+		size -= 1
+	return size
+
+
+static func end_screen_rects(icon_count: int) -> Dictionary:
+	var icons: Array[Rect2] = []
+	var count := maxi(icon_count, 0)
+	var total := float(count) * 48.0 + float(maxi(count - 1, 0)) * 8.0
+	var left := 640.0 - total * 0.5
+	for i in count:
+		icons.append(Rect2(left + float(i) * 56.0, 464.0, 48.0, 48.0))
+	return {
+		"panel": Rect2(340, 136, 600, 504),
+		"play_again": Rect2(382, 548, 250, 52),
+		"main_menu": Rect2(648, 548, 250, 52),
+		"icons": icons,
+	}
+
+
+static func end_button_at(point: Vector2) -> int:
+	var rects: Dictionary = end_screen_rects(0)
+	if (rects["play_again"] as Rect2).has_point(point):
+		return 0
+	if (rects["main_menu"] as Rect2).has_point(point):
+		return 1
+	return -1
+
+
+func _end_items(run: RunLogic) -> Array:
+	var items: Array = []
+	if run.cleats_id != "":
+		items.append({"id": run.cleats_id, "rank": run.cleats_rank, "slot": Loadout.CLEATS})
+	if run.cleats2_id != "":
+		items.append({"id": run.cleats2_id, "rank": run.cleats2_rank, "slot": Loadout.CLEATS})
+	if run.helmet_id != "":
+		items.append({"id": run.helmet_id, "rank": run.helmet_rank, "slot": Loadout.HELMET})
+	if run.helmet2_id != "":
+		items.append({"id": run.helmet2_id, "rank": run.helmet2_rank, "slot": Loadout.HELMET})
+	if run.gloves_id != "":
+		items.append({"id": run.gloves_id, "rank": run.gloves_rank, "slot": Loadout.GLOVES})
+	if run.gloves2_id != "":
+		items.append({"id": run.gloves2_id, "rank": run.gloves2_rank, "slot": Loadout.GLOVES})
+	for perk in run.perks:
+		items.append({"id": str(perk.get("id", "")), "rank": int(perk.get("rank", 1)), "slot": Loadout.PERK})
+	for curse_id in run.curse_ids:
+		items.append({"id": str(curse_id), "rank": 0, "slot": Loadout.CURSE})
+	return items
+
+
 func _draw_end_screen(run: RunLogic) -> void:
-	var box := Rect2(KickConstants.RESULT_LEFT, KickConstants.RESULT_TOP, KickConstants.RESULT_WIDTH, KickConstants.RESULT_HEIGHT + 56.0)
-	draw_rect(box, KickConstants.COLOR_RESULT_SCRIM)
-	var title := "GAME OVER"
-	var title_color := KickConstants.COLOR_MISS
-	if run.phase == RunLogic.Phase.WIN:
-		title = "WIN"
-		title_color = KickConstants.COLOR_GOOD
-	elif run.phase == RunLogic.Phase.FAR:
-		title = "THAT'S FAR ENOUGH"
-		title_color = KickConstants.COLOR_GOOD
-	_text_centered(title, box.position.y + 70.0, 40 if run.phase == RunLogic.Phase.FAR else 64, title_color)
-	if run.end_reason == "too_weak":
-		var reason := "TOO WEAK"
-		var reason_w := float(BitmapFonts.measure_px("ui", reason, 16))
-		var field_width := KickConstants.WINDOW_WIDTH - 500.0
-		_pg(reason, Vector2((field_width - reason_w) * 0.5, box.position.y + 78.0), 16, Color(0.95, 0.55, 0.28))
-	_text_centered("Score %d" % run.score, box.position.y + 130.0, 32, KickConstants.COLOR_TEXT)
+	draw_rect(Rect2(0, 0, KickConstants.WINDOW_WIDTH, KickConstants.WINDOW_HEIGHT), Color(0, 0, 0, 0.6))
+	var layout: Dictionary = end_screen_rects(0)
+	var panel: Rect2 = layout["panel"]
+	var style := _offer_panel_style()
+	if style != null:
+		var saved := texture_filter
+		texture_filter = TEXTURE_FILTER_NEAREST
+		draw_style_box(style, panel)
+		texture_filter = saved
+	else:
+		_metal_plate(panel)
+	var variant: Dictionary = end_variant(run.phase, run.end_reason, run.kick_number, run.run_mode)
+	var title := str(variant["title"])
+	var title_color := KickConstants.COLOR_GOOD if bool(variant["won"]) else KickConstants.COLOR_MISS
+	var title_size := end_headline_size(title)
+	_pg_center(title, 160.0, title_size, title_color, "callout")
+	var cream := Color("F2EEE6")
+	var grey := Color("9A978F")
+	var gold := Color("F4CE6E")
+	_pg_center(str(variant["why"]), 214.0, 16, cream)
 	if run.tad_toast != "":
-		_pg_center(run.tad_toast, box.position.y + 188.0, 18, Color(0.95, 0.78, 0.28))
-	_text_centered("Kicks made %d" % run.kicks_made, box.position.y + 172.0, 28, KickConstants.COLOR_TEXT)
-	_text_centered("Longest make %s yd" % KickLogic.format_number(run.longest_make), box.position.y + 210.0, 28, KickConstants.COLOR_TEXT)
+		_pg_center(run.tad_toast, 238.0, 14, gold)
+	var total := RunTable.ENDLESS_KICKS if run.run_mode == "endless" else RunTable.count()
+	var reached := "KICK %d OF %d  %d YD" % [run.kick_number, total, int(round(run.distance_yards()))]
+	var longest := "NONE" if run.longest_make <= 0.0 else "%d YD" % int(round(run.longest_make))
+	var made := "%d OF %d" % [run.kicks_made, run.balls_kicked]
+	var kicker_name := ""
 	if run.kicker_id != "":
-		_text_centered("Kicker: %s" % str(Kickers.get_def(run.kicker_id)["name"]), box.position.y + 248.0, 22, KickConstants.COLOR_TEXT)
-	var owned := ""
-	for label in run.owned_labels():
-		if owned != "":
-			owned += ", "
-		owned += str(label)
-	if owned == "":
-		owned = "none"
-	_text_centered("Loadout: %s" % owned, box.position.y + 276.0, 16, KickConstants.COLOR_TEXT)
-	if run.new_record_score:
-		_text_centered("NEW RECORD!", box.position.y + 150.0, 22, KickConstants.COLOR_ATTEMPT)
-	if run.new_record_long:
-		_text_centered("NEW RECORD!", box.position.y + 230.0, 22, KickConstants.COLOR_ATTEMPT)
-	var back_line := "%s: trophy room    %s: main menu    R: choose a kicker" % [Settings.key_sentence("trophy"), Settings.key_sentence("back")]
-	var back_font := ThemeDB.fallback_font
-	if back_font != null:
-		var back_width := back_font.get_string_size(back_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		_text(Vector2(box.position.x + (box.size.x - back_width) * 0.5, box.position.y + 320.0), back_line, 16, KickConstants.COLOR_TEXT)
+		kicker_name = str(Kickers.get_def(run.kicker_id).get("name", ""))
+	var kicker := end_kicker_text(kicker_name, run.run_mode, run.tad_level)
+	var rows: Array = [
+		{"label": "SCORE", "value": str(run.score), "tag": "NEW BEST" if run.new_record_score else ""},
+		{"label": "REACHED", "value": reached, "tag": "BOSS" if run.is_boss() else ""},
+		{"label": "LONGEST KICK", "value": longest, "tag": "NEW BEST" if run.new_record_long else ""},
+		{"label": "KICKS MADE", "value": made, "tag": ""},
+		{"label": "CASH EARNED", "value": str(run.cash_earned), "tag": "", "coin": true},
+		{"label": "KICKER", "value": kicker, "tag": ""},
+	]
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		var row_y := 262.0 + float(i) * 30.0
+		_pg(str(row["label"]), Vector2(388, row_y), 16, grey)
+		var value := str(row["value"])
+		var value_size := 16
+		if str(row["label"]) == "KICKER":
+			value_size = end_kicker_size(value)
+		var value_w := BitmapFonts.measure_px("ui", value, value_size)
+		var value_x := 892.0 - float(value_w)
+		if bool(row.get("coin", false)):
+			var coin := Vector2(value_x - 18.0, row_y + 8.0)
+			draw_circle(coin, 6, Color(0.95, 0.78, 0.22))
+			draw_circle(coin, 6, Color(0.55, 0.38, 0.08), false, 1.0)
+		_pg(value, Vector2(value_x, row_y), value_size, cream)
+		var tag := str(row["tag"])
+		if tag != "":
+			_pg(tag, Vector2(600, row_y + 2.0), 12, gold)
+	var items := _end_items(run)
+	_pg_center("LOADOUT", 446.0, 12, grey)
+	if items.is_empty():
+		_pg_center("NO GEAR", 480.0, 12, Color("6E6E74"))
+	else:
+		var icons: Array = end_screen_rects(items.size())["icons"]
+		for i in items.size():
+			var item: Dictionary = items[i]
+			_draw_slot_icon(str(item["id"]), int(item["rank"]), str(item["slot"]), icons[i], true)
+	var choice := 0
+	var blocked := false
+	if game != null:
+		choice = game.end_choice
+		blocked = not game.end_input_ready()
+	var buttons: Dictionary = end_screen_rects(0)
+	_menu_button(buttons["play_again"], "PLAY AGAIN", choice == 0, blocked)
+	_menu_button(buttons["main_menu"], "MAIN MENU", choice == 1, blocked)
+	var trophy := Settings.key_label("trophy").to_upper()
+	var footer := "R NEW KICKER"
+	if run.phase != RunLogic.Phase.FAR:
+		footer += "    %s TROPHY ROOM" % trophy
+	_pg_center(footer, 612.0, 12, grey)
 
 
 func _text(at: Vector2, text: String, size: int, color: Color) -> void:
@@ -2294,6 +2411,12 @@ var meter_needle_draws := 0
 
 func _process(_delta: float) -> void:
 	if game == null or game._taking_pictures:
+		return
+	if game.end_screen_up():
+		if hover_slot != -1 or hover_belt != -1:
+			hover_slot = -1
+			hover_belt = -1
+			queue_redraw()
 		return
 	var mouse := get_viewport().get_mouse_position()
 	var next := -1
@@ -2513,6 +2636,8 @@ func _icon(path: String) -> Texture2D:
 
 
 func _draw_slot_tooltip() -> void:
+	if game != null and game.end_screen_up():
+		return
 	var index := pinned_slot if pinned_slot >= 0 else hover_slot
 	if index < 0 or index >= slot_hits.size():
 		return

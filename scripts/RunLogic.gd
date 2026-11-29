@@ -145,6 +145,7 @@ var practice_left := 0
 var practicing := false
 # Run-only. Never written into SaveData.
 var cash := 0
+var cash_earned := 0
 var cash_popup := ""
 var unlock_toast := ""
 var lucky_stacks := 0
@@ -330,6 +331,7 @@ func new_run() -> void:
 	_insurance_spent = false
 	attempt_cap = stats.attempt_cap
 	_reset_vitamins()
+	cash_earned = 0
 	_refill_block()
 	_place_spot()
 	_roll_wind()
@@ -868,6 +870,7 @@ func resolve_kick(result_text: String, _offset: float, perfect: bool, ring_hit: 
 		heat = 0
 	var payout := cash_payout(made, perfect, ring_hit, boss, fire_now)
 	cash += payout
+	cash_earned += payout
 	cash_popup = "+$%d" % payout if payout > 0 else ""
 	_clear_ball_vitamins()
 	balls_kicked += 1
@@ -2557,6 +2560,7 @@ func export_resume() -> Dictionary:
 		"longest_make": longest_make,
 		"is_first_ball": is_first_ball,
 		"cash": cash,
+		"cash_earned": cash_earned,
 		"rerolls_left": rerolls_left,
 		"second_look_bank": second_look_bank,
 		"tad_level": tad_level,
@@ -2678,6 +2682,7 @@ func import_resume(data: Dictionary) -> void:
 	longest_make = float(data.get("longest_make", 0.0))
 	is_first_ball = bool(data.get("is_first_ball", true))
 	cash = int(data.get("cash", 0))
+	cash_earned = int(data.get("cash_earned", 0))
 	rerolls_left = int(data.get("rerolls_left", rerolls_left))
 	second_look_bank = int(data.get("second_look_bank", 0))
 	tad_level = clampi(int(data.get("tad_level", 0)), 0, TAD_MAX)

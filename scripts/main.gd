@@ -36,6 +36,8 @@ var _frame_peak := 0.0
 var _cash_time := 0.0
 var _vitamin_time := 0.0
 var highlight := -1
+var end_age := -1.0
+var end_choice := 0
 var tad_card_age := -1.0
 var tad_card_fade := -1.0
 var tad_card_done := false
@@ -486,6 +488,21 @@ func confirm_kicker() -> void:
 		save_note = Kickers.unlock_hint(id)
 		refresh_view()
 		return
+	_start_run(id, front.run_mode)
+
+
+func play_again() -> void:
+	var id := run.kicker_id
+	var mode := run.run_mode
+	if id == "" or not Kickers.is_unlocked(id):
+		open_select()
+		return
+	front.run_mode = mode
+	highlight = Kickers.slot_for(id)
+	_start_run(id, mode)
+
+
+func _start_run(id: String, mode: String) -> void:
 	tad_picker_slot = -1
 	too_weak_debug = ""
 	too_weak_age = -1.0
@@ -493,8 +510,10 @@ func confirm_kicker() -> void:
 	tad_card_fade = -1.0
 	tad_card_done = false
 	selecting = false
+	showing_records = false
 	front.came_from_gate = false
-	var mode := front.run_mode
+	end_age = -1.0
+	end_choice = 0
 	_cue("select")
 	run.start_with_kicker(id)
 	run.run_mode = mode
@@ -516,6 +535,7 @@ func tap_f9() -> void:
 func open_select() -> void:
 	selecting = true
 	showing_records = false
+	end_age = -1.0
 	tad_picker_slot = -1
 	front.screen = FrontEnd.Screen.SELECT
 	highlight = Kickers.slot_for(Kickers.WALK_ON)
@@ -1100,6 +1120,7 @@ func _process(delta: float) -> void:
 	if paused:
 		refresh_view()
 		return
+	_tick_end_screen(delta)
 	if logic.phase == KickLogic.Phase.RESULT:
 		result_age += delta
 	else:
@@ -1204,6 +1225,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if selecting:
 		_select_input(event)
 		return
+	if _end_input(event):
+		return
 	if event is InputEventMouseMotion and (run.awaiting_offer or run.awaiting_rung):
 		var motion := event as InputEventMouseMotion
 		var hovered: int = _hud.card_index_at(motion.position)
@@ -1233,20 +1256,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Settings.pressed_event(event, "back") and showing_records:
 		showing_records = false
 		refresh_view()
-		return
-	if Settings.pressed_event(event, "trophy") and (run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN):
-		showing_records = true
-		front.records_return = FrontEnd.Screen.PLAY
-		_cue("records")
-		refresh_view()
-		return
-	if Settings.pressed_event(event, "back") and (run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN or run.phase == RunLogic.Phase.FAR) and not showing_records:
-		_cue("menu")
-		_return_to_main_menu()
-		return
-	if Settings.pressed_event(event, "confirm") and run.phase == RunLogic.Phase.FAR:
-		_cue("menu")
-		_return_to_main_menu()
 		return
 	# R still returns to character select. It is not the offer-reroll action.
 	if key.keycode == KEY_R and run.accepts_restart() and not run.awaiting_offer and not run.awaiting_mulligan and not showing_records:
@@ -1688,6 +1697,122 @@ func _place_posts(slide: float) -> void:
 		_goal_stem.position.x = at
 
 
+func end_screen_up() -> bool:
+	if front == null or front.screen != FrontEnd.Screen.PLAY:
+		return false
+	if paused or selecting or showing_records:
+		return false
+	if run == null:
+		return false
+	if run.awaiting_offer or run.awaiting_mulligan or run.awaiting_rung:
+		return false
+	if too_weak_age >= 0.0:
+		return false
+	return run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN or run.phase == RunLogic.Phase.FAR
+
+
+func end_input_ready() -> bool:
+	return end_age >= KickConstants.END_INPUT_BLOCK_SEC
+
+
+func _tick_end_screen(delta: float) -> void:
+	if end_screen_up():
+		if end_age < 0.0:
+			end_age = 0.0
+			end_choice = 0
+		end_age += delta
+	elif run.phase == RunLogic.Phase.PLAYING:
+		end_age = -1.0
+
+
+func _end_move(event: InputEvent) -> int:
+	if Settings.pressed_event(event, "menu_left") or Settings.pressed_event(event, "menu_up") or Settings.pressed_event(event, "aim_left"):
+		return 0
+	if Settings.pressed_event(event, "menu_right") or Settings.pressed_event(event, "menu_down") or Settings.pressed_event(event, "aim_right"):
+		return 1
+	return -1
+
+
+func _end_action(event: InputEvent) -> bool:
+	if _end_move(event) >= 0 or _is_confirm(event) or _is_back(event):
+		return true
+	if not event is InputEventKey:
+		return false
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return false
+	return key.keycode == KEY_R or Settings.pressed_event(event, "trophy")
+
+
+func _press_end_choice() -> void:
+	if end_choice == 0:
+		play_again()
+	else:
+		_cue("menu")
+		_return_to_main_menu()
+
+
+func _end_input(event: InputEvent) -> bool:
+	if not end_screen_up():
+		return false
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		var hovered := -1
+		if _hud != null:
+			hovered = _hud.end_button_at(motion.position)
+		if hovered >= 0 and hovered != end_choice:
+			end_choice = hovered
+			refresh_view()
+		return true
+	var click := false
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		click = mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
+		if not click:
+			return true
+	if not end_input_ready():
+		if click or _end_action(event):
+			return true
+		return false
+	if click:
+		var at := -1
+		if _hud != null:
+			at = _hud.end_button_at((event as InputEventMouseButton).position)
+		if at >= 0:
+			end_choice = at
+			_press_end_choice()
+		return true
+	if not event is InputEventKey:
+		return false
+	var move := _end_move(event)
+	if move >= 0:
+		end_choice = move
+		refresh_view()
+		return true
+	if _is_confirm(event):
+		_press_end_choice()
+		return true
+	if _is_back(event):
+		_cue("menu")
+		_return_to_main_menu()
+		return true
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return false
+	if key.keycode == KEY_R:
+		_cue("select")
+		open_select()
+		return true
+	if Settings.pressed_event(event, "trophy"):
+		if run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN:
+			showing_records = true
+			front.records_return = FrontEnd.Screen.PLAY
+			_cue("records")
+			refresh_view()
+		return true
+	return false
+
+
 func _active_run() -> bool:
 	if paused or selecting or showing_records:
 		return false
@@ -1932,6 +2057,7 @@ func _return_to_main_menu() -> void:
 	selecting = false
 	showing_records = false
 	paused = false
+	end_age = -1.0
 	front.screen = FrontEnd.Screen.MAIN
 	front.menu_index = 0
 	front.gate = ""

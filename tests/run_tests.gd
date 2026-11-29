@@ -105,6 +105,7 @@ func _run() -> void:
 	_check_bonus_ring()
 	_check_bug1()
 	_check_ui6()
+	_check_end1()
 
 
 func _finish_live() -> void:
@@ -133,6 +134,7 @@ func _finish_live() -> void:
 	await _check_ui5a_live()
 	_check_ui5b_live()
 	_check_bug1_live()
+	_check_end1_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -1652,10 +1654,6 @@ func _check_ui_copy() -> void:
 
 func _default_font_shouting(text: String) -> bool:
 	var allow := {
-		"GAME OVER": true,
-		"WIN": true,
-		"NEW RECORD!": true,
-		"THAT'S FAR ENOUGH": true,
 		"SOLD": true,
 		"UNDER THE LIGHTS": true,
 		"GOOD": true,
@@ -2815,7 +2813,7 @@ func _check_endless_and_farm() -> void:
 	deep.kick_resolved = false
 	deep.phase = RunLogic.Phase.PLAYING
 	deep.resolve_kick("GOOD", 0.0, false)
-	check(deep.phase == RunLogic.Phase.FAR and near(deep.longest_make, 1000.0), "making kick 100 finishes with THAT'S FAR ENOUGH")
+	check(deep.phase == RunLogic.Phase.FAR and near(deep.longest_make, 1000.0), "making kick 100 finishes with THATS FAR ENOUGH")
 	check(records.longest_make >= 1000, "the 1000-yard make is saved in the records")
 	records.file_path = kept_path
 
@@ -12524,6 +12522,185 @@ func _check_ui6() -> void:
 	hud.clear_offer_art()
 	check(hud.offer_texture("offer_panel.png") != null, "the stone panel loads again after it returns")
 	hud.free()
+
+
+func _check_end1() -> void:
+	var hud_script = load("res://scripts/hud.gd")
+	var cases := [
+		{"phase": RunLogic.Phase.WIN, "reason": "", "kick": 10, "mode": "standard", "title": "YOU WIN", "why": "ALL %d KICKS MADE" % RunTable.count(), "won": true},
+		{"phase": RunLogic.Phase.FAR, "reason": "", "kick": 100, "mode": "endless", "title": "THATS FAR ENOUGH", "why": "ALL %d KICKS MADE" % RunTable.ENDLESS_KICKS, "won": true},
+		{"phase": RunLogic.Phase.GAME_OVER, "reason": "", "kick": 7, "mode": "standard", "title": "GAME OVER", "why": "OUT OF ATTEMPTS ON KICK 7", "won": false},
+		{"phase": RunLogic.Phase.GAME_OVER, "reason": "too_weak", "kick": 7, "mode": "standard", "title": "GAME OVER", "why": "TOO WEAK ON KICK 7", "won": false},
+		{"phase": RunLogic.Phase.GAME_OVER, "reason": "", "kick": 1, "mode": "endless", "title": "GAME OVER", "why": "OUT OF ATTEMPTS ON KICK 1", "won": false},
+	]
+	var gothic: Array[String] = []
+	var callout: Array[String] = []
+	for item in cases:
+		var variant: Dictionary = hud_script.end_variant(int(item["phase"]), str(item["reason"]), int(item["kick"]), str(item["mode"]))
+		check(str(variant["title"]) == str(item["title"]) and str(variant["why"]) == str(item["why"]) and bool(variant["won"]) == bool(item["won"]), "END1 variant %s" % item["title"])
+		callout.append(str(variant["title"]))
+		gothic.append(str(variant["why"]))
+		var size := int(hud_script.end_headline_size(str(variant["title"])))
+		var width := BitmapFonts.measure_px("callout", str(variant["title"]), size)
+		check(size >= 28 and size <= 44 and width <= 552, "END1 headline %s fits at %s (%s px)" % [variant["title"], size, width])
+		print("END1 headline ", variant["title"], " size ", size, " width ", width)
+	gothic.append_array(["SCORE", "REACHED", "LONGEST KICK", "KICKS MADE", "CASH EARNED", "KICKER", "NEW BEST", "BOSS", "NONE", "LOADOUT", "NO GEAR", "PLAY AGAIN", "MAIN MENU", "R NEW KICKER", "T TROPHY ROOM"])
+	gothic.append("KICK 7 OF 10  63 YD")
+	gothic.append("KICK 100 OF %d  1000 YD" % RunTable.ENDLESS_KICKS)
+	gothic.append("1234567")
+	gothic.append("58 YD")
+	gothic.append("6 OF 9")
+	var widest := ""
+	var widest_size := 16
+	var widest_w := 0
+	for info in Kickers.ALL:
+		var name := str(info["name"])
+		for mode in ["standard", "endless"]:
+			for tad in [0, 10]:
+				var line := str(hud_script.end_kicker_text(name, mode, tad))
+				gothic.append(line)
+				var size := int(hud_script.end_kicker_size(line))
+				var width := BitmapFonts.measure_px("ui", line, size)
+				check(size >= 12 and width <= 372, "END1 kicker %s fits at %s" % [line, size])
+				if width > widest_w:
+					widest = line
+					widest_size = size
+					widest_w = width
+	print("END1 widest kicker ", widest, " size ", widest_size, " width ", widest_w)
+	for text in gothic:
+		check(BitmapFonts.ui_allows(text), "END1 pixel text %s" % text)
+	for text in callout:
+		check(BitmapFonts.callout_allows(text), "END1 headline font %s" % text)
+	var rects: Dictionary = hud_script.end_screen_rects(10)
+	var panel: Rect2 = rects["panel"]
+	var play: Rect2 = rects["play_again"]
+	var menu: Rect2 = rects["main_menu"]
+	var screen := Rect2(0, 0, 1280, 720)
+	check(screen.encloses(panel) and screen.encloses(play) and screen.encloses(menu), "END1 panel and buttons stay on screen")
+	check(not play.intersects(menu), "END1 buttons do not overlap")
+	check(not panel.intersects(Rect2(280, 78, 520, 54)), "END1 panel stays clear of the trophy toast")
+	var icons: Array = rects["icons"]
+	check(icons.size() == 10, "END1 lays out 10 icons")
+	var icons_inside := true
+	for icon in icons:
+		if not panel.encloses(icon):
+			icons_inside = false
+	check(icons_inside, "END1 ten icons fit inside the panel")
+	check(hud_script.end_button_at(play.get_center()) == 0 and hud_script.end_button_at(menu.get_center()) == 1 and hud_script.end_button_at(Vector2(10, 10)) == -1, "END1 clicks hit the two buttons")
+	var earned := RunLogic.new()
+	earned.start_with_kicker(Kickers.WALK_ON)
+	earned.resolve_kick("GOOD", 0.0, true)
+	var payout := RunLogic.cash_payout(true, true, false, false)
+	check(earned.cash_earned == payout and earned.cash == payout, "END1 a make adds its payout to cash earned, got %s" % earned.cash_earned)
+	earned.awaiting_shop = true
+	earned.belt[0] = Vitamins.PROTEIN
+	var held := earned.cash_earned
+	check(earned.sell_belt(0) and earned.cash_earned == held, "END1 selling a vitamin does not count as cash earned")
+	earned.add_debug_cash()
+	check(earned.cash_earned == held, "END1 debug cash does not count as cash earned")
+	var saved := earned.export_resume()
+	var loaded := RunLogic.new()
+	loaded.import_resume(saved)
+	check(loaded.cash_earned == held, "END1 cash earned round-trips through a save")
+	saved.erase("cash_earned")
+	var legacy := RunLogic.new()
+	legacy.import_resume(saved)
+	check(legacy.cash_earned == 0, "END1 an old save without cash earned loads as 0")
+	earned.start_with_kicker(Kickers.WALK_ON)
+	check(earned.cash_earned == 0 and earned.cash == 0, "END1 a new run resets cash earned")
+
+
+func _check_end1_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var records = get_root().get_node("SaveData")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = false
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.selecting = true
+	game.front.run_mode = "standard"
+	game.confirm_kicker()
+	game.run.special_kicks[1] = ""
+	game.run.awaiting_rung = false
+	game.run.resolve_kick("SHORT", 2.0, false)
+	game.run.begin_retry()
+	game.run.resolve_kick("WIDE LEFT", 3.0, false)
+	check(game.run.phase == RunLogic.Phase.GAME_OVER and game.end_screen_up() and not game.end_input_ready(), "END1 two misses on kick 1 open the end screen before input")
+	var runs_before: int = records.runs
+	game._unhandled_input(_key_event(KEY_SPACE))
+	check(game.run.phase == RunLogic.Phase.GAME_OVER and game.run.kick_number == 1, "END1 a confirm during the block stays on the lost run")
+	game._process(0.6)
+	check(game.end_input_ready(), "END1 input is ready after 0.6 seconds")
+	var tad := int(records.tad_selected(Kickers.WALK_ON))
+	game._unhandled_input(_key_event(KEY_SPACE))
+	check(game.run.phase == RunLogic.Phase.PLAYING and game.run.kick_number == 1 and game.run.kicker_id == Kickers.WALK_ON and game.run.run_mode == "standard", "END1 play again starts kick 1 with the same kicker and mode")
+	check(game.run.tad_level == tad and game.run.score == 0 and game.run.cash == 0 and game.run.cash_earned == 0, "END1 play again keeps TAD and clears score and cash")
+	check(game.run.perks.is_empty() and game.run.curse_ids.is_empty() and game.run.cleats_id == "" and game.run.helmet_id == "" and game.run.gloves_id == "" and str(game.run.belt[0]) == "" and str(game.run.belt[1]) == "", "END1 play again clears gear, perks, curses, and the belt")
+	check(game.end_age < 0.0, "END1 play again clears the input block")
+	check(records.runs == runs_before, "END1 play again does not commit the run again")
+	var slot: Dictionary = records.run_slot("standard")
+	check(int(slot.get("kick_number", 0)) == 1 and int(slot.get("score", -1)) == 0 and str(slot.get("kicker_id", "")) == Kickers.WALK_ON, "END1 the Continue slot is the new run")
+	game.run.run_mode = "endless"
+	game.run.kick_number = 100
+	game.run.phase = RunLogic.Phase.FAR
+	game.run.tad_level = 4
+	game.end_age = 1.0
+	game.end_choice = 0
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.play_again()
+	check(game.run.run_mode == "endless" and game.run.tad_level == 0 and game.run.phase == RunLogic.Phase.PLAYING, "END1 play again on FAR keeps Endless and TAD 0")
+	game.run.phase = RunLogic.Phase.WIN
+	game.run.run_mode = "standard"
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.end_age = 1.0
+	game.end_choice = 0
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.end_choice == 1, "END1 right moves to main menu")
+	game._unhandled_input(_key_event(KEY_SPACE))
+	check(game.front.screen == FrontEnd.Screen.MAIN, "END1 confirm on main menu leaves the run")
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.run.phase = RunLogic.Phase.WIN
+	game.end_age = 1.0
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(game.front.screen == FrontEnd.Screen.MAIN, "END1 Esc leaves for the main menu")
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.run.phase = RunLogic.Phase.WIN
+	game.end_age = 1.0
+	game.selecting = false
+	game._unhandled_input(_key_event(KEY_R))
+	check(game.selecting and game.front.screen == FrontEnd.Screen.SELECT, "END1 R opens character select")
+	game.selecting = false
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.run.phase = RunLogic.Phase.WIN
+	game.showing_records = false
+	game.end_age = 1.0
+	game._unhandled_input(_key_event(KEY_T))
+	check(game.showing_records, "END1 T on a win opens the trophy room")
+	game.showing_records = false
+	game.run.phase = RunLogic.Phase.FAR
+	game.end_age = 1.0
+	game._unhandled_input(_key_event(KEY_T))
+	check(not game.showing_records and game.run.phase == RunLogic.Phase.FAR, "END1 T on FAR does nothing")
+	game.run.phase = RunLogic.Phase.GAME_OVER
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.end_age = 0.0
+	game.end_choice = 0
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = hud_menu_point()
+	game._unhandled_input(click)
+	check(game.run.phase == RunLogic.Phase.GAME_OVER and game.front.screen == FrontEnd.Screen.PLAY, "END1 a click during the block stays on the end screen")
+	game.end_age = 1.0
+	game._unhandled_input(click)
+	check(game.front.screen == FrontEnd.Screen.MAIN, "END1 a click on main menu after the block leaves")
+	game.free()
+
+
+func hud_menu_point() -> Vector2:
+	var menu: Rect2 = load("res://scripts/hud.gd").end_screen_rects(0)["main_menu"]
+	return menu.get_center()
 
 
 func _bug1_scene(game, id: String) -> void:

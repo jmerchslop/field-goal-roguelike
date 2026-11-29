@@ -75,6 +75,7 @@ const FLIGHT_SOAR_EXTRA_SEC_MAX := 1.2
 const FLIGHT_STANDARD_POST_HEIGHT := 6.4
 
 # Ball cam. Visual only. The flight time and the result do not change.
+const END_INPUT_BLOCK_SEC := 0.6
 const CAM_EASE_IN_SEC := 0.35
 const CAM_RESULT_HOLD_SEC := 0.40
 const CAM_CUT_SEC := 0.12

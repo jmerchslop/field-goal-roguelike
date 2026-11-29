@@ -240,6 +240,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "end":
+		if not await _capture_end():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ui6":
 		if not await _capture_ui6():
 			get_tree().quit(1)
@@ -6582,6 +6588,150 @@ func _capture_bug1() -> bool:
 		return false
 	print("BUG1 rail gloves ", board.run.gloves_id, " ", board.run.gloves2_id, " perks ", board.run.perks, " curses ", board.run.curse_ids)
 	return board.run.gloves2_id == Loadout.REPLAY_GLOVES and board.run.gloves_id == Loadout.IRON_GRIP
+
+
+func _end_boot() -> void:
+	_ui4_boot()
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	board.run.awaiting_offer = false
+	board.run.awaiting_mulligan = false
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.too_weak_age = -1.0
+	board.end_choice = 0
+	board.end_age = 1.0
+
+
+func _end_fill(gear: bool, full: bool) -> void:
+	board.run.cleats_id = ""
+	board.run.cleats2_id = ""
+	board.run.helmet_id = ""
+	board.run.helmet2_id = ""
+	board.run.gloves_id = ""
+	board.run.gloves2_id = ""
+	board.run.perks = []
+	board.run.curse_ids = []
+	if not gear and not full:
+		return
+	if full:
+		board.run.cleats_id = Loadout.CANNON
+		board.run.cleats_rank = 6
+		board.run.cleats2_id = Loadout.PINPOINT
+		board.run.cleats2_rank = 2
+		board.run.helmet_id = Loadout.WIND_VISOR
+		board.run.helmet_rank = 3
+		board.run.helmet2_id = Loadout.SCOUT_LID
+		board.run.helmet2_rank = 1
+		board.run.gloves_id = Loadout.IRON_GRIP
+		board.run.gloves_rank = 4
+		board.run.gloves2_id = Loadout.REPLAY_GLOVES
+		board.run.gloves2_rank = 1
+		board.run.perks = [{"id": Loadout.HOT_STREAK, "rank": 3}, {"id": Loadout.HERO_BALL, "rank": 1}]
+		board.run.curse_ids = [Loadout.ICED, Loadout.HEAVY]
+		return
+	board.run.cleats_id = Loadout.CANNON
+	board.run.cleats_rank = 1
+	board.run.helmet_id = Loadout.WIND_VISOR
+	board.run.helmet_rank = 1
+	board.run.gloves_id = Loadout.IRON_GRIP
+	board.run.gloves_rank = 1
+	board.run.perks = [{"id": Loadout.HOT_STREAK, "rank": 1}, {"id": Loadout.HERO_BALL, "rank": 1}]
+	board.run.curse_ids = [Loadout.ICED]
+
+
+func _end_show(phase: int, kick_number: int, reason: String) -> void:
+	board.run.phase = phase
+	board.run.kick_number = kick_number
+	board.run.special_kicks[kick_number] = ""
+	board.run.awaiting_rung = false
+	board.run.end_reason = reason
+	board.run.score = 1840
+	board.run.kicks_made = 6
+	board.run.balls_kicked = 9
+	board.run.longest_make = 58.0
+	board.run.cash_earned = 14
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.end_choice = 0
+	board.end_age = 1.0
+
+
+func _capture_end() -> bool:
+	_end_boot()
+	_end_fill(true, false)
+	_end_show(RunLogic.Phase.GAME_OVER, 7, "")
+	if not await _capture("end_lose_attempts.png"):
+		return false
+	_end_boot()
+	_end_show(RunLogic.Phase.GAME_OVER, 4, "too_weak")
+	if not await _capture("end_lose_too_weak.png"):
+		return false
+	_end_boot()
+	_end_fill(true, false)
+	_end_show(RunLogic.Phase.GAME_OVER, 5, "")
+	if not await _capture("end_lose_boss.png"):
+		return false
+	_end_boot()
+	_end_fill(true, false)
+	_end_show(RunLogic.Phase.WIN, 10, "")
+	board.run.new_record_score = true
+	board.run.new_record_long = true
+	board.run.tad_toast = "TAD 1 UNLOCKED"
+	board.run.kicks_made = 10
+	board.run.balls_kicked = 10
+	if not await _capture("end_win_standard.png"):
+		return false
+	_end_boot()
+	board.run.run_mode = "endless"
+	_end_show(RunLogic.Phase.FAR, 100, "")
+	board.run.kicks_made = 100
+	board.run.balls_kicked = 100
+	board.run.longest_make = 1000.0
+	if not await _capture("end_far_endless.png"):
+		return false
+	_end_boot()
+	_end_fill(false, true)
+	_end_show(RunLogic.Phase.WIN, 10, "")
+	if not await _capture("end_full_loadout.png"):
+		return false
+	_end_boot()
+	_end_show(RunLogic.Phase.GAME_OVER, 3, "")
+	if not await _capture("end_no_gear.png"):
+		return false
+	_end_boot()
+	_end_fill(true, false)
+	_end_show(RunLogic.Phase.GAME_OVER, 7, "")
+	board.end_age = 0.0
+	if not await _capture("end_blocked.png"):
+		return false
+	board.end_age = 1.0
+	board.end_choice = 1
+	if not await _capture("end_main_menu_selected.png"):
+		return false
+	board.play_again()
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	if not await _capture("end_after_play_again.png"):
+		return false
+	_end_boot()
+	board.run.kicker_id = Kickers.PHIL
+	board.run.tad_level = 10
+	_end_show(RunLogic.Phase.GAME_OVER, 7, "")
+	if not await _capture("end_longest_kicker_tad10.png"):
+		return false
+	_end_boot()
+	_end_fill(true, false)
+	_end_show(RunLogic.Phase.GAME_OVER, 7, "")
+	_ui6_hide_panel(true)
+	var steel: bool = await _capture("end_fallback_metal.png")
+	_ui6_hide_panel(false)
+	if not steel:
+		return false
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return await _capture("end_window_1920x1080.png")
 
 
 func _ui6_hide_panel(hide: bool) -> void:
