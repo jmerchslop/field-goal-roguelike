@@ -104,6 +104,7 @@ func _run() -> void:
 	_check_floodlights()
 	_check_bonus_ring()
 	_check_bug1()
+	_check_ui6()
 
 
 func _finish_live() -> void:
@@ -12399,6 +12400,130 @@ func _check_bug1() -> void:
 		if count > 0:
 			print("BUG1 skip %s %d" % [reason, count])
 	print("BUG1 seeds offer 200 cards %d forced 100 picks %d" % [offer_cards, forced_picks])
+
+
+func _ui6_intersects(a: Rect2, b: Rect2) -> bool:
+	return a.intersects(b, true)
+
+
+func _check_ui6() -> void:
+	var hud_script = load("res://scripts/hud.gd")
+	var hud = hud_script.new()
+	get_root().add_child(hud)
+	var heights := [78, 92, 120]
+	var tallest_id := ""
+	var tallest_h := 0.0
+	for info in Kickers.ALL:
+		var id := str(info["id"])
+		var plate: Rect2 = hud.kicker_plate_rect(id, false)
+		if plate.size.y > tallest_h:
+			tallest_h = plate.size.y
+			tallest_id = id
+	var tad_plate: Rect2 = hud.kicker_plate_rect(Kickers.WALK_ON, true)
+	check(tad_plate.size.y >= 78.0, "TAD 5 plate is at least 78 tall")
+	var plates := []
+	for h in heights:
+		plates.append(Rect2(12, 708 - h, 430, h))
+	plates.append(hud.kicker_plate_rect(tallest_id, false))
+	var rail := Rect2(0, 0, 1280, 56)
+	var kick_bug := Rect2(868, 10, 398, 220)
+	var score_bug := Rect2(868, 70, 398, 160)
+	var stamp := Rect2(0, 180, 1280, 220)
+	var clock := Rect2(900, 400, 360, 180)
+	var banner := Rect2(360, 196, 560, 78)
+	var tad := Rect2(20, 60, 520, 220)
+	for plate in plates:
+		var plate_rect: Rect2 = plate
+		var hint := Rect2(plate_rect.end.x + 2.0, plate_rect.position.y, 480, plate_rect.size.y)
+		for active in [false, true]:
+			var box: Rect2 = hud_script.belt_box_rect(plate_rect.position.y, active)
+			check(near(box.position.x, 12.0) and near(box.size.x, 150.0), "the belt box is 150 wide at x 12")
+			check(near(box.end.y, plate_rect.position.y - 6.0), "the belt box sits 6 px above the plate")
+			check(box.end.x <= 162.0, "the belt box stays left of x 162")
+			check(not _ui6_intersects(box, plate_rect), "the belt box misses the plate")
+			check(not _ui6_intersects(box, rail), "the belt box misses the loadout rail")
+			check(not _ui6_intersects(box, kick_bug), "the belt box misses the kick bug")
+			check(not _ui6_intersects(box, score_bug), "the belt box misses the score bug")
+			check(not _ui6_intersects(box, hint), "the belt box misses the hint bar")
+			check(not _ui6_intersects(box, stamp), "the belt box misses the result stamp")
+			check(not _ui6_intersects(box, clock), "the belt box misses the kick clock")
+			check(not _ui6_intersects(box, banner), "the belt box misses the special banner")
+			check(not _ui6_intersects(box, tad), "the belt box misses the TAD card")
+			for n in range(1, 4):
+				var panel: Rect2 = hud_script.pick_panel_rect(n, 0.0)
+				check(not _ui6_intersects(box, panel), "the belt box misses a %d card panel" % n)
+			var z: Rect2 = hud_script.belt_slot_rect(0, plate_rect.position.y, active)
+			var xslot: Rect2 = hud_script.belt_slot_rect(1, plate_rect.position.y, active)
+			check(near(z.size.x, 134.0) and near(z.size.y, 40.0) and near(xslot.size.x, 134.0), "a belt slot is 134 by 40")
+			check(z.position.y + z.size.y + 4.0 <= xslot.position.y + 0.01, "Z sits 4 px above X")
+			check(box.encloses(z) and box.encloses(xslot), "both slots sit inside the box")
+	var low: Rect2 = hud_script.belt_box_rect(630.0, false)
+	var high: Rect2 = hud_script.belt_box_rect(630.0, true)
+	check(near(low.end.y, high.end.y) and high.position.y < low.position.y - 20.0, "the active row grows the box upward")
+	var four: Rect2 = hud_script.pick_panel_rect(4, 0.0)
+	var sample: Rect2 = hud_script.belt_box_rect(630.0, true)
+	print("UI6 plate 78 box ", hud_script.belt_box_rect(630.0, false), " Z ", hud_script.belt_slot_rect(0, 630.0, false), " X ", hud_script.belt_slot_rect(1, 630.0, false))
+	print("UI6 plate 120 box ", hud_script.belt_box_rect(588.0, false), " Z ", hud_script.belt_slot_rect(0, 588.0, false), " X ", hud_script.belt_slot_rect(1, 588.0, false))
+	print("UI6 tallest plate ", tallest_id, " height ", tallest_h)
+	print("UI6 4-card panel ", four, " overlaps belt ", _ui6_intersects(four, sample))
+	var gothic := ["EMPTY", "ALL NATURAL", "SUDDEN DEATH", "ON THIS KICK", "X2", "X3", "+1", "+2"]
+	var longest := ""
+	var longest_size := 0
+	var longest_w := 0
+	var longest_lines := 1
+	for id in Vitamins.ALL:
+		var label := str(hud_script.belt_vitamin_label(str(id)))
+		gothic.append(label)
+		var fit: Dictionary = hud_script.belt_name_fit(label)
+		check(bool(fit["fits"]), "UI6 %s fits in the name column" % label)
+		var width := BitmapFonts.measure_px("ui", label, int(fit["size"]))
+		if width > longest_w:
+			longest_w = width
+			longest = label
+			longest_size = int(fit["size"])
+			longest_lines = int(fit["lines"].size())
+	var options: GameSettings = get_root().get_node("Settings")
+	gothic.append(options.key_label("belt_z").to_upper())
+	gothic.append(options.key_label("belt_x").to_upper())
+	for text in gothic:
+		check(BitmapFonts.ui_allows(str(text)), "UI6 pixel text %s" % text)
+	print("UI6 longest name ", longest, " size ", longest_size, " lines ", longest_lines, " width ", longest_w)
+	check(hud_script.belt_is_locked(false, Vitamins.PROTEIN, false), "All Natural locks a filled slot")
+	check(hud_script.belt_is_locked(false, "", false), "All Natural locks an empty slot")
+	check(hud_script.belt_is_locked(true, Vitamins.ELECTROLYTE, true), "Sudden Death locks Electrolyte Tabs")
+	check(not hud_script.belt_is_locked(true, Vitamins.PROTEIN, true), "Sudden Death leaves the other slot open")
+	var plain := RunLogic.new()
+	plain.start_with_kicker(Kickers.WALK_ON)
+	hud.game = null
+	check(hud.belt_tip_lines("", false).is_empty(), "an empty slot has no tip")
+	check(hud.belt_tip_lines(Vitamins.PROTEIN, true).is_empty(), "a locked slot has no tip")
+	var one: PackedStringArray = hud_script.belt_active_marks({Vitamins.PROTEIN: 1})
+	check(one.size() == 1 and str(one[0]) == Vitamins.PROTEIN, "one active vitamin is a single icon mark")
+	var many: PackedStringArray = hud_script.belt_active_marks({
+		Vitamins.PROTEIN: 1,
+		Vitamins.MAGNESIUM: 2,
+		Vitamins.OMEGA: 1,
+		Vitamins.ZINC: 3,
+	})
+	check(many.size() == 4 and str(many[1]).ends_with("X2") and str(many[3]) == "+1", "three icons and +N when more are active, got %s" % str(many))
+	check(hud_script.belt_active_marks({}).is_empty(), "the active row clears with the vitamins")
+	var live := RunLogic.new()
+	live.start_with_kicker(Kickers.WALK_ON)
+	live.belt[0] = Vitamins.PROTEIN
+	live.belt[1] = Vitamins.ZINC
+	check(live.use_belt(0) and int(live.active_vitamins.get(Vitamins.PROTEIN, 0)) == 1 and str(live.belt[0]) == "", "using Z still puts Protein Shake on this kick")
+	live.active_vitamins = {}
+	check(hud_script.belt_active_marks(live.active_vitamins).is_empty(), "clearing active vitamins clears the row")
+	var hidden := ProjectSettings.globalize_path("res://art/ui/offer/offer_panel.png")
+	var parked := hidden + ".ui6hidden"
+	var renamed := DirAccess.rename_absolute(hidden, parked)
+	check(renamed == OK, "the stone panel can be hidden for the fallback")
+	hud.clear_offer_art()
+	check(hud.offer_texture("offer_panel.png") == null, "a missing stone panel is not loaded")
+	DirAccess.rename_absolute(parked, hidden)
+	hud.clear_offer_art()
+	check(hud.offer_texture("offer_panel.png") != null, "the stone panel loads again after it returns")
+	hud.free()
 
 
 func _bug1_scene(game, id: String) -> void:

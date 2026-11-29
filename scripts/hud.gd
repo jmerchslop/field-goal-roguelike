@@ -70,6 +70,7 @@ func _draw() -> void:
 	if game.run != null and game.run.unlock_toast != "":
 		_text_centered(game.run.unlock_toast, 96.0, 22, Color(1.0, 0.92, 0.45))
 	_draw_slot_tooltip()
+	_draw_belt_tooltip()
 	if game.paused:
 		if game.help_open:
 			_draw_help_book()
@@ -929,38 +930,296 @@ func _draw_kicker_plate(logic: KickLogic, run: RunLogic) -> void:
 			_pg(hint_lines[i], Vector2(hint_x, hint_bar.position.y + 4.0 + float(i) * 14.0), 12, Color(0.9, 0.91, 0.92))
 
 
+const BELT_W := 150.0
+const BELT_PAD := 8.0
+const BELT_CASH_H := 24.0
+const BELT_SLOT_H := 40.0
+const BELT_SLOT_GAP := 4.0
+const BELT_ACTIVE_H := 24.0
+const BELT_STONE_CORNER := 12.0
+
+
+static func belt_box_height(active_row: bool) -> float:
+	var height := BELT_PAD + BELT_CASH_H + BELT_SLOT_H + BELT_SLOT_GAP + BELT_SLOT_H + BELT_PAD
+	if active_row:
+		height += BELT_ACTIVE_H
+	return height
+
+
+static func belt_box_rect(plate_top: float, active_row: bool) -> Rect2:
+	var height := belt_box_height(active_row)
+	return Rect2(12.0, plate_top - 6.0 - height, BELT_W, height)
+
+
+static func belt_slot_rect(index: int, plate_top: float, active_row: bool) -> Rect2:
+	var box := belt_box_rect(plate_top, active_row)
+	var slot_y := box.position.y + BELT_PAD + BELT_CASH_H
+	if index > 0:
+		slot_y += BELT_SLOT_H + BELT_SLOT_GAP
+	return Rect2(box.position.x + BELT_PAD, slot_y, BELT_W - BELT_PAD * 2.0, BELT_SLOT_H)
+
+
+static func belt_active_rect(plate_top: float) -> Rect2:
+	var box := belt_box_rect(plate_top, true)
+	var row_y := box.position.y + BELT_PAD + BELT_CASH_H + BELT_SLOT_H + BELT_SLOT_GAP + BELT_SLOT_H
+	return Rect2(box.position.x + BELT_PAD, row_y, BELT_W - BELT_PAD * 2.0, BELT_ACTIVE_H)
+
+
+static func belt_is_locked(usable: bool, id: String, electrolyte_blocked: bool) -> bool:
+	if not usable:
+		return true
+	return id == Vitamins.ELECTROLYTE and electrolyte_blocked
+
+
+static func belt_vitamin_label(id: String) -> String:
+	return Vitamins.piece_name(id).to_upper().replace("-", " ")
+
+
+static func belt_name_fit(label: String) -> Dictionary:
+	for size in [11, 10, 9]:
+		if BitmapFonts.measure_px("ui", label, size) <= 88:
+			return {"size": size, "lines": PackedStringArray([label]), "fits": true}
+	var lines := PackedStringArray()
+	var line := ""
+	for word in label.split(" "):
+		var trial := word if line == "" else line + " " + word
+		if line != "" and BitmapFonts.measure_px("ui", trial, 9) > 88:
+			lines.append(line)
+			line = word
+		else:
+			line = trial
+	if line != "":
+		lines.append(line)
+	var fits := lines.size() <= 2 and lines.size() > 0
+	for row in lines:
+		if BitmapFonts.measure_px("ui", row, 9) > 88:
+			fits = false
+	var shown := PackedStringArray()
+	for i in mini(2, lines.size()):
+		shown.append(lines[i])
+	return {"size": 9, "lines": shown, "fits": fits}
+
+
+static func belt_active_ids(active: Dictionary) -> Array:
+	var ids: Array = []
+	for id in active.keys():
+		if int(active[id]) > 0:
+			ids.append(str(id))
+	return ids
+
+
+static func belt_active_marks(active: Dictionary) -> PackedStringArray:
+	var ids := belt_active_ids(active)
+	var marks := PackedStringArray()
+	var shown := mini(3, ids.size())
+	for i in shown:
+		var id := str(ids[i])
+		var count := int(active[id])
+		if count > 1:
+			marks.append("%s X%d" % [id, count])
+		else:
+			marks.append(id)
+	if ids.size() > 3:
+		marks.append("+%d" % (ids.size() - 3))
+	return marks
+
+
+func kicker_plate_rect(kicker_id: String, tad5: bool = false) -> Rect2:
+	var kit := BroadcastHud.kit_text(kicker_id)
+	if tad5 and kicker_id == Kickers.WALK_ON:
+		kit = "OFF AT TAD 5+"
+	var ball := BroadcastHud.ball_text(kicker_id)
+	var kit_lines := _pg_wrap(kit, 250, 12)
+	var ball_lines := _pg_wrap(ball, 250, 12)
+	var body := 18 + 16 + 14 * kit_lines.size() + 14 * ball_lines.size()
+	var plate_h := maxi(78, 8 + body)
+	return Rect2(12, 708 - plate_h, 430, plate_h)
+
+
 func _draw_chips(run: RunLogic, y: float) -> void:
-	var cash := Rect2(12, y, 72, 24)
-	_steel_panel(cash)
-	draw_circle(Vector2(cash.position.x + 12, cash.position.y + 12), 6, Color(0.95, 0.78, 0.22))
-	draw_circle(Vector2(cash.position.x + 12, cash.position.y + 12), 6, Color(0.55, 0.38, 0.08), false, 1.0)
-	_pg(str(run.cash), cash.position + Vector2(22, 5), 13, Color(0.95, 0.9, 0.55))
+	# y is still plate.top - 28, the old chip row. The box bottom stays 6 px above the plate.
+	belt_hits = []
+	var plate_top := y + 28.0
+	var active := not belt_active_ids(run.active_vitamins).is_empty()
+	var box := belt_box_rect(plate_top, active)
+	_draw_stone_box(box)
+	var cash := Vector2(box.position.x + BELT_PAD, box.position.y + BELT_PAD)
+	draw_circle(cash + Vector2(12, 12), 6, Color(0.95, 0.78, 0.22))
+	draw_circle(cash + Vector2(12, 12), 6, Color(0.55, 0.38, 0.08), false, 1.0)
+	_pg(str(run.cash), cash + Vector2(22, 5), 13, Color(0.95, 0.9, 0.55))
 	var popup := BroadcastHud.payout_text(run.cash_popup)
 	if popup != "":
-		_pg(popup, cash.position + Vector2(78, 5), 13, Color(1.0, 0.92, 0.4))
+		_pg(popup, cash + Vector2(78, 5), 13, Color(1.0, 0.92, 0.4))
 	for i in 2:
-		var key := "Z" if i == 0 else "X"
-		var chip := Rect2(168 + float(i) * 52, y, 46, 24)
-		_steel_panel(chip)
-		_pg(key, chip.position + Vector2(4, 5), 13, Color(0.93, 0.91, 0.84))
-		var id := str(run.belt[i]) if i < run.belt.size() else ""
-		if id != "":
-			var icon := _icon(Vitamins.sprite_path(id))
-			var bottle := Rect2(chip.position + Vector2(22, 3), Vector2(18, 18))
-			var locked := not run.belt_usable() or (id == Vitamins.ELECTROLYTE and run.electrolyte_blocked())
-			var tint := Color(0.55, 0.56, 0.58, 0.85) if locked else Color.WHITE
-			if icon != null:
-				draw_texture_rect(icon, bottle, false, tint)
-			else:
-				var ink := Vitamins.bottle_color(id)
-				if locked:
-					ink = Color(0.35, 0.36, 0.38)
-				draw_rect(bottle, ink)
-			if locked:
-				draw_rect(chip, Color(0.12, 0.13, 0.14, 0.45))
+		_draw_belt_slot(run, i, plate_top, active)
+	if active:
+		_draw_belt_active(run, plate_top)
 	var note := BroadcastHud.belt_note(run.vitamin_note)
 	if note != "":
-		_pg(note, Vector2(276, y + 5), 12, Color(1.0, 0.92, 0.45))
+		var slot := belt_slot_rect(0, plate_top, active)
+		_pg(note, Vector2(box.end.x + 8.0, slot.position.y + 8.0), 12, Color(1.0, 0.92, 0.45))
+
+
+func _draw_stone_box(rect: Rect2) -> void:
+	var texture := offer_texture("offer_panel.png")
+	if texture == null:
+		belt_frame = "steel"
+		_steel_panel(rect)
+		return
+	belt_frame = "stone"
+	var saved := texture_filter
+	texture_filter = TEXTURE_FILTER_NEAREST
+	var source := 24.0
+	var corner := BELT_STONE_CORNER
+	var tw := float(texture.get_width())
+	var th := float(texture.get_height())
+	var src := [
+		Rect2(0, 0, source, source),
+		Rect2(source, 0, tw - source * 2.0, source),
+		Rect2(tw - source, 0, source, source),
+		Rect2(0, source, source, th - source * 2.0),
+		Rect2(source, source, tw - source * 2.0, th - source * 2.0),
+		Rect2(tw - source, source, source, th - source * 2.0),
+		Rect2(0, th - source, source, source),
+		Rect2(source, th - source, tw - source * 2.0, source),
+		Rect2(tw - source, th - source, source, source),
+	]
+	var dw := rect.size.x
+	var dh := rect.size.y
+	var origin := rect.position
+	var dst := [
+		Rect2(origin, Vector2(corner, corner)),
+		Rect2(origin + Vector2(corner, 0), Vector2(dw - corner * 2.0, corner)),
+		Rect2(origin + Vector2(dw - corner, 0), Vector2(corner, corner)),
+		Rect2(origin + Vector2(0, corner), Vector2(corner, dh - corner * 2.0)),
+		Rect2(origin + Vector2(corner, corner), Vector2(dw - corner * 2.0, dh - corner * 2.0)),
+		Rect2(origin + Vector2(dw - corner, corner), Vector2(corner, dh - corner * 2.0)),
+		Rect2(origin + Vector2(0, dh - corner), Vector2(corner, corner)),
+		Rect2(origin + Vector2(corner, dh - corner), Vector2(dw - corner * 2.0, corner)),
+		Rect2(origin + Vector2(dw - corner, dh - corner), Vector2(corner, corner)),
+	]
+	for i in src.size():
+		draw_texture_rect_region(texture, dst[i], src[i])
+	texture_filter = saved
+
+
+func _draw_belt_slot(run: RunLogic, index: int, plate_top: float, active: bool) -> void:
+	var base := belt_slot_rect(index, plate_top, active)
+	var id := str(run.belt[index]) if index < run.belt.size() else ""
+	var locked := belt_is_locked(run.belt_usable(), id, run.electrolyte_blocked())
+	var empty := id == ""
+	var lifted := hover_belt == index and not locked and not empty
+	var well := base
+	if lifted:
+		well.position.y -= 2.0
+	draw_rect(well, Color("0E0E11"))
+	var edge := Color("F4CE6E") if lifted else Color("3A3A40")
+	draw_rect(well, edge, false, 1.0)
+	var window := Rect2(well.position + Vector2(4, 4), Vector2(32, 32))
+	if empty:
+		draw_rect(window, Color("55555C"), false, 1.0)
+	else:
+		var icon := _icon(Vitamins.sprite_path(id))
+		var tint := Color(0.55, 0.56, 0.58, 0.85) if locked else Color.WHITE
+		if icon != null:
+			_draw_fit(icon, window, tint)
+		else:
+			var ink := Vitamins.bottle_color(id)
+			if locked:
+				ink = Color(0.35, 0.36, 0.38)
+			draw_rect(window, ink)
+	var text_x := well.position.x + 42.0
+	var key_action := "belt_z" if index == 0 else "belt_x"
+	var key := Settings.key_label(key_action).to_upper()
+	_pg(key, Vector2(text_x, well.position.y + 2.0), 13, Color("F4CE6E"))
+	if locked:
+		var reason := "ALL NATURAL" if not run.belt_usable() else "SUDDEN DEATH"
+		var reason_size := 13
+		var key_w := BitmapFonts.measure_px("ui", key, 13)
+		while reason_size > 8 and key_w + 4 + BitmapFonts.measure_px("ui", reason, reason_size) > 88:
+			reason_size -= 1
+		var reason_w := BitmapFonts.measure_px("ui", reason, reason_size)
+		_pg(reason, Vector2(text_x + 88.0 - float(reason_w), well.position.y + 2.0), reason_size, Color("C86A5A"))
+	var name_color := Color("6E6E74") if locked or empty else Color("F2EEE6")
+	var label := "EMPTY" if empty else belt_vitamin_label(id)
+	var fit: Dictionary = belt_name_fit(label)
+	var name_y := well.position.y + 18.0
+	if int(fit["lines"].size()) > 1:
+		name_y = well.position.y + 16.0
+	for row in fit["lines"]:
+		_pg(str(row), Vector2(text_x, name_y), int(fit["size"]), name_color)
+		name_y += float(int(fit["size"]) + 1)
+	belt_hits.append({
+		"rect": base,
+		"id": id,
+		"locked": locked,
+		"empty": empty,
+	})
+
+
+func _draw_belt_active(run: RunLogic, plate_top: float) -> void:
+	var row := belt_active_rect(plate_top)
+	_pg("ON THIS KICK", row.position + Vector2(0, 4), 9, Color("F4CE6E"))
+	var cursor := row.position.x + float(BitmapFonts.measure_px("ui", "ON THIS KICK", 9)) + 4.0
+	# Stay inside the 12 px stone border. The row itself is padded only 8.
+	var limit := 12.0 + BELT_W - BELT_STONE_CORNER - 10.0
+	var ids := belt_active_ids(run.active_vitamins)
+	var shown := 0
+	while shown < ids.size() and shown < 3:
+		var id := str(ids[shown])
+		var count := int(run.active_vitamins[id])
+		var tag := "X%d" % count if count > 1 else ""
+		var tag_w := BitmapFonts.measure_px("ui", tag, 9) if tag != "" else 0
+		var extra := float(tag_w + 2) if tag != "" else 2.0
+		var left_after := ids.size() - (shown + 1)
+		var plus_w := 0
+		if left_after > 0:
+			plus_w = BitmapFonts.measure_px("ui", "+%d" % left_after, 9) + 2
+		if cursor + 16.0 + extra + float(plus_w) > limit:
+			break
+		var window := Rect2(Vector2(cursor, row.position.y + 2.0), Vector2(16, 16))
+		var icon := _icon(Vitamins.sprite_path(id))
+		if icon != null:
+			_draw_fit(icon, window)
+		else:
+			draw_rect(window, Vitamins.bottle_color(id))
+		cursor += 16.0
+		if tag != "":
+			_pg(tag, Vector2(cursor + 1.0, row.position.y + 4.0), 9, Color("F2EEE6"))
+			cursor += float(tag_w) + 2.0
+		else:
+			cursor += 2.0
+		shown += 1
+	if shown < ids.size():
+		_pg("+%d" % (ids.size() - shown), Vector2(cursor, row.position.y + 4.0), 9, Color("F2EEE6"))
+
+
+func belt_tip_lines(id: String, locked: bool) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if id == "" or locked:
+		return lines
+	lines.append(Vitamins.piece_name(id))
+	lines.append_array(_wrap_lines(game.run.vitamin_line(id), 248.0, 14))
+	return lines
+
+
+func _draw_belt_tooltip() -> void:
+	if hover_belt < 0 or hover_belt >= belt_hits.size() or game == null:
+		return
+	var run: RunLogic = game.run
+	if run.awaiting_offer or run.awaiting_rung or run.awaiting_shop or game.paused or game.selecting:
+		return
+	var hit: Dictionary = belt_hits[hover_belt]
+	if bool(hit["empty"]) or bool(hit["locked"]):
+		return
+	var lines := belt_tip_lines(str(hit["id"]), false)
+	if lines.is_empty():
+		return
+	var anchor: Rect2 = hit["rect"]
+	var tip := Rect2(12.0 + BELT_W + 8.0, anchor.position.y, 264.0, 16.0 + float(lines.size()) * 18.0)
+	if tip.end.x > KickConstants.WINDOW_WIDTH - 8.0:
+		tip.position.x = KickConstants.WINDOW_WIDTH - 8.0 - tip.size.x
+	_paint_tooltip(tip, lines)
 
 
 func _steel_panel(rect: Rect2) -> void:
@@ -2023,6 +2282,9 @@ func _text_centered(text: String, baseline_y: float, size: int, color: Color) ->
 var slot_hits: Array = []
 var hover_slot := -1
 var pinned_slot := -1
+var belt_hits: Array = []
+var hover_belt := -1
+var belt_frame := ""
 var _icons := {}
 var _meter_frame: Texture2D
 var _needle_tex: Texture2D
@@ -2041,6 +2303,14 @@ func _process(_delta: float) -> void:
 			next = i
 	if next != hover_slot:
 		hover_slot = next
+		queue_redraw()
+	var belt_next := -1
+	for i in belt_hits.size():
+		var belt_rect: Rect2 = belt_hits[i]["rect"]
+		if belt_rect.has_point(mouse) and not bool(belt_hits[i]["empty"]) and not bool(belt_hits[i]["locked"]):
+			belt_next = i
+	if belt_next != hover_belt:
+		hover_belt = belt_next
 		queue_redraw()
 
 

@@ -240,6 +240,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "ui6":
+		if not await _capture_ui6():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ui4":
 		if not await _capture_ui4():
 			get_tree().quit(1)
@@ -6576,6 +6582,116 @@ func _capture_bug1() -> bool:
 		return false
 	print("BUG1 rail gloves ", board.run.gloves_id, " ", board.run.gloves2_id, " perks ", board.run.perks, " curses ", board.run.curse_ids)
 	return board.run.gloves2_id == Loadout.REPLAY_GLOVES and board.run.gloves_id == Loadout.IRON_GRIP
+
+
+func _ui6_hide_panel(hide: bool) -> void:
+	var live := ProjectSettings.globalize_path("res://art/ui/offer/offer_panel.png")
+	var parked := live + ".ui6hidden"
+	if hide:
+		DirAccess.rename_absolute(live, parked)
+	else:
+		DirAccess.rename_absolute(parked, live)
+	if board._hud != null:
+		board._hud.clear_offer_art()
+
+
+func _ui6_longest() -> Array:
+	var ranked: Array = []
+	for id in Vitamins.ALL:
+		var label := str(board._hud.belt_vitamin_label(str(id)))
+		ranked.append({"id": str(id), "width": BitmapFonts.measure_px("ui", label, 9)})
+	ranked.sort_custom(func(a, b): return int(a["width"]) > int(b["width"]))
+	return [str(ranked[0]["id"]), str(ranked[1]["id"])]
+
+
+func _ui6_boot() -> void:
+	_ui4_boot()
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	board.run.awaiting_offer = false
+	board._hud.hover_belt = -1
+
+
+func _capture_ui6() -> bool:
+	_ui6_boot()
+	board.run.cash = 12
+	if not await _capture("ui6_box_empty.png"):
+		return false
+	board.run.belt[0] = Vitamins.PROTEIN
+	board.run.belt[1] = ""
+	if not await _capture("ui6_box_one.png"):
+		return false
+	var longest := _ui6_longest()
+	board.run.belt[0] = str(longest[0])
+	board.run.belt[1] = str(longest[1])
+	if not await _capture("ui6_box_two.png"):
+		return false
+	board.run.belt[0] = ""
+	board.run.belt[1] = Vitamins.ZINC
+	board.run.active_vitamins = {Vitamins.PROTEIN: 1}
+	if not await _capture("ui6_box_active.png"):
+		return false
+	board.run.active_vitamins = {
+		Vitamins.PROTEIN: 1,
+		Vitamins.MAGNESIUM: 1,
+		Vitamins.OMEGA: 1,
+		Vitamins.ZINC: 1,
+	}
+	if not await _capture("ui6_box_active_many.png"):
+		return false
+	board.run.active_vitamins = {}
+	_ui6_boot()
+	board.run.give(Loadout.ALL_NATURAL)
+	board.run.belt[0] = Vitamins.PROTEIN
+	board.run.belt[1] = Vitamins.MAGNESIUM
+	if not await _capture("ui6_locked_all_natural.png"):
+		return false
+	_ui6_boot()
+	board.run.give(Loadout.SUDDEN_DEATH)
+	board.run.belt[0] = Vitamins.ELECTROLYTE
+	board.run.belt[1] = Vitamins.PROTEIN
+	if not await _capture("ui6_locked_sudden_death.png"):
+		return false
+	_ui6_boot()
+	board.run.belt[0] = Vitamins.PROTEIN
+	board.run.belt[1] = Vitamins.ZINC
+	board._hud.hover_belt = 0
+	if not await _capture("ui6_hover_tip.png"):
+		return false
+	var tall_id := ""
+	var tall_h := 0.0
+	for info in Kickers.ALL:
+		var plate: Rect2 = board._hud.kicker_plate_rect(str(info["id"]), false)
+		if plate.size.y > tall_h:
+			tall_h = plate.size.y
+			tall_id = str(info["id"])
+	board._hud.hover_belt = -1
+	board.run.kicker_id = tall_id
+	board.run.belt[0] = Vitamins.PROTEIN
+	board.run.belt[1] = ""
+	print("UI6 tall plate ", tall_id, " ", tall_h)
+	if not await _capture("ui6_tall_plate.png"):
+		return false
+	_ui6_boot()
+	board.run.belt[0] = Vitamins.PROTEIN
+	_ui4_show([
+		_ui4_card(Loadout.PINPOINT, Loadout.CLEATS),
+		_ui4_card(Loadout.WIND_VISOR, Loadout.HELMET),
+		_ui4_card(Loadout.IRON_GRIP, Loadout.GLOVES),
+	], "")
+	if not await _capture("ui6_pick_screen_3_cards.png"):
+		return false
+	_ui6_boot()
+	board.run.belt[0] = Vitamins.PROTEIN
+	_ui6_hide_panel(true)
+	var steel: bool = await _capture("ui6_fallback_steel.png")
+	_ui6_hide_panel(false)
+	if not steel or board._hud.belt_frame != "steel":
+		return false
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return await _capture("ui6_window_1920x1080.png")
 
 
 func _capture_ui4() -> bool:
