@@ -234,6 +234,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "bug1":
+		if not await _capture_bug1():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ui4":
 		if not await _capture_ui4():
 			get_tree().quit(1)
@@ -6497,6 +6503,79 @@ func _capture_ui4b() -> bool:
 	var wide: bool = await _capture("ui4b_window_1920x1080.png")
 	DisplayServer.window_set_size(Vector2i(1280, 720))
 	return wide
+
+
+func _bug1_click(index: int) -> bool:
+	board.refresh_view()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if index < 0 or index >= board._hud.card_rects.size():
+		print("BUG1 no card rect ", index, " of ", board._hud.card_rects.size())
+		return false
+	var rect: Rect2 = board._hud.card_rects[index]
+	var at := rect.position + rect.size * 0.5
+	if board._hud.card_index_at(at) != index:
+		print("BUG1 click missed ", index, " at ", at)
+		return false
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = at
+	event.global_position = at
+	# Shot mode swallows input. Drop that gate for this one click so it
+	# reaches the same _choose_card path a player click uses.
+	var shots := bool(board._taking_pictures)
+	board._taking_pictures = false
+	board._unhandled_input(event)
+	board._taking_pictures = shots
+	return true
+
+
+func _capture_bug1() -> bool:
+	DisplayServer.window_set_size(Vector2i(1280, 720))
+	_ui4_boot()
+	board.run.give(Loadout.IRON_GRIP)
+	var perk := _ui4_card(Loadout.HOT_STREAK, Loadout.PERK)
+	var cleats := _ui4_card(Loadout.PINPOINT, Loadout.CLEATS)
+	var helmet := _ui4_card(Loadout.WIND_VISOR, Loadout.HELMET)
+	_ui4_show([perk, cleats, helmet], "")
+	if not await _capture("bug1_pick_perk_before.png"):
+		return false
+	if not await _bug1_click(0):
+		return false
+	if board.run._perk_rank(Loadout.HOT_STREAK) <= 0:
+		print("BUG1 perk click did not hold Hot Streak")
+		return false
+	if not await _capture("bug1_pick_perk_after.png"):
+		return false
+	var heavy := _ui4_card(Loadout.HEAVY, Loadout.CURSE)
+	_ui4_show([heavy, _ui4_card(Loadout.SHANKY, Loadout.CURSE), _ui4_card(Loadout.ICED, Loadout.CURSE)], "forced")
+	if not await _capture("bug1_pick_curse_before.png"):
+		return false
+	if not await _bug1_click(0):
+		return false
+	if not board.run.has_curse(Loadout.HEAVY):
+		print("BUG1 curse click did not hold Heavy Ball")
+		return false
+	if not await _capture("bug1_pick_curse_after.png"):
+		return false
+	board.run.awaiting_offer = false
+	board.run.forced_offer_live = false
+	board.clear_offer_hover()
+	print("BUG1 both rail ", board.run.owned_labels())
+	if not await _capture("bug1_both_held.png"):
+		return false
+	_ui4_boot()
+	board.run.give(Loadout.GEAR_MANAGER)
+	board.run.give(Loadout.IRON_GRIP)
+	var second := {"id": Loadout.REPLAY_GLOVES, "slot": Loadout.GLOVES, "kind": Loadout.EQUIPMENT, "rank": 1, "gm_second": true}
+	_ui4_show([second], "")
+	if not await _bug1_click(0):
+		return false
+	if not await _capture("bug1_gm_second_gloves.png"):
+		return false
+	print("BUG1 rail gloves ", board.run.gloves_id, " ", board.run.gloves2_id, " perks ", board.run.perks, " curses ", board.run.curse_ids)
+	return board.run.gloves2_id == Loadout.REPLAY_GLOVES and board.run.gloves_id == Loadout.IRON_GRIP
 
 
 func _capture_ui4() -> bool:

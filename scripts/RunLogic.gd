@@ -1437,10 +1437,38 @@ func pick_card(index: int) -> bool:
 			gm_passes -= 1
 			rebuild_stats()
 		return true
-	# A normal offer never puts a second style in. The Bonus Ring still can.
-	if _gm_second_ok(slot, picked) and not from_ring:
-		return true
+	# A normal offer never puts a second equipment style in. The Bonus Ring still can.
+	# Perk and curse slots are not equipment, so they never take this branch.
+	if slot == Loadout.CLEATS or slot == Loadout.HELMET or slot == Loadout.GLOVES:
+		if _gm_second_ok(slot, picked) and not from_ring:
+			return true
+	var perk_before := _perk_rank(picked)
+	var curse_before := has_curse(picked)
 	give(picked, rank)
+	if (slot == Loadout.PERK or slot == Loadout.CURSE) and not _pick_landed(slot, picked, rank, perk_before, curse_before):
+		print("PICK DROPPED %s" % picked)
+	return true
+
+
+func _pick_landed(slot: String, id: String, rank: int, perk_before: int, curse_before: bool) -> bool:
+	if slot == Loadout.PERK:
+		if _perk_rank(id) > perk_before:
+			return true
+		if perk_before == 0 and perks.size() >= 2:
+			return true
+		if id == Loadout.GLASS_LEG and perk_before == 0 and attempt_cap <= 2:
+			return true
+		if rank > Loadout.max_rank(id, run_mode) or rank <= perk_before:
+			return true
+		return false
+	if slot == Loadout.CURSE:
+		if curse_before or has_curse(id):
+			return true
+		if curse_ids.size() >= 2:
+			return true
+		if id == Loadout.ICED and has_ice_cage():
+			return true
+		return false
 	return true
 
 
@@ -2169,7 +2197,9 @@ func _pair(slot: String) -> Array:
 		return [cleats_id, cleats_rank, cleats2_id, cleats2_rank]
 	if slot == Loadout.HELMET:
 		return [helmet_id, helmet_rank, helmet2_id, helmet2_rank]
-	return [gloves_id, gloves_rank, gloves2_id, gloves2_rank]
+	if slot == Loadout.GLOVES:
+		return [gloves_id, gloves_rank, gloves2_id, gloves2_rank]
+	return ["", 0, "", 0]
 
 
 func _accept_equipment(slot: String, id: String, rank: int) -> bool:

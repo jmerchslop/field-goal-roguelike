@@ -4,6 +4,9 @@ extends SceneTree
 #   godot --headless --path . --script res://tests/run_tests.gd
 
 var failures := 0
+var _bug1_ran := 0
+var _bug1_skipped := 0
+var _bug1_skips := {}
 
 
 func _initialize() -> void:
@@ -100,6 +103,7 @@ func _run() -> void:
 	_check_reactions()
 	_check_floodlights()
 	_check_bonus_ring()
+	_check_bug1()
 
 
 func _finish_live() -> void:
@@ -127,6 +131,7 @@ func _finish_live() -> void:
 	await _check_ui4_live()
 	await _check_ui5a_live()
 	_check_ui5b_live()
+	_check_bug1_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -12060,5 +12065,376 @@ func _check_ui5b_live() -> void:
 	if game._inner_ring != null:
 		live = game._inner_ring.modulate
 	check(game._inner_ring != null and absf(live.r - tint.r) < 0.001 and absf(live.g - tint.g) < 0.001 and absf(live.b - tint.b) < 0.001, "the inner ring tint matches the shared color, null %s live %s" % [game._inner_ring == null, live])
+	game.free()
+
+
+func _bug1_fresh(setup: String) -> RunLogic:
+	var run := RunLogic.new()
+	run.start_with_kicker(Kickers.WALK_ON)
+	if setup == "cleats" or setup == "each":
+		run.give(Loadout.CANNON)
+	if setup == "helmet" or setup == "each":
+		run.give(Loadout.WIND_VISOR)
+	if setup == "gloves" or setup == "each" or setup == "gloves2" or setup == "gm":
+		run.give(Loadout.IRON_GRIP)
+	if setup == "gloves2":
+		run.give(Loadout.REPLAY_GLOVES)
+	if setup == "gm":
+		run.give(Loadout.GEAR_MANAGER)
+	return run
+
+
+func _bug1_snap(run: RunLogic) -> Dictionary:
+	return {
+		"attempt_cap": run.attempt_cap,
+		"streak_step": run.stats.streak_step,
+		"storm_per_mph": run.stats.storm_per_mph,
+		"hero_mult": run.stats.hero_mult,
+		"power_speed": run.stats.power_speed,
+		"range_bonus": run.stats.range_bonus,
+		"drill_mult": run.stats.drill_mult,
+		"rain_dance": run.stats.rain_dance,
+		"second_look": run.stats.second_look,
+		"second_look_bank": run.second_look_bank,
+		"chain_gang": run.stats.chain_gang,
+		"gm_passes": run.gm_passes,
+		"doctor": Loadout.doctor_factor(run.loadout_state()),
+		"curse_mult": run.stats.curse_mult,
+		"angle_scale": run.stats.angle_scale,
+		"heavy_ball": run.stats.heavy_ball,
+		"howling": run.stats.howling,
+		"shaky": run.stats.shaky,
+		"narrow_posts": run.stats.narrow_posts,
+		"needle_speedup": run.stats.needle_speedup,
+		"tight_window": run.stats.tight_window,
+	}
+
+
+func _bug1_held(run: RunLogic, id: String) -> bool:
+	if Loadout.slot_of(id) == Loadout.CURSE:
+		return run.has_curse(id)
+	return run._perk_rank(id) > 0
+
+
+func _bug1_refuse(run: RunLogic, id: String) -> String:
+	var slot := Loadout.slot_of(id)
+	if slot == Loadout.PERK:
+		if run._perk_rank(id) > 0:
+			return "rank already held"
+		if run.perks.size() >= 2:
+			return "two perks held"
+		if id == Loadout.GLASS_LEG and run.attempt_cap <= 2:
+			return "Glass Leg at cap <= 2"
+		return ""
+	if slot == Loadout.CURSE:
+		if run.has_curse(id):
+			return "curse already held"
+		if run.curse_ids.size() >= 2:
+			return "two curses held"
+		if id == Loadout.ICED and run.has_ice_cage():
+			return "Iced with Ice Cage"
+		return ""
+	return ""
+
+
+func _bug1_note(reason: String) -> void:
+	_bug1_skipped += 1
+	_bug1_skips[reason] = int(_bug1_skips.get(reason, 0)) + 1
+
+
+func _bug1_open(run: RunLogic, id: String, screen: String) -> void:
+	run.phase = RunLogic.Phase.PLAYING
+	run.awaiting_offer = false
+	run.forced_offer_live = false
+	run.ring_offer_live = false
+	run.bomb_offer_live = false
+	if screen == "forced":
+		run.kick_number = 6 if run.run_mode != "endless" else 11
+		run.forced_curse_done = false
+		run.set_offer_seed(1)
+		run.open_forced_curse_offer()
+		run.offer = [run._as_loadout_card(id)]
+		run.awaiting_offer = true
+		run.forced_offer_live = true
+		return
+	run.force_offer([id])
+	run.roll_offer()
+
+
+func _bug1_effect(run: RunLogic, id: String, before: Dictionary) -> bool:
+	var stats := run.stats
+	match id:
+		Loadout.DEEP_BENCH:
+			return run.attempt_cap > int(before["attempt_cap"])
+		Loadout.HOT_STREAK:
+			return stats.streak_step > float(before["streak_step"])
+		Loadout.STORM_CHASER:
+			return stats.storm_per_mph > float(before["storm_per_mph"])
+		Loadout.HERO_BALL:
+			return stats.hero_mult > float(before["hero_mult"]) and stats.power_speed < float(before["power_speed"])
+		Loadout.GLASS_LEG:
+			return stats.range_bonus > float(before["range_bonus"]) and run.attempt_cap < int(before["attempt_cap"])
+		Loadout.TWO_MINUTE:
+			return stats.drill_mult > float(before["drill_mult"])
+		Loadout.RAIN_DANCE:
+			return stats.rain_dance and not bool(before["rain_dance"])
+		Loadout.SECOND_LOOK:
+			return stats.second_look and run.second_look_bank > int(before["second_look_bank"])
+		Loadout.CHAIN_GANG:
+			return stats.chain_gang and not bool(before["chain_gang"])
+		Loadout.HYPE_MAN:
+			return stats.streak_step > float(before["streak_step"])
+		Loadout.GEAR_MANAGER:
+			return run.gm_passes > int(before["gm_passes"]) and run.gm_live()
+		Loadout.TEAM_DOCTOR:
+			return Loadout.doctor_factor(run.loadout_state()) > float(before["doctor"])
+		Loadout.ICED:
+			return stats.curse_mult > float(before["curse_mult"])
+		Loadout.SHANKY:
+			return stats.angle_scale > float(before["angle_scale"]) and stats.curse_mult > float(before["curse_mult"])
+		Loadout.HEAVY:
+			return stats.angle_scale < float(before["angle_scale"]) and stats.heavy_ball
+		Loadout.HOWLING:
+			return stats.howling and not bool(before["howling"])
+		Loadout.SHAKY:
+			return stats.shaky and stats.range_bonus > float(before["range_bonus"])
+		Loadout.NARROW:
+			return stats.narrow_posts and stats.curse_mult > float(before["curse_mult"])
+		Loadout.STONE:
+			return stats.range_bonus > float(before["range_bonus"]) and stats.needle_speedup > float(before["needle_speedup"])
+		Loadout.TIGHT:
+			return stats.tight_window and stats.curse_mult > float(before["curse_mult"])
+		Loadout.SUDDEN_DEATH:
+			return run.attempt_cap == 1
+		Loadout.NO_HUDDLE:
+			return stats.range_bonus > float(before["range_bonus"])
+		Loadout.ALL_NATURAL:
+			return stats.power_speed < float(before["power_speed"])
+		Loadout.TRAINING_CAMP:
+			return stats.needle_speedup > float(before["needle_speedup"])
+	return false
+
+
+func _bug1_same(a: Dictionary, b: Dictionary) -> bool:
+	for key in a.keys():
+		if a[key] is bool:
+			if bool(a[key]) != bool(b[key]):
+				return false
+		elif not is_equal_approx(float(a[key]), float(b[key])):
+			return false
+	return true
+
+
+func _bug1_try(run: RunLogic, id: String, screen: String, setup: String) -> void:
+	if id == Loadout.HYPE_MAN and run._perk_rank(Loadout.HOT_STREAK) == 0 and run.perks.size() < 2:
+		run.give(Loadout.HOT_STREAK)
+	var reason := _bug1_refuse(run, id)
+	var label := "%s %s %s" % [screen, setup, id]
+	if reason != "":
+		var rank_before := run._perk_rank(id)
+		var curse_before := run.has_curse(id)
+		_bug1_open(run, id, screen)
+		check(run.pick_card(0), "BUG1 %s pick returns" % label)
+		if reason == "rank already held":
+			check(run._perk_rank(id) == rank_before, "BUG1 %s keeps the held rank" % label)
+		elif Loadout.slot_of(id) == Loadout.CURSE:
+			check(run.has_curse(id) == curse_before, "BUG1 %s stays refused (%s)" % [label, reason])
+		else:
+			check(run._perk_rank(id) == 0, "BUG1 %s stays refused (%s)" % [label, reason])
+		check(not run.awaiting_offer, "BUG1 %s closes the offer on a refusal" % label)
+		_bug1_note(reason)
+		return
+	var before := _bug1_snap(run)
+	_bug1_open(run, id, screen)
+	check(run.awaiting_offer and run.offer.size() > 0, "BUG1 %s opens an offer" % label)
+	check(run.pick_card(0), "BUG1 %s pick returns" % label)
+	var held := _bug1_held(run, id)
+	check(held, "BUG1 %s is held" % label)
+	check(not run.awaiting_offer, "BUG1 %s closes the offer" % label)
+	if held:
+		check(_bug1_effect(run, id, before), "BUG1 %s effect is live" % label)
+		if setup == "gloves" and screen == "normal":
+			var saved := _bug1_snap(run)
+			var loaded := RunLogic.new()
+			loaded.import_resume(run.export_resume())
+			check(_bug1_held(loaded, id), "BUG1 %s survives save and load" % label)
+			check(_bug1_same(saved, _bug1_snap(loaded)), "BUG1 %s stats survive save and load" % label)
+	_bug1_ran += 1
+
+
+func _check_bug1() -> void:
+	_bug1_ran = 0
+	_bug1_skipped = 0
+	_bug1_skips = {}
+	var setups: Array[String] = ["none", "cleats", "helmet", "gloves", "each", "gloves2", "gm"]
+	for setup in setups:
+		for id in Loadout.PERK_IDS:
+			_bug1_try(_bug1_fresh(setup), str(id), "normal", setup)
+		for id in Loadout.CURSE_IDS:
+			_bug1_try(_bug1_fresh(setup), str(id), "normal", setup)
+			_bug1_try(_bug1_fresh(setup), str(id), "forced", setup)
+	var capped := _bug1_fresh("none")
+	capped.attempt_cap = 2
+	_bug1_try(capped, Loadout.GLASS_LEG, "normal", "cap2")
+	var iced := _bug1_fresh("none")
+	iced.give(Loadout.ICE_CAGE)
+	_bug1_try(iced, Loadout.ICED, "normal", "ice")
+	var full_perks := _bug1_fresh("none")
+	full_perks.give(Loadout.HOT_STREAK)
+	full_perks.give(Loadout.STORM_CHASER)
+	_bug1_try(full_perks, Loadout.HERO_BALL, "normal", "two-perks")
+	var full_curses := _bug1_fresh("none")
+	full_curses.give(Loadout.ICED)
+	full_curses.give(Loadout.SHANKY)
+	_bug1_try(full_curses, Loadout.HEAVY, "normal", "two-curses")
+	var sudden := _bug1_fresh("none")
+	sudden.give(Loadout.SUDDEN_DEATH)
+	var sudden_pool := Loadout.legal_perks(sudden.loadout_state(), sudden.attempt_cap)
+	var sudden_has_bench := false
+	for card in sudden_pool:
+		if str(card.get("id", "")) == Loadout.DEEP_BENCH:
+			sudden_has_bench = true
+	check(not sudden_has_bench, "BUG1 offer pool excludes Deep Bench with Sudden Death")
+	var natural := _bug1_fresh("none")
+	natural.give(Loadout.ALL_NATURAL)
+	var natural_pool := Loadout.legal_perks(natural.loadout_state(), natural.attempt_cap)
+	var natural_has_doctor := false
+	for card in natural_pool:
+		if str(card.get("id", "")) == Loadout.TEAM_DOCTOR:
+			natural_has_doctor = true
+	check(not natural_has_doctor, "BUG1 offer pool excludes Team Doctor with All Natural")
+	var bench := _bug1_fresh("none")
+	bench.give(Loadout.DEEP_BENCH)
+	var bench_pool := Loadout.legal_curses(bench.loadout_state())
+	var bench_has_sudden := false
+	for card in bench_pool:
+		if str(card.get("id", "")) == Loadout.SUDDEN_DEATH:
+			bench_has_sudden = true
+	check(not bench_has_sudden, "BUG1 offer pool excludes Sudden Death with Deep Bench")
+	var doctor := _bug1_fresh("none")
+	doctor.give(Loadout.TEAM_DOCTOR)
+	var doctor_pool := Loadout.legal_curses(doctor.loadout_state())
+	var doctor_has_natural := false
+	for card in doctor_pool:
+		if str(card.get("id", "")) == Loadout.ALL_NATURAL:
+			doctor_has_natural = true
+	check(not doctor_has_natural, "BUG1 offer pool excludes All Natural with Team Doctor")
+	var second := _bug1_fresh("gloves")
+	second.force_offer([{"id": Loadout.REPLAY_GLOVES, "slot": Loadout.GLOVES, "rank": 1}])
+	second.roll_offer()
+	check(second.pick_card(0) and second.gloves2_id == "", "BUG1 a normal second gloves style does not take")
+	check(second.gloves_id == Loadout.IRON_GRIP, "BUG1 the first gloves style stays")
+	var passed := _bug1_fresh("gm")
+	passed.force_offer([{"id": Loadout.REPLAY_GLOVES, "slot": Loadout.GLOVES, "rank": 1, "gm_second": true}])
+	passed.roll_offer()
+	check(bool(passed.offer[0].get("gm_second", false)) and passed.pick_card(0), "BUG1 the gear manager card is a second style")
+	check(passed.gloves2_id == Loadout.REPLAY_GLOVES, "BUG1 a gear manager second gloves style takes")
+	check(passed.gm_passes == 0, "BUG1 the gear manager pass is spent, left %s" % passed.gm_passes)
+	var ringed := _bug1_fresh("gloves")
+	ringed.offer = [{"id": Loadout.REPLAY_GLOVES, "slot": Loadout.GLOVES, "kind": Loadout.EQUIPMENT, "rank": 1}]
+	ringed.awaiting_offer = true
+	ringed.ring_offer_live = true
+	check(ringed.pick_card(0) and ringed.gloves2_id == Loadout.REPLAY_GLOVES, "BUG1 a bonus ring second gloves style takes")
+	var offer_cards := 0
+	for seed_value in range(1, 201):
+		var base := _bug1_fresh("gloves")
+		base.kick_resolved = true
+		base.last_result_made = true
+		base.set_offer_seed(seed_value)
+		base.roll_offer()
+		for index in base.offer.size():
+			var card: Dictionary = base.offer[index]
+			var kind := str(card.get("kind", ""))
+			if kind != Loadout.PERK and kind != Loadout.CURSE:
+				continue
+			var copy := RunLogic.new()
+			copy.import_resume(base.export_resume())
+			var picked := str(card.get("id", ""))
+			check(copy.pick_card(index) and _bug1_held(copy, picked), "BUG1 seed %s %s is held" % [seed_value, picked])
+			offer_cards += 1
+	var forced_picks := 0
+	for mode in ["standard", "endless"]:
+		for seed_value in range(1, 51):
+			var curse_run := _bug1_fresh("gloves")
+			curse_run.run_mode = mode
+			curse_run.kick_number = 6 if mode == "standard" else 11
+			curse_run.kick_resolved = true
+			curse_run.last_result_made = true
+			curse_run.set_offer_seed(seed_value)
+			check(curse_run.open_forced_curse_offer() and curse_run.offer.size() > 0, "BUG1 %s kick forced curse seed %s opens" % [mode, seed_value])
+			var curse_id := str(curse_run.offer[0].get("id", ""))
+			check(curse_run.pick_card(0) and curse_run.has_curse(curse_id), "BUG1 %s forced seed %s %s is held" % [mode, seed_value, curse_id])
+			forced_picks += 1
+	for seed_value in range(1, 41):
+		var ring_run := _bug1_fresh("gloves")
+		ring_run.set_offer_seed(seed_value)
+		ring_run.ring_offer_pending = true
+		check(ring_run.open_ring_offer(), "BUG1 ring seed %s opens" % seed_value)
+		for card in ring_run.offer:
+			var kind := str(card.get("kind", ""))
+			check(kind == Loadout.EQUIPMENT, "BUG1 ring seed %s stays equipment, got %s" % [seed_value, kind])
+		var bomb_run := _bug1_fresh("gloves")
+		bomb_run.set_offer_seed(seed_value + 400)
+		bomb_run.bomb_bonus_pending = true
+		check(bomb_run.open_bomb_offer(), "BUG1 bomb seed %s opens" % seed_value)
+		for card in bomb_run.offer:
+			check(str(card.get("kind", "")) == Loadout.EQUIPMENT, "BUG1 bomb seed %s stays equipment" % seed_value)
+		var bomb_card: Dictionary = bomb_run.offer[0]
+		var bomb_copy := RunLogic.new()
+		bomb_copy.import_resume(bomb_run.export_resume())
+		var bomb_id := str(bomb_card.get("id", ""))
+		var bomb_slot := str(bomb_card.get("slot", ""))
+		var bomb_rank := int(bomb_card.get("rank", 1))
+		check(bomb_copy.pick_card(0), "BUG1 bomb seed %s picks" % seed_value)
+		if bomb_slot == Loadout.CLEATS:
+			check(bomb_copy.cleats_id == bomb_id and bomb_copy.cleats_rank == bomb_rank, "BUG1 bomb seed %s %s lands" % [seed_value, bomb_id])
+		elif bomb_slot == Loadout.HELMET:
+			check(bomb_copy.helmet_id == bomb_id and bomb_copy.helmet_rank == bomb_rank, "BUG1 bomb seed %s %s lands" % [seed_value, bomb_id])
+		else:
+			check(bomb_copy.gloves_id == bomb_id and bomb_copy.gloves_rank == bomb_rank, "BUG1 bomb seed %s %s lands" % [seed_value, bomb_id])
+	print("BUG1 combinations ran %d skipped %d" % [_bug1_ran, _bug1_skipped])
+	var reasons: Array[String] = ["two perks held", "two curses held", "Deep Bench with Sudden Death", "Team Doctor with All Natural", "Sudden Death with Deep Bench", "All Natural with Team Doctor", "Glass Leg at cap <= 2", "Iced with Ice Cage", "rank already held"]
+	for reason in reasons:
+		var count := int(_bug1_skips.get(reason, 0))
+		if count > 0:
+			print("BUG1 skip %s %d" % [reason, count])
+	print("BUG1 seeds offer 200 cards %d forced 100 picks %d" % [offer_cards, forced_picks])
+
+
+func _bug1_scene(game, id: String) -> void:
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.selecting = true
+	game.front.run_mode = "standard"
+	game.confirm_kicker()
+	game.run.tad_level = 0
+	game.tad_card_done = true
+	game.run.give(Loadout.IRON_GRIP)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.force_offer([id])
+	game.run.roll_offer()
+	game._choose_card(0)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.load_current_kick()
+
+
+func _check_bug1_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	_bug1_scene(game, Loadout.HERO_BALL)
+	check(game.run._perk_rank(Loadout.HERO_BALL) > 0, "BUG1 live hero ball is held")
+	check(game.logic.stats.hero_mult > 0.0 and game.logic.stats.power_speed < KickConstants.POWER_RISE_PER_SEC, "BUG1 live hero ball slows the kick")
+	_bug1_scene(game, Loadout.HEAVY)
+	check(game.logic.heavy_ball, "BUG1 live heavy ball reaches the kick")
+	_bug1_scene(game, Loadout.HOWLING)
+	check(game.logic.howling_wind, "BUG1 live howling wind reaches the kick")
+	_bug1_scene(game, Loadout.SHAKY)
+	check(game.logic.shaky, "BUG1 live shaky arrow reaches the kick")
+	_bug1_scene(game, Loadout.STONE)
+	check(game.logic.stats.needle_speedup > 1.0 and game.logic.stats.range_bonus > 0.0, "BUG1 live stone toe reaches the kick")
 	game.free()
 
