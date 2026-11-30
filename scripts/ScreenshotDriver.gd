@@ -246,6 +246,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "tr3a":
+		if not await _capture_tr3a():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "lb1":
 		if not await _capture_lb1():
 			get_tree().quit(1)
@@ -6673,6 +6679,68 @@ func _end_show(phase: int, kick_number: int, reason: String) -> void:
 	board.front.screen = FrontEnd.Screen.PLAY
 	board.end_choice = 0
 	board.end_age = 1.0
+
+
+func _tr3a_earn(ids: Array) -> void:
+	for id in ids:
+		SaveData.try_trophy(str(id))
+
+
+func _tr3a_hide_closer(hide: bool) -> void:
+	var live := ProjectSettings.globalize_path("res://art/trophies/closer.png")
+	var parked := live + ".hidden"
+	if hide:
+		DirAccess.rename_absolute(live, parked)
+	else:
+		DirAccess.rename_absolute(parked, live)
+	if board._hud != null:
+		board._hud.clear_trophy_art()
+
+
+func _capture_tr3a() -> bool:
+	SaveData.file_path = "user://tr3a_shot.cfg"
+	SaveData.reset_save()
+	_tr3a_earn(["extra_point", "record_breaker", "closer", "bullseye_collector", "halftime_show"])
+	_tr2_room(0)
+	if not await _capture("tr3a_room_p1_mixed.png"):
+		return false
+	var mixed := Image.load_from_file(shot_dir.path_join("tr3a_room_p1_mixed.png"))
+	var row := mixed.get_region(Rect2i(48, 504, 1180, 92))
+	row.resize(1180 * 3, 92 * 3, Image.INTERPOLATE_NEAREST)
+	var zoom_err: Error = row.save_png(shot_dir.path_join("tr3a_room_p1_row1_x3.png"))
+	if zoom_err != OK:
+		print("FAILED to save the zoomed row")
+		return false
+	print("Saved ", shot_dir.path_join("tr3a_room_p1_row1_x3.png"), " ", row.get_width(), "x", row.get_height())
+	SaveData.reset_save()
+	for id in SaveData.TROPHY_IDS:
+		SaveData.trophies[id] = true
+	_tr2_room(0)
+	if not await _capture("tr3a_room_p1_all_earned.png"):
+		return false
+	SaveData.reset_save()
+	_tr2_room(0)
+	if not await _capture("tr3a_room_p1_all_locked.png"):
+		return false
+	SaveData.reset_save()
+	_tr3a_earn(["extra_point", "record_breaker", "closer", "bullseye_collector", "halftime_show"])
+	_tr3a_hide_closer(true)
+	_tr2_room(0)
+	var fallback := await _capture("tr3a_room_p1_fallback_closer.png")
+	_tr3a_hide_closer(false)
+	if not fallback:
+		return false
+	_tr2_room(1)
+	if not await _capture("tr3a_room_p2_unchanged.png"):
+		return false
+	SaveData.record_high_score("standard", {"score": 420, "kicker_id": Kickers.WALK_ON, "tad": 2, "kick": 6, "result": "lose"})
+	SaveData.record_high_score("standard", {"score": 260, "kicker_id": Kickers.GARY, "tad": 0, "kick": 4, "result": "lose"})
+	SaveData.record_high_score("endless", {"score": 180, "kicker_id": Kickers.WILLOW, "tad": 3, "kick": 15, "result": "lose"})
+	_tr2_room(4)
+	var saved := await _capture("tr3a_room_p5_high_scores.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
 
 
 func _lb1_row(score: int, kicker: String, tad: int, kick: int, result: String) -> Dictionary:

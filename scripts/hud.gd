@@ -1781,6 +1781,58 @@ func clear_offer_art() -> void:
 	_offer_panel_box = null
 
 
+func clear_trophy_art() -> void:
+	_trophy_tex.clear()
+	_trophy_flat.clear()
+
+
+func trophy_texture(id: String) -> Texture2D:
+	if _trophy_tex.has(id):
+		return _trophy_tex[id]
+	var path := TROPHY_ART_DIR + id + ".png"
+	var texture: Texture2D = null
+	if not FileAccess.file_exists(path):
+		_trophy_tex[id] = null
+		return null
+	if ResourceLoader.exists(path) and FileAccess.file_exists(path + ".import"):
+		texture = load(path) as Texture2D
+	elif FileAccess.file_exists(path):
+		var image := Image.new()
+		if image.load(path) == OK:
+			texture = ImageTexture.create_from_image(image)
+	_trophy_tex[id] = texture
+	return texture
+
+
+func trophy_silhouette(id: String) -> Texture2D:
+	if _trophy_flat.has(id):
+		return _trophy_flat[id]
+	var color_tex := trophy_texture(id)
+	if color_tex == null:
+		_trophy_flat[id] = null
+		return null
+	var source := color_tex.get_image()
+	if source == null:
+		_trophy_flat[id] = null
+		return null
+	var image := source.duplicate()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(TROPHY_ART_GRID, TROPHY_ART_GRID, Image.INTERPOLATE_NEAREST)
+	var flat_color := Color(TROPHY_SILHOUETTE.r, TROPHY_SILHOUETTE.g, TROPHY_SILHOUETTE.b, 1.0)
+	var clear := Color(0, 0, 0, 0)
+	for y in TROPHY_ART_GRID:
+		for x in TROPHY_ART_GRID:
+			if image.get_pixel(x, y).a >= 0.5:
+				image.set_pixel(x, y, flat_color)
+			else:
+				image.set_pixel(x, y, clear)
+	var flat := ImageTexture.create_from_image(image)
+	_trophy_flat[id] = flat
+	return flat
+
+
 func offer_texture(file_name: String) -> Texture2D:
 	if _offer_tex.has(file_name):
 		return _offer_tex[file_name]
@@ -2758,7 +2810,20 @@ static func trophy_banner_layout(trophy_name: String) -> Dictionary:
 
 
 const TROPHY_PAGE_SIZE := 8
+const TROPHY_ART_DIR := "res://art/trophies/"
+const TROPHY_SPRITE_SIZE := 80.0
+const TROPHY_SPRITE_INSET := Vector2(8, 10)
+const TROPHY_SPRITE_TEXT_X := 88.0
+const TROPHY_SPRITE_WRAP_W := 180.0
+const TROPHY_BOX_TEXT_X := 16.0
+const TROPHY_BOX_WRAP_W := 248.0
+const TROPHY_ART_GRID := 128
+const TROPHY_SILHOUETTE := Color8(54, 52, 58)
 var trophy_tile_rects: Array = []
+var _trophy_tex: Dictionary = {}
+var _trophy_flat: Dictionary = {}
+var trophy_sprite_draws := 0
+var trophy_silhouette_draws := 0
 var high_score_row_rects: Array = []
 
 
@@ -2787,6 +2852,10 @@ static func trophy_room_tile(index: int) -> Rect2:
 	var col := index % 4
 	var row_i := int(float(index) / 4.0)
 	return Rect2(48.0 + float(col) * 300.0, 504.0 + float(row_i) * 100.0, 280.0, 92.0)
+
+
+static func trophy_sprite_rect(index: int) -> Rect2:
+	return Rect2(trophy_room_tile(index).position + TROPHY_SPRITE_INSET, Vector2(TROPHY_SPRITE_SIZE, TROPHY_SPRITE_SIZE))
 
 
 static func high_score_panels() -> Dictionary:
@@ -3056,16 +3125,34 @@ func _draw_records() -> void:
 		var box := trophy_room_tile(slot)
 		trophy_tile_rects.append(box)
 		var earned := SaveData.has_trophy(str(id))
+		var art := trophy_texture(str(id))
+		var text_x := TROPHY_BOX_TEXT_X
+		var wrap_w := TROPHY_BOX_WRAP_W
 		if earned:
 			draw_rect(box, Color(0.45, 0.32, 0.05, 0.95))
 			draw_rect(box, Color(0.95, 0.78, 0.2), false, 3.0)
-			_text(box.position + Vector2(16, 36), SaveData.trophy_name(str(id)), 18, Color(1.0, 0.9, 0.45))
-			_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(16, 56), Vector2(248, 50)), 14)
 		else:
 			draw_rect(box, Color(0.12, 0.13, 0.15, 0.95))
 			draw_rect(box, Color(0.45, 0.47, 0.5), false, 3.0)
-			_text(box.position + Vector2(16, 36), trophy_locked_label(), 18, Color(0.6, 0.62, 0.66))
-			_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(16, 56), Vector2(248, 50)), 14)
+		if art != null:
+			text_x = TROPHY_SPRITE_TEXT_X
+			wrap_w = TROPHY_SPRITE_WRAP_W
+			var saved_filter := texture_filter
+			texture_filter = TEXTURE_FILTER_NEAREST
+			if earned:
+				draw_texture_rect(art, trophy_sprite_rect(slot), false)
+				trophy_sprite_draws += 1
+			else:
+				draw_texture_rect(trophy_silhouette(str(id)), trophy_sprite_rect(slot), false)
+				trophy_silhouette_draws += 1
+			texture_filter = saved_filter
+		var label := trophy_locked_label()
+		var label_color := Color(0.6, 0.62, 0.66)
+		if earned:
+			label = SaveData.trophy_name(str(id))
+			label_color = Color(1.0, 0.9, 0.45)
+		_text(box.position + Vector2(text_x, 36), label, 18, label_color)
+		_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(text_x, 56), Vector2(wrap_w, 50)), 14)
 		slot += 1
 
 
