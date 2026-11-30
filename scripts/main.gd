@@ -15,6 +15,7 @@ var _approach_time := 0.0
 var _bank_time := 0.0
 var selecting := false
 var showing_records := false
+var records_page := 0
 var front := FrontEnd.new()
 var paused := false
 var _twist_time := 0.0
@@ -588,6 +589,7 @@ func _select_input(event: InputEvent) -> void:
 		return
 	if Settings.pressed_event(event, "trophy"):
 		showing_records = true
+		records_page = 0
 		front.records_return = FrontEnd.Screen.SELECT
 		_cue("records")
 		refresh_view()
@@ -605,6 +607,7 @@ func _select_input(event: InputEvent) -> void:
 		_leave_character_select()
 		return
 	if showing_records:
+		_turn_records_page(event)
 		return
 	if Settings.pressed_event(event, "choose_1"):
 		_press_select_slot(0)
@@ -1257,6 +1260,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		showing_records = false
 		refresh_view()
 		return
+	if showing_records and _turn_records_page(event):
+		return
 	# R still returns to character select. It is not the offer-reroll action.
 	if key.keycode == KEY_R and run.accepts_restart() and not run.awaiting_offer and not run.awaiting_mulligan and not showing_records:
 		_cue("select")
@@ -1806,6 +1811,7 @@ func _end_input(event: InputEvent) -> bool:
 	if Settings.pressed_event(event, "trophy"):
 		if run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN:
 			showing_records = true
+			records_page = 0
 			front.records_return = FrontEnd.Screen.PLAY
 			_cue("records")
 			refresh_view()
@@ -2134,6 +2140,8 @@ func _front_input(event: InputEvent) -> bool:
 		refresh_view()
 		return true
 	if mode == FrontEnd.Screen.RECORDS:
+		if _turn_records_page(event):
+			return true
 		if Settings.pressed_event(event, "back"):
 			front.back_records()
 			selecting = front.screen == FrontEnd.Screen.SELECT
@@ -2143,7 +2151,35 @@ func _front_input(event: InputEvent) -> bool:
 	return _options_key(event, key)
 
 
+func _records_visible() -> bool:
+	return showing_records or (front != null and front.screen == FrontEnd.Screen.RECORDS)
+
+
+func _turn_records_page(event: InputEvent) -> bool:
+	if not _records_visible():
+		return false
+	var step := 0
+	if Settings.pressed_event(event, "menu_left") or Settings.pressed_event(event, "menu_up") or Settings.pressed_event(event, "aim_left"):
+		step = -1
+	elif Settings.pressed_event(event, "menu_right") or Settings.pressed_event(event, "menu_down") or Settings.pressed_event(event, "aim_right"):
+		step = 1
+	if step == 0:
+		return false
+	var pages := 1
+	if _hud != null:
+		pages = _hud.trophy_page_count()
+	var next := clampi(records_page + step, 0, pages - 1)
+	if next != records_page:
+		records_page = next
+		_cue("menu")
+	refresh_view()
+	return true
+
+
 func _apply_menu_choice(choice: String) -> void:
+	if choice == "records":
+		records_page = 0
+		return
 	if choice == "select":
 		if SaveData.has_run_slot(front.run_mode):
 			front.screen = FrontEnd.Screen.MAIN

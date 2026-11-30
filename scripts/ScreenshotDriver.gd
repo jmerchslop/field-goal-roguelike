@@ -246,6 +246,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "tr2":
+		if not await _capture_tr2():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "tr1":
 		if not await _capture_tr1():
 			get_tree().quit(1)
@@ -6663,6 +6669,157 @@ func _end_show(phase: int, kick_number: int, reason: String) -> void:
 	board.end_age = 1.0
 
 
+func _tr2_key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	event.echo = false
+	return event
+
+
+func _tr2_press(code: Key) -> void:
+	var was: bool = bool(board._taking_pictures)
+	board._taking_pictures = false
+	board._unhandled_input(_tr2_key(code))
+	board._taking_pictures = was
+
+
+func _tr2_room(page: int) -> void:
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.front.screen = FrontEnd.Screen.RECORDS
+	board.front.gate = ""
+	board.records_page = page
+
+
+func _tr2_old_fixture() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 1)
+	cfg.set_value("lifetime", "runs", 3)
+	cfg.set_value("lifetime", "wins", 0)
+	cfg.set_value("lifetime", "middles", 0)
+	for id in ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]:
+		cfg.set_value("trophies", id, true)
+	cfg.set_value("trophies", "fifty_club", true)
+	cfg.set_value("kicker_walk_on", "wins", 1)
+	cfg.save(SaveData.file_path)
+
+
+func _capture_tr2() -> bool:
+	SaveData.file_path = "user://tr2_shot.cfg"
+	SaveData.reset_save()
+	_tr2_room(0)
+	if not await _capture("tr2_room_fresh_p1.png"):
+		return false
+	_tr2_room(3)
+	if not await _capture("tr2_room_fresh_p4.png"):
+		return false
+	_tr2_old_fixture()
+	SaveData.load_file()
+	for page in 4:
+		_tr2_room(page)
+		if not await _capture("tr2_room_old_save_p%d.png" % (page + 1)):
+			return false
+	SaveData.reset_save()
+	for id in SaveData.TROPHY_IDS:
+		SaveData.trophies[id] = true
+	_tr2_room(2)
+	if not await _capture("tr2_room_all_p3.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.phase = RunLogic.Phase.GAME_OVER
+	board.run.attempts = 0
+	board.end_age = 1.0
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.showing_records = false
+	_tr2_press(KEY_T)
+	_tr2_press(KEY_RIGHT)
+	if not await _capture("tr2_room_from_end_screen_p2.png"):
+		return false
+	SaveData.fresh_unlocks.clear()
+	board.open_select()
+	_tr2_press(KEY_T)
+	_tr2_press(KEY_RIGHT)
+	if not await _capture("tr2_room_from_select_p2.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.attempts = 5
+	for _step in 3:
+		board.run.special_kicks[board.run.kick_number] = ""
+		board.run.resolve_kick("GOOD", 0.0, false)
+		board.run.go_to_next_kick()
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.AIMING
+	print("TR2 on fire banner ", board.run.trophy_name, " kick ", board.run.kick_number)
+	if not await _capture("tr2_banner_on_fire.png"):
+		return false
+	SaveData.reset_save()
+	board.run.start_with_kicker(Kickers.PHIL)
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.selecting = false
+	board.showing_records = false
+	board.run.attempts = 5
+	for _step in 3:
+		board.run.belt[0] = Vitamins.PROTEIN
+		if not board.run.use_belt(0):
+			print("TR2 Phil could not arm a vitamin")
+			return false
+		board.run.special_kicks[board.run.kick_number] = ""
+		board.run.resolve_kick("GOOD", 0.0, false)
+		if board.run.gelcap_makes < 3:
+			board.run.go_to_next_kick()
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.AIMING
+	print("TR2 house call banner ", board.run.trophy_name, " gel ", board.run.gelcap_makes)
+	if not await _capture("tr2_banner_house_call.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.open_tad(10)
+	board.run.kick_number = 10
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.kick_resolved = false
+	board.run.is_first_ball = true
+	board.run.attempts = 5
+	board.run.special_kicks[10] = ""
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.RESULT
+	print("TR2 ladder banner ", board.run.trophy_name)
+	if not await _capture("tr2_banner_top_of_the_ladder.png"):
+		return false
+	SaveData.reset_save()
+	SaveData.runs = 4
+	_tr1_play()
+	board.run.attempts = 1
+	board.run.special_kicks[1] = ""
+	board.run.resolve_kick("SHORT", 2.0, false)
+	board.end_age = 1.0
+	print("TR2 rookie banner ", board.run.trophy_name, " runs ", SaveData.runs, " phase ", board.run.phase)
+	if not await _capture("tr2_banner_rookie_game_over.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.run_mode = "endless"
+	board.run.kick_number = 100
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.kick_resolved = false
+	board.run.attempts = 5
+	board.run.special_kicks[100] = ""
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.RESULT
+	print("TR2 far banner ", board.run.trophy_name, " phase ", board.run.phase)
+	var saved := await _capture("tr2_banner_far_enough.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
+
+
 func _tr1_fixture(perfect: bool) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", 1)
@@ -6750,6 +6907,7 @@ func _capture_tr1() -> bool:
 	board.run.phase = RunLogic.Phase.PLAYING
 	board.run.attempts = 5
 	board.run.special_kicks[10] = ""
+	SaveData.trophies["no_frills"] = true
 	board.run.resolve_kick("GOOD", 0.0, false)
 	board.logic.kick_distance = board.run.distance_yards()
 	board.logic.phase = KickLogic.Phase.RESULT
@@ -6775,6 +6933,7 @@ func _capture_tr1() -> bool:
 	board.run.phase = RunLogic.Phase.PLAYING
 	board.run.attempts = 5
 	board.run.special_kicks[10] = ""
+	SaveData.trophies["no_frills"] = true
 	board.run.resolve_kick("GOOD", 0.0, false)
 	board.logic.kick_distance = board.run.distance_yards()
 	board.logic.phase = KickLogic.Phase.RESULT

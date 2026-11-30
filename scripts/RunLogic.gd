@@ -26,6 +26,9 @@ const NO_HUDDLE_SEC := 5.0
 const POST_SWING := 3.0
 const POST_PERIOD := 4.0
 const TAD_MAX := 10
+const HOUSE_CALL_MAKES := 3
+const HALFWAY_KICK := 50
+const LUCKY_BALL_FULL_STACKS := 6
 const TOO_WEAK_BEAT := 0.5
 const TOO_WEAK_HOLD := 1.8
 const TOO_WEAK_CUSHION := 0.05
@@ -148,6 +151,8 @@ var practicing := false
 # Run-only. Never written into SaveData.
 var cash := 0
 var cash_earned := 0
+var gelcap_makes := 0
+var shop_bought := false
 var cash_popup := ""
 var unlock_toast := ""
 var lucky_stacks := 0
@@ -334,6 +339,8 @@ func new_run() -> void:
 	attempt_cap = stats.attempt_cap
 	_reset_vitamins()
 	cash_earned = 0
+	gelcap_makes = 0
+	shop_bought = false
 	_refill_block()
 	_place_spot()
 	_roll_wind()
@@ -809,6 +816,7 @@ func resolve_kick(result_text: String, _offset: float, perfect: bool, ring_hit: 
 		pre = Loadout.preworkout_mult(_vitamin_count(Vitamins.PREWORKOUT), loadout_state(), item_effect_scale())
 		if stats.gelcap and _belt_vitamin_active():
 			gel = 0.5
+			gelcap_makes += 1
 		var base_mult := current_mult()
 		var storm := storm_bonus()
 		var hero := hero_bonus()
@@ -849,7 +857,7 @@ func resolve_kick(result_text: String, _offset: float, perfect: bool, ring_hit: 
 			bomb_bonus_pending = true
 		if _ring_armed():
 			_spend_ring()
-		_note_trophies(true, distance)
+		_note_trophies(true, distance, fire_now)
 	else:
 		if result_text == "BONUS RING":
 			_spend_ring()
@@ -1660,6 +1668,7 @@ func buy_shelf(index: int) -> bool:
 		return false
 	cash -= item_price(id)
 	_try_unlock(Kickers.PHIL)
+	shop_bought = true
 	shop_stock[index] = ""
 	belt[_empty_belt()] = id
 	shop_flash = ""
@@ -1681,6 +1690,7 @@ func buy_b12() -> bool:
 		return false
 	cash -= item_price(Vitamins.B12)
 	_try_unlock(Kickers.PHIL)
+	shop_bought = true
 	attempts = mini(attempt_cap, attempts + 1)
 	shop_b12_bought = true
 	shop_flash = ""
@@ -2485,12 +2495,15 @@ func _records():
 	return loop.root.get_node_or_null("SaveData")
 
 
-func _note_trophies(made: bool, distance: float) -> void:
+func _note_trophies(made: bool, distance: float, fire_now: bool = false) -> void:
 	if not made:
 		return
 	var data = _records()
 	if data == null:
 		return
+	data.mark_weather_make(weather)
+	if is_boss():
+		data.mark_boss_make(weather)
 	var earned := ""
 	if data.try_trophy("extra_point"):
 		earned = "extra_point"
@@ -2504,8 +2517,56 @@ func _note_trophies(made: bool, distance: float) -> void:
 		earned = "season_complete"
 	if _closer_was_clean() and data.try_trophy("closer"):
 		earned = "closer"
+	if run_mode != "endless" and kick_number == 5 and data.try_trophy("halftime_show"):
+		earned = "halftime_show"
+	if fire_now and data.try_trophy("on_fire"):
+		earned = "on_fire"
+	if str(rungs.get(kick_number, "")) == "long" and data.try_trophy("go_long"):
+		earned = "go_long"
+	if str(rungs.get(kick_number, "")) == "bomb" and data.try_trophy("bombs_away"):
+		earned = "bombs_away"
+	if (cleats2_id != "" or helmet2_id != "" or gloves2_id != "") and data.try_trophy("two_of_a_kind"):
+		earned = "two_of_a_kind"
+	if _gear_at_max() and data.try_trophy("maxed_out"):
+		earned = "maxed_out"
+	if data.weatherproof_done() and data.try_trophy("weatherproof"):
+		earned = "weatherproof"
+	if stats.lucky_ball and lucky_stacks >= LUCKY_BALL_FULL_STACKS and data.try_trophy("lucky_streak"):
+		earned = "lucky_streak"
+	if gelcap_makes >= HOUSE_CALL_MAKES and data.try_trophy("house_call"):
+		earned = "house_call"
+	if ring_factor >= KickConstants.RING_FACTOR_CAP and data.try_trophy("ring_master"):
+		earned = "ring_master"
+	if data.boss_rush_done() and data.try_trophy("boss_rush"):
+		earned = "boss_rush"
+	if run_mode == "endless" and kick_number >= HALFWAY_KICK and data.try_trophy("halfway_home"):
+		earned = "halfway_home"
+	if phase == Phase.WIN and run_mode != "endless" and curse_ids.size() >= 2 and data.try_trophy("cursed_champion"):
+		earned = "cursed_champion"
+	if phase == Phase.WIN and run_mode != "endless" and not shop_bought and not stats.brand_deal and data.try_trophy("no_frills"):
+		earned = "no_frills"
+	if phase == Phase.WIN and run_mode != "endless" and tad_level >= TAD_MAX and data.try_trophy("top_of_the_ladder"):
+		earned = "top_of_the_ladder"
+	if phase == Phase.FAR and data.try_trophy("far_enough"):
+		earned = "far_enough"
 	if earned != "":
 		trophy_name = SaveRecords.trophy_name(earned)
+
+
+func _gear_at_max() -> bool:
+	var pairs: Array = [
+		[cleats_id, cleats_rank],
+		[cleats2_id, cleats2_rank],
+		[helmet_id, helmet_rank],
+		[helmet2_id, helmet2_rank],
+		[gloves_id, gloves_rank],
+		[gloves2_id, gloves2_rank],
+	]
+	for pair in pairs:
+		var id := str(pair[0])
+		if id != "" and int(pair[1]) >= Loadout.max_rank(id, run_mode):
+			return true
+	return false
 
 
 func _closer_was_clean() -> bool:
@@ -2560,6 +2621,8 @@ func export_resume() -> Dictionary:
 		"is_first_ball": is_first_ball,
 		"cash": cash,
 		"cash_earned": cash_earned,
+		"gelcap_makes": gelcap_makes,
+		"shop_bought": shop_bought,
 		"rerolls_left": rerolls_left,
 		"second_look_bank": second_look_bank,
 		"tad_level": tad_level,
@@ -2682,6 +2745,8 @@ func import_resume(data: Dictionary) -> void:
 	is_first_ball = bool(data.get("is_first_ball", true))
 	cash = int(data.get("cash", 0))
 	cash_earned = int(data.get("cash_earned", 0))
+	gelcap_makes = int(data.get("gelcap_makes", 0))
+	shop_bought = bool(data.get("shop_bought", true))
 	rerolls_left = int(data.get("rerolls_left", rerolls_left))
 	second_look_bank = int(data.get("second_look_bank", 0))
 	tad_level = clampi(int(data.get("tad_level", 0)), 0, TAD_MAX)
@@ -2918,6 +2983,9 @@ func _save_finished_run() -> void:
 	})
 	new_record_score = bool(flags.get("score", false))
 	new_record_long = bool(flags.get("longest", false))
+	var fresh: Array = data.grant_record_trophies()
+	if fresh.size() > 0:
+		trophy_name = SaveRecords.trophy_name(str(fresh[fresh.size() - 1]))
 
 
 static func points_for(distance: float, mult: float, boss: bool, perfect: bool) -> int:

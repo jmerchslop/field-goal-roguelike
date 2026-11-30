@@ -2740,6 +2740,23 @@ static func trophy_banner_layout(trophy_name: String) -> Dictionary:
 	return {"text": text, "x": x, "width": width}
 
 
+const TROPHY_PAGE_SIZE := 8
+var trophy_tile_rects: Array = []
+
+
+static func trophy_page_count() -> int:
+	return ceili(float(SaveData.TROPHY_IDS.size()) / float(TROPHY_PAGE_SIZE))
+
+
+static func trophy_page_ids(page: int) -> Array:
+	var ids: Array = SaveData.TROPHY_IDS
+	var start := clampi(page, 0, trophy_page_count() - 1) * TROPHY_PAGE_SIZE
+	var rows: Array = []
+	for index in range(start, mini(start + TROPHY_PAGE_SIZE, ids.size())):
+		rows.append(str(ids[index]))
+	return rows
+
+
 static func trophy_room_tile(index: int) -> Rect2:
 	var col := index % 4
 	var row_i := int(float(index) / 4.0)
@@ -2748,6 +2765,35 @@ static func trophy_room_tile(index: int) -> Rect2:
 
 static func trophy_locked_label() -> String:
 	return "Locked"
+
+
+static func trophy_header_layout(earned: int, page: int, pages: int) -> Dictionary:
+	var font := ThemeDB.fallback_font
+	var title := "Trophies"
+	var count_text := "%d of %d earned" % [earned, SaveData.TROPHY_IDS.size()]
+	var turn := "%s and %s turn pages" % [Settings.key_sentence("menu_left"), Settings.key_sentence("menu_right")]
+	var page_text := "Page %d of %d    %s" % [page + 1, pages, turn]
+	var title_w := 120.0
+	var count_w := 160.0
+	var page_w := 420.0
+	if font != null:
+		title_w = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		count_w = font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		page_w = font.get_string_size(page_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var title_x := 48.0
+	var earned_x := title_x + title_w + 24.0
+	var page_right := 1228.0
+	var page_x := page_right - page_w
+	return {
+		"title": title,
+		"count": count_text,
+		"page": page_text,
+		"title_x": title_x,
+		"earned_x": earned_x,
+		"earned_right": earned_x + count_w,
+		"page_x": page_x,
+		"page_right": page_right,
+	}
 
 
 func _draw_trophy(run: RunLogic) -> void:
@@ -2850,10 +2896,23 @@ func _draw_records() -> void:
 		_text(Vector2(left, line_y), "Best %d    Long %s" % [int(row["best_score"]), _yd_or_dash(int(row["longest_make"]))], 14, KickConstants.COLOR_TEXT)
 		line_y += 18.0
 		_text(Vector2(left, line_y), "FG%% %s" % SaveData.fg_text(int(row["makes"]), int(row["attempts"])), 14, KickConstants.COLOR_TEXT)
-	_text(Vector2(48, 480), "Trophies", 22, KickConstants.COLOR_TEXT)
-	var index := 0
+	var pages := trophy_page_count()
+	var page := 0
+	if game != null:
+		page = clampi(int(game.records_page), 0, pages - 1)
+	var earned_count := 0
 	for id in SaveData.TROPHY_IDS:
-		var box := trophy_room_tile(index)
+		if SaveData.has_trophy(str(id)):
+			earned_count += 1
+	var header: Dictionary = trophy_header_layout(earned_count, page, pages)
+	_text(Vector2(float(header["title_x"]), 480), str(header["title"]), 22, KickConstants.COLOR_TEXT)
+	_text(Vector2(float(header["earned_x"]), 480), str(header["count"]), 16, KickConstants.COLOR_TEXT)
+	_text(Vector2(float(header["page_x"]), 480), str(header["page"]), 16, KickConstants.COLOR_TEXT)
+	trophy_tile_rects = []
+	var slot := 0
+	for id in trophy_page_ids(page):
+		var box := trophy_room_tile(slot)
+		trophy_tile_rects.append(box)
 		var earned := SaveData.has_trophy(str(id))
 		if earned:
 			draw_rect(box, Color(0.45, 0.32, 0.05, 0.95))
@@ -2865,7 +2924,7 @@ func _draw_records() -> void:
 			draw_rect(box, Color(0.45, 0.47, 0.5), false, 3.0)
 			_text(box.position + Vector2(16, 36), trophy_locked_label(), 18, Color(0.6, 0.62, 0.66))
 			_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(16, 56), Vector2(248, 50)), 14)
-		index += 1
+		slot += 1
 
 
 func _yd_or_dash(yards: int) -> String:

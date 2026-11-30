@@ -6,6 +6,9 @@ extends Node
 const DEFAULT_PATH := "user://save.cfg"
 const HOT_HAND_STREAK := 13
 const BULLSEYE_TARGET := 250
+const ROOKIE_RUNS := 5
+const WEATHER_FLAG_KEYS: Array = ["rain", "snow", "mud", "thin_air"]
+const BOSS_FLAG_KEYS: Array = ["iced", "the_squeeze", "monsoon", "under_the_lights", "kick_clock", "big_game", "moving_posts"]
 const TROPHY_IDS: Array = [
 	"extra_point",
 	"record_breaker",
@@ -13,6 +16,25 @@ const TROPHY_IDS: Array = [
 	"closer",
 	"hot_hand",
 	"bullseye_collector",
+	"halftime_show",
+	"on_fire",
+	"go_long",
+	"rookie_season",
+	"bombs_away",
+	"two_of_a_kind",
+	"maxed_out",
+	"weatherproof",
+	"lucky_streak",
+	"house_call",
+	"ring_master",
+	"cursed_champion",
+	"no_frills",
+	"featherweight",
+	"halfway_home",
+	"boss_rush",
+	"top_of_the_ladder",
+	"full_roster",
+	"far_enough",
 ]
 const LEGACY_TROPHY_IDS: Array = ["fifty_club", "sixty_club", "perfect_quarter"]
 
@@ -28,6 +50,8 @@ var last_end := ""
 var kickers := {}
 var trophies := {}
 var legacy_trophies := {}
+var weather_makes := {}
+var boss_makes := {}
 var unlocks := {}
 var run_slots := {"standard": {}, "endless": {}}
 var _f9_at := -10.0
@@ -84,10 +108,15 @@ func load_file() -> void:
 		legacy_trophies[id] = bool(cfg.get_value("trophies", id, false))
 	if not cfg.has_section_key("trophies", "closer") and bool(legacy_trophies.get("perfect_quarter", false)):
 		trophies["closer"] = true
+	for key in WEATHER_FLAG_KEYS:
+		weather_makes[key] = bool(cfg.get_value("weather_makes", key, false))
+	for key in BOSS_FLAG_KEYS:
+		boss_makes[key] = bool(cfg.get_value("boss_makes", key, false))
 	for id in _unlock_ids():
 		unlocks[id] = bool(cfg.get_value("unlocks", id, false))
 	_load_run_slots(cfg)
 	_grant_recorded_unlocks()
+	grant_record_trophies()
 
 
 func save_file() -> void:
@@ -122,6 +151,10 @@ func save_file() -> void:
 		cfg.set_value("trophies", id, bool(trophies[id]))
 	for id in LEGACY_TROPHY_IDS:
 		cfg.set_value("trophies", id, bool(legacy_trophies.get(id, false)))
+	for key in WEATHER_FLAG_KEYS:
+		cfg.set_value("weather_makes", key, bool(weather_makes.get(key, false)))
+	for key in BOSS_FLAG_KEYS:
+		cfg.set_value("boss_makes", key, bool(boss_makes.get(key, false)))
 	for id in _unlock_ids():
 		cfg.set_value("unlocks", id, bool(unlocks.get(id, false)))
 	_store_run_slots(cfg)
@@ -270,6 +303,85 @@ func try_unlock(id: String) -> bool:
 	return true
 
 
+static func weather_flag_key(weather_name: String) -> String:
+	match weather_name:
+		"RAIN":
+			return "rain"
+		"SNOW":
+			return "snow"
+		"MUD":
+			return "mud"
+		"THIN AIR":
+			return "thin_air"
+		_:
+			return ""
+
+
+static func boss_flag_key(weather_name: String) -> String:
+	match weather_name:
+		"ICED":
+			return "iced"
+		"THE SQUEEZE":
+			return "the_squeeze"
+		"MONSOON":
+			return "monsoon"
+		"UNDER THE LIGHTS":
+			return "under_the_lights"
+		"KICK CLOCK":
+			return "kick_clock"
+		"BIG GAME":
+			return "big_game"
+		"MOVING POSTS":
+			return "moving_posts"
+		_:
+			return ""
+
+
+func mark_weather_make(weather_name: String) -> void:
+	var key := weather_flag_key(weather_name)
+	if key == "" or bool(weather_makes.get(key, false)):
+		return
+	weather_makes[key] = true
+	save_file()
+
+
+func mark_boss_make(weather_name: String) -> void:
+	var key := boss_flag_key(weather_name)
+	if key == "" or bool(boss_makes.get(key, false)):
+		return
+	boss_makes[key] = true
+	save_file()
+
+
+func weatherproof_done() -> bool:
+	for key in WEATHER_FLAG_KEYS:
+		if not bool(weather_makes.get(key, false)):
+			return false
+	return true
+
+
+func boss_rush_done() -> bool:
+	for key in BOSS_FLAG_KEYS:
+		if not bool(boss_makes.get(key, false)):
+			return false
+	return true
+
+
+func grant_record_trophies() -> Array:
+	var earned: Array = []
+	if runs >= ROOKIE_RUNS and try_trophy("rookie_season"):
+		earned.append("rookie_season")
+	if int(kicker_row(Kickers.WILLOW).get("wins", 0)) >= 1 and try_trophy("featherweight"):
+		earned.append("featherweight")
+	var roster := true
+	for id in _kicker_ids():
+		if int(kicker_row(str(id)).get("wins", 0)) < 1:
+			roster = false
+	if roster and try_trophy("full_roster"):
+		earned.append("full_roster")
+	return earned
+
+
 func has_trophy(id: String) -> bool:
 	if not TROPHY_IDS.has(id):
 		return false
@@ -335,6 +447,44 @@ static func trophy_name(id: String) -> String:
 			return "Hot Hand"
 		"bullseye_collector":
 			return "Bullseye Collector"
+		"halftime_show":
+			return "Halftime Show"
+		"on_fire":
+			return "On Fire"
+		"go_long":
+			return "Go Long"
+		"rookie_season":
+			return "Rookie Season"
+		"bombs_away":
+			return "Bombs Away"
+		"two_of_a_kind":
+			return "Two of a Kind"
+		"maxed_out":
+			return "Maxed Out"
+		"weatherproof":
+			return "Weatherproof"
+		"lucky_streak":
+			return "Lucky Streak"
+		"house_call":
+			return "House Call"
+		"ring_master":
+			return "Ring Master"
+		"cursed_champion":
+			return "Cursed Champion"
+		"no_frills":
+			return "No Frills"
+		"featherweight":
+			return "Featherweight"
+		"halfway_home":
+			return "Halfway Home"
+		"boss_rush":
+			return "Boss Rush"
+		"top_of_the_ladder":
+			return "Top of the Ladder"
+		"full_roster":
+			return "Full Roster"
+		"far_enough":
+			return "Far Enough"
 	return id
 
 
@@ -352,6 +502,44 @@ static func trophy_condition(id: String) -> String:
 			return "Reach a streak of %d in Endless" % HOT_HAND_STREAK
 		"bullseye_collector":
 			return "%d lifetime inner ring hits" % BULLSEYE_TARGET
+		"halftime_show":
+			return "Make the kick 5 boss in Standard"
+		"on_fire":
+			return "Make a kick while On Fire"
+		"go_long":
+			return "Pick Long on a Long or Safe kick and make it"
+		"rookie_season":
+			return "Finish %d runs" % ROOKIE_RUNS
+		"bombs_away":
+			return "Pick Bomb on a Long or Safe kick and make it"
+		"two_of_a_kind":
+			return "Make a kick holding two styles in one gear slot"
+		"maxed_out":
+			return "Make a kick with any gear at its max rank"
+		"weatherproof":
+			return "Make a kick in rain + snow + mud + thin air"
+		"lucky_streak":
+			return "As Gary fill Lucky Ball to its cap"
+		"house_call":
+			return "As Phil make %d kicks in one run with the Gelcap bonus" % RunLogic.HOUSE_CALL_MAKES
+		"ring_master":
+			return "Reach the x%d ring Mult in one run" % int(KickConstants.RING_FACTOR_CAP)
+		"cursed_champion":
+			return "Win Standard holding 2 curses"
+		"no_frills":
+			return "Win Standard with no Vitamin Shop buys. Cole does not count"
+		"featherweight":
+			return "Win Standard as Willow"
+		"halfway_home":
+			return "Make Endless kick %d at %d yards" % [RunLogic.HALFWAY_KICK, int(round(RunTable.endless_distance(RunLogic.HALFWAY_KICK)))]
+		"boss_rush":
+			return "Make a boss kick against each of the %d bosses" % RunLogic.endless_boss_names().size()
+		"top_of_the_ladder":
+			return "Win Standard at TAD %d" % RunLogic.TAD_MAX
+		"full_roster":
+			return "Win Standard with all %d kickers" % _kicker_ids().size()
+		"far_enough":
+			return "Make Endless kick %d at %d yards" % [RunTable.ENDLESS_KICKS, int(round(RunTable.endless_distance(RunTable.ENDLESS_KICKS)))]
 	return ""
 
 
@@ -388,13 +576,19 @@ func _fill_defaults() -> void:
 	legacy_trophies = {}
 	for id in LEGACY_TROPHY_IDS:
 		legacy_trophies[id] = false
+	weather_makes = {}
+	for key in WEATHER_FLAG_KEYS:
+		weather_makes[key] = false
+	boss_makes = {}
+	for key in BOSS_FLAG_KEYS:
+		boss_makes[key] = false
 	unlocks = {}
 	for id in _unlock_ids():
 		unlocks[id] = false
 	run_slots = {"standard": {}, "endless": {}}
 
 
-func _kicker_ids() -> Array:
+static func _kicker_ids() -> Array:
 	return [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]
 
 

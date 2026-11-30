@@ -107,6 +107,7 @@ func _run() -> void:
 	_check_ui6()
 	_check_end1()
 	_check_tr1()
+	_check_tr2()
 
 
 func _finish_live() -> void:
@@ -136,6 +137,7 @@ func _finish_live() -> void:
 	_check_ui5b_live()
 	_check_bug1_live()
 	_check_end1_live()
+	_check_tr2_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -12755,7 +12757,7 @@ func _check_tr1() -> void:
 	records.reset_save()
 	var hud_script = load("res://scripts/hud.gd")
 	var ids: Array = ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]
-	check(records.TROPHY_IDS == ids, "TR1 trophy list is the 6 ids in room order")
+	check(records.TROPHY_IDS.size() == 25 and records.TROPHY_IDS.slice(0, 6) == ids, "TR1 the first 6 trophy ids stay in room order")
 	check(records.trophy_name("extra_point") == "Extra Point" and records.trophy_condition("extra_point") == "Make any kick", "TR1 Extra Point text")
 	check(records.trophy_name("record_breaker") == "Record Breaker" and records.trophy_condition("record_breaker") == "Make a 69+ yard kick", "TR1 Record Breaker text")
 	check(records.trophy_name("season_complete") == "Walk Off Winner" and records.trophy_condition("season_complete") == "Make kick 10 to win a Standard run", "TR1 Walk Off Winner text")
@@ -12798,6 +12800,7 @@ func _check_tr1() -> void:
 	records.reset_save()
 	var clean := RunLogic.new()
 	clean.new_run()
+	records.trophies["no_frills"] = true
 	for n in range(6, 11):
 		_tr1_good(clean, n)
 	check(clean.phase == RunLogic.Phase.WIN and records.has_trophy("closer") and clean.trophy_name == "Closer", "TR1 a clean second half earns Closer")
@@ -12830,6 +12833,7 @@ func _check_tr1() -> void:
 	check(retried.begin_retry(), "TR1 the kick 8 retry starts")
 	retried.resolve_kick("GOOD", 0.0, false)
 	_tr1_good(retried, 9)
+	records.trophies["no_frills"] = true
 	_tr1_good(retried, 10)
 	check(not records.has_trophy("closer") and records.has_trophy("season_complete") and retried.trophy_name == "Walk Off Winner", "TR1 a kick 8 retry blocks Closer and the banner is Walk Off Winner")
 	records.reset_save()
@@ -12866,6 +12870,7 @@ func _check_tr1() -> void:
 	_tr1_miss(early_miss, 3, "SHORT")
 	check(early_miss.begin_retry(), "TR1 the kick 3 retry starts")
 	early_miss.resolve_kick("GOOD", 0.0, false)
+	records.trophies["no_frills"] = true
 	for n in range(6, 11):
 		_tr1_good(early_miss, n)
 	check(records.has_trophy("closer") and early_miss.trophy_name == "Closer", "TR1 a retry on kick 3 still earns Closer")
@@ -12916,6 +12921,7 @@ func _check_tr1() -> void:
 	records.reset_save()
 	var walk := RunLogic.new()
 	walk.new_run()
+	records.trophies["no_frills"] = true
 	_tr1_good(walk, 10)
 	check(walk.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete") and walk.trophy_name == "Walk Off Winner", "TR1 a Standard kick 10 win banners Walk Off Winner")
 	records.reset_save()
@@ -13006,7 +13012,8 @@ func _check_tr1() -> void:
 	records.save_file()
 	records.load_file()
 	check(records.has_trophy("closer") and records.has_trophy("hot_hand"), "TR1 Closer and Hot Hand survive a reload")
-	var banned := ["!", "%", "'", "-", ":", "quarter", "half"]
+	var banned := ["!", "%", "'", "-", ":"]
+	var tr1_words := ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]
 	for id in records.TROPHY_IDS:
 		var name := str(records.trophy_name(str(id)))
 		var condition := str(records.trophy_condition(str(id)))
@@ -13015,7 +13022,11 @@ func _check_tr1() -> void:
 		check(not _default_font_shouting(name) and not _default_font_shouting(condition) and not _default_font_shouting(banner), "TR1 %s is not shouting" % id)
 		var blob := str(name + " " + condition + " " + banner).to_lower()
 		var clean_text := true
-		for token in banned:
+		var tokens: Array = banned.duplicate()
+		if tr1_words.has(str(id)):
+			tokens.append("quarter")
+			tokens.append("half")
+		for token in tokens:
 			if blob.find(token) >= 0:
 				clean_text = false
 		check(clean_text, "TR1 %s has no banned glyph" % id)
@@ -13034,18 +13045,838 @@ func _check_tr1() -> void:
 			widest_w = width
 	print("TR1 widest banner ", widest, " width ", widest_w)
 	var tiles_ok := true
-	if records.TROPHY_IDS.size() != 6:
+	var page_one: Array = hud_script.trophy_page_ids(0)
+	if page_one.size() != 8:
 		tiles_ok = false
-	for index in records.TROPHY_IDS.size():
+	for index in page_one.size():
 		var tile: Rect2 = hud_script.trophy_room_tile(index)
 		if not screen.encloses(tile):
 			tiles_ok = false
-	check(tiles_ok, "TR1 the trophy room draws 6 tiles on screen")
+	check(tiles_ok, "TR1 page 1 draws 8 tiles on screen")
 	var shown := ""
 	for id in records.TROPHY_IDS:
 		shown += records.trophy_name(str(id)) + " "
 	check(shown.find("Fifty Club") < 0 and shown.find("Sixty Club") < 0 and shown.find("Perfect Quarter") < 0 and shown.find("Season Complete") < 0, "TR1 the room does not name a dropped trophy")
 	check(hud_script.trophy_locked_label() == "Locked" and hud_script.trophy_locked_label() != "?", "TR1 a locked tile reads Locked")
+	records.file_path = "user://save.cfg"
+	records.load_file()
+
+
+func _tr2_boss_make(mode: String, kick: int, boss_name: String, made: bool) -> RunLogic:
+	var run := RunLogic.new()
+	run.new_run()
+	run.run_mode = mode
+	run.kick_number = kick
+	run.attempts = 5
+	run.phase = RunLogic.Phase.PLAYING
+	run.kick_resolved = false
+	if mode == "endless":
+		run.endless_bosses[kick] = boss_name
+	else:
+		run.standard_bosses[kick] = boss_name
+	run.weather_forced = false
+	run._roll_weather()
+	run.special_kicks[kick] = ""
+	if made:
+		run.resolve_kick("GOOD", 0.0, false)
+	else:
+		run.resolve_kick("SHORT", 2.0, false)
+	return run
+
+
+func _check_tr2() -> void:
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://tr2_test.cfg"
+	records.reset_save()
+	var hud_script = load("res://scripts/hud.gd")
+	var ids: Array = [
+		"extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector",
+		"halftime_show", "on_fire", "go_long", "rookie_season", "bombs_away", "two_of_a_kind", "maxed_out",
+		"weatherproof", "lucky_streak", "house_call", "ring_master", "cursed_champion", "no_frills",
+		"featherweight", "halfway_home", "boss_rush", "top_of_the_ladder", "full_roster", "far_enough",
+	]
+	var unique := true
+	for id in ids:
+		if ids.count(id) != 1:
+			unique = false
+	check(records.TROPHY_IDS.size() == 25 and records.TROPHY_IDS == ids and unique, "TR2 trophy list is 25 ids in room order")
+	var expected := {
+		"halftime_show": ["Halftime Show", "Make the kick 5 boss in Standard"],
+		"on_fire": ["On Fire", "Make a kick while On Fire"],
+		"go_long": ["Go Long", "Pick Long on a Long or Safe kick and make it"],
+		"rookie_season": ["Rookie Season", "Finish %d runs" % records.ROOKIE_RUNS],
+		"bombs_away": ["Bombs Away", "Pick Bomb on a Long or Safe kick and make it"],
+		"two_of_a_kind": ["Two of a Kind", "Make a kick holding two styles in one gear slot"],
+		"maxed_out": ["Maxed Out", "Make a kick with any gear at its max rank"],
+		"weatherproof": ["Weatherproof", "Make a kick in rain + snow + mud + thin air"],
+		"lucky_streak": ["Lucky Streak", "As Gary fill Lucky Ball to its cap"],
+		"house_call": ["House Call", "As Phil make %d kicks in one run with the Gelcap bonus" % RunLogic.HOUSE_CALL_MAKES],
+		"ring_master": ["Ring Master", "Reach the x%d ring Mult in one run" % int(KickConstants.RING_FACTOR_CAP)],
+		"cursed_champion": ["Cursed Champion", "Win Standard holding 2 curses"],
+		"no_frills": ["No Frills", "Win Standard with no Vitamin Shop buys. Cole does not count"],
+		"featherweight": ["Featherweight", "Win Standard as Willow"],
+		"halfway_home": ["Halfway Home", "Make Endless kick %d at %d yards" % [RunLogic.HALFWAY_KICK, int(round(RunTable.endless_distance(RunLogic.HALFWAY_KICK)))]],
+		"boss_rush": ["Boss Rush", "Make a boss kick against each of the %d bosses" % RunLogic.endless_boss_names().size()],
+		"top_of_the_ladder": ["Top of the Ladder", "Win Standard at TAD %d" % RunLogic.TAD_MAX],
+		"full_roster": ["Full Roster", "Win Standard with all %d kickers" % records._kicker_ids().size()],
+		"far_enough": ["Far Enough", "Make Endless kick %d at %d yards" % [RunTable.ENDLESS_KICKS, int(round(RunTable.endless_distance(RunTable.ENDLESS_KICKS)))]],
+	}
+	var banned := ["!", "%", "'", "-", ":", ","]
+	var measurer = hud_script.new()
+	var widest_banner := ""
+	var widest_banner_w := 0.0
+	var widest_condition := ""
+	var widest_condition_w := 0.0
+	for id in ids:
+		var name := str(records.trophy_name(str(id)))
+		var condition := str(records.trophy_condition(str(id)))
+		if expected.has(id):
+			check(name == str(expected[id][0]) and condition == str(expected[id][1]), "TR2 %s text" % id)
+		var banner := "New trophy  " + name
+		var upper_ok := BitmapFonts.ui_allows(name.to_upper()) and BitmapFonts.ui_allows(condition.to_upper()) and BitmapFonts.ui_allows(banner.to_upper())
+		var clean_text := true
+		var blob := str(name + " " + condition + " " + banner)
+		for token in banned:
+			if blob.find(token) >= 0:
+				clean_text = false
+		check(upper_ok and clean_text, "TR2 %s glyphs" % id)
+		check(not _default_font_shouting(name) and not _default_font_shouting(condition) and not _default_font_shouting(banner), "TR2 %s is not shouting" % id)
+		var laid: Dictionary = hud_script.trophy_banner_layout(name)
+		check(float(laid["width"]) <= 496.0, "TR2 banner %s fits" % name)
+		if float(laid["width"]) > widest_banner_w:
+			widest_banner = str(laid["text"])
+			widest_banner_w = float(laid["width"])
+		var lines: PackedStringArray = measurer._wrap_lines(condition, 248.0, 14)
+		check(lines.size() <= 2, "TR2 condition %s wraps to %s lines" % [id, lines.size()])
+		var font := ThemeDB.fallback_font
+		var cond_w := 0.0
+		if font != null:
+			cond_w = font.get_string_size(condition, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		if cond_w > widest_condition_w:
+			widest_condition = condition
+			widest_condition_w = cond_w
+	print("TR2 widest banner ", widest_banner, " width ", widest_banner_w)
+	print("TR2 widest condition ", widest_condition, " width ", widest_condition_w)
+	measurer.free()
+	records.reset_save()
+	var half := RunLogic.new()
+	half.new_run()
+	_tr1_good(half, 4)
+	check(not records.has_trophy("halftime_show"), "TR2 kick 4 does not earn Halftime Show")
+	_tr1_good(half, 5)
+	check(records.has_trophy("halftime_show") and half.trophy_name == "Halftime Show", "TR2 kick 5 earns Halftime Show")
+	records.reset_save()
+	var end_half := RunLogic.new()
+	end_half.new_run()
+	end_half.run_mode = "endless"
+	_tr1_good(end_half, 5)
+	check(not records.has_trophy("halftime_show"), "TR2 Endless kick 5 does not earn Halftime Show")
+	_tr1_good(end_half, 10)
+	check(not records.has_trophy("halftime_show"), "TR2 Endless kick 10 does not earn Halftime Show")
+	records.reset_save()
+	var fired := RunLogic.new()
+	fired.new_run()
+	fired.attempts = 5
+	for _step in 3:
+		fired.special_kicks[fired.kick_number] = ""
+		fired.resolve_kick("GOOD", 0.0, false)
+		check(not records.has_trophy("on_fire"), "TR2 makes before kick 4 do not earn On Fire")
+		fired.go_to_next_kick()
+	fired.resolve_kick("GOOD", 0.0, false)
+	check(fired.kick_number == 4 and records.has_trophy("on_fire") and fired.trophy_name == "On Fire", "TR2 an On Fire kick 4 earns On Fire")
+	records.reset_save()
+	var missed_fire := RunLogic.new()
+	missed_fire.new_run()
+	missed_fire.kick_number = 4
+	missed_fire.heat = 3
+	missed_fire.attempts = 5
+	missed_fire.special_kicks[4] = SpecialKicks.ON_FIRE
+	missed_fire.resolve_kick("SHORT", 2.0, false)
+	check(not records.has_trophy("on_fire"), "TR2 a missed On Fire kick does not earn On Fire")
+	records.reset_save()
+	var went := RunLogic.new()
+	went.new_run()
+	went.attempts = 5
+	went.special_kicks[1] = SpecialKicks.LONG_OR_SAFE
+	went.special_for_kick()
+	check(went.pick_rung(1, null), "TR2 Long is picked")
+	went.resolve_kick("SHORT", 2.0, false)
+	check(not records.has_trophy("go_long") and went.begin_retry(), "TR2 a Long miss does not earn Go Long")
+	went.resolve_kick("GOOD", 0.0, false)
+	check(records.has_trophy("go_long"), "TR2 the retried Long make earns Go Long")
+	records.reset_save()
+	var safe := RunLogic.new()
+	safe.new_run()
+	safe.attempts = 5
+	safe.special_kicks[1] = SpecialKicks.LONG_OR_SAFE
+	safe.special_for_kick()
+	check(safe.pick_rung(0, null), "TR2 Safe is picked")
+	safe.resolve_kick("GOOD", 0.0, false)
+	check(not records.has_trophy("go_long"), "TR2 a Safe make does not earn Go Long")
+	records.reset_save()
+	var bomb := RunLogic.new()
+	bomb.new_run()
+	bomb.attempts = 5
+	bomb.special_kicks[1] = SpecialKicks.LONG_OR_SAFE
+	bomb.special_for_kick()
+	check(bomb.pick_rung(2, null), "TR2 Bomb is picked")
+	bomb.resolve_kick("SHORT", 2.0, false)
+	check(not records.has_trophy("bombs_away"), "TR2 a Bomb miss does not earn Bombs Away")
+	check(bomb.begin_retry(), "TR2 the Bomb retry starts")
+	bomb.resolve_kick("GOOD", 0.0, false)
+	check(records.has_trophy("bombs_away") and not records.has_trophy("go_long"), "TR2 a Bomb make earns Bombs Away and not Go Long")
+	records.reset_save()
+	records.runs = 3
+	var lost := RunLogic.new()
+	lost.new_run()
+	lost.attempts = 1
+	lost.special_kicks[1] = ""
+	lost.resolve_kick("SHORT", 2.0, false)
+	check(lost.phase == RunLogic.Phase.GAME_OVER and records.runs == 4 and not records.has_trophy("rookie_season"), "TR2 the 4th finished run does not earn Rookie Season")
+	var weak := RunLogic.new()
+	weak.new_run()
+	weak.end_too_weak()
+	check(records.runs == 5 and records.has_trophy("rookie_season") and weak.trophy_name == "Rookie Season", "TR2 a too weak 5th run earns Rookie Season")
+	var runs_now: int = records.runs
+	var parked := RunLogic.new()
+	parked.start_with_kicker(Kickers.WALK_ON)
+	records.write_run_slot("standard", parked.export_resume())
+	check(records.runs == runs_now, "TR2 saving a run slot does not finish a run")
+	records.reset_save()
+	var single := RunLogic.new()
+	single.new_run()
+	single.give(Loadout.IRON_GRIP)
+	_tr1_good(single, 1)
+	check(not records.has_trophy("two_of_a_kind"), "TR2 one style does not earn Two of a Kind")
+	single.give(Loadout.GEAR_MANAGER)
+	single.awaiting_offer = true
+	single.offer = [{"id": Loadout.REPLAY_GLOVES, "slot": Loadout.GLOVES, "rank": 1, "gm_second": true}]
+	check(single.pick_card(0) and single.gloves2_id == Loadout.REPLAY_GLOVES and not records.has_trophy("two_of_a_kind"), "TR2 a second style waits for the next make")
+	single.kick_resolved = false
+	single.phase = RunLogic.Phase.PLAYING
+	single.special_kicks[1] = ""
+	single.resolve_kick("GOOD", 0.0, false)
+	check(records.has_trophy("two_of_a_kind"), "TR2 the make after a Gear Manager second style earns Two of a Kind")
+	records.reset_save()
+	var ring_pair := RunLogic.new()
+	ring_pair.new_run()
+	ring_pair.give(Loadout.IRON_GRIP)
+	ring_pair.awaiting_offer = true
+	ring_pair.ring_offer_live = true
+	ring_pair.offer = [{"id": Loadout.REPLAY_GLOVES, "slot": Loadout.GLOVES, "rank": 1}]
+	check(ring_pair.pick_card(0) and ring_pair.gloves2_id != "" and not records.has_trophy("two_of_a_kind"), "TR2 a Bonus Ring second style waits for the next make")
+	_tr1_good(ring_pair, 2)
+	check(records.has_trophy("two_of_a_kind"), "TR2 the make after a Bonus Ring second style earns Two of a Kind")
+	records.reset_save()
+	var cannon := RunLogic.new()
+	cannon.new_run()
+	cannon.give(Loadout.CANNON, 5)
+	_tr1_good(cannon, 1)
+	check(not records.has_trophy("maxed_out"), "TR2 Cannon V does not earn Maxed Out")
+	records.reset_save()
+	var cannon6 := RunLogic.new()
+	cannon6.new_run()
+	cannon6.give(Loadout.CANNON, 6)
+	_tr1_good(cannon6, 1)
+	check(records.has_trophy("maxed_out"), "TR2 Cannon VI earns Maxed Out")
+	records.reset_save()
+	var endless_cannon := RunLogic.new()
+	endless_cannon.new_run()
+	endless_cannon.run_mode = "endless"
+	endless_cannon.give(Loadout.CANNON, 6)
+	_tr1_good(endless_cannon, 1)
+	check(not records.has_trophy("maxed_out"), "TR2 Endless Cannon VI does not earn Maxed Out")
+	records.reset_save()
+	var endless_max := RunLogic.new()
+	endless_max.new_run()
+	endless_max.run_mode = "endless"
+	endless_max.give(Loadout.CANNON, 24)
+	_tr1_good(endless_max, 1)
+	check(records.has_trophy("maxed_out"), "TR2 Endless Cannon XXIV earns Maxed Out")
+	records.reset_save()
+	var second_max := RunLogic.new()
+	second_max.new_run()
+	second_max.give(Loadout.CANNON, 1)
+	second_max.give(Loadout.PINPOINT, 6)
+	_tr1_good(second_max, 1)
+	check(second_max.cleats2_rank == 6 and records.has_trophy("maxed_out"), "TR2 a maxed second style earns Maxed Out")
+	records.reset_save()
+	var perk_max := RunLogic.new()
+	perk_max.new_run()
+	perk_max.give(Loadout.GEAR_MANAGER, 3)
+	_tr1_good(perk_max, 1)
+	check(not records.has_trophy("maxed_out"), "TR2 Gear Manager III without maxed gear does not earn Maxed Out")
+	records.reset_save()
+	for weather_name in [RunLogic.RAIN, RunLogic.SNOW, RunLogic.MUD]:
+		var wet := RunLogic.new()
+		wet.new_run()
+		wet.force_weather(weather_name)
+		wet.special_kicks[1] = ""
+		wet.resolve_kick("GOOD", 0.0, false)
+		check(not records.has_trophy("weatherproof"), "TR2 %s alone does not earn Weatherproof" % weather_name)
+	var monsoon := _tr2_boss_make("standard", 5, RunLogic.MONSOON, true)
+	check(monsoon.weather == RunLogic.MONSOON and not records.has_trophy("weatherproof"), "TR2 Monsoon does not count as rain")
+	var thin_miss := RunLogic.new()
+	thin_miss.new_run()
+	thin_miss.attempts = 5
+	thin_miss.force_weather(RunLogic.THIN_AIR)
+	thin_miss.special_kicks[1] = ""
+	thin_miss.resolve_kick("SHORT", 2.0, false)
+	check(not records.has_trophy("weatherproof"), "TR2 a miss in thin air does not earn Weatherproof")
+	var thin := RunLogic.new()
+	thin.new_run()
+	thin.force_weather(RunLogic.THIN_AIR)
+	thin.special_kicks[1] = ""
+	thin.resolve_kick("GOOD", 0.0, false)
+	check(records.has_trophy("weatherproof"), "TR2 the fourth weather earns Weatherproof")
+	records.save_file()
+	records.load_file()
+	check(records.weatherproof_done(), "TR2 weather flags survive a reload")
+	records.reset_save()
+	var gary := RunLogic.new()
+	gary.start_with_kicker(Kickers.GARY)
+	gary.attempts = 5
+	for _n in 5:
+		gary.special_kicks[gary.kick_number] = ""
+		gary.resolve_kick("GOOD", 0.0, false)
+		if gary.kick_number < 5:
+			gary.go_to_next_kick()
+	check(gary.lucky_stacks == 5 and not records.has_trophy("lucky_streak"), "TR2 five Lucky Ball makes do not earn Lucky Streak")
+	gary.go_to_next_kick()
+	gary.special_kicks[gary.kick_number] = ""
+	gary.resolve_kick("GOOD", 0.0, false)
+	check(gary.lucky_stacks == 6 and records.has_trophy("lucky_streak"), "TR2 the sixth Lucky Ball make earns Lucky Streak")
+	records.reset_save()
+	var broken := RunLogic.new()
+	broken.start_with_kicker(Kickers.GARY)
+	broken.run_mode = "endless"
+	broken.attempts = 5
+	for _n in 5:
+		broken.special_kicks[broken.kick_number] = ""
+		broken.resolve_kick("GOOD", 0.0, false)
+		broken.go_to_next_kick()
+	broken.special_kicks[broken.kick_number] = ""
+	broken.resolve_kick("SHORT", 2.0, false)
+	check(broken.begin_retry(), "TR2 Gary's miss starts a retry")
+	broken.resolve_kick("GOOD", 0.0, false)
+	broken.go_to_next_kick()
+	for _n in 5:
+		broken.special_kicks[broken.kick_number] = ""
+		broken.resolve_kick("GOOD", 0.0, false)
+		broken.go_to_next_kick()
+	check(broken.lucky_stacks == 5 and not records.has_trophy("lucky_streak"), "TR2 a miss resets Lucky Streak")
+	records.reset_save()
+	var walker := RunLogic.new()
+	walker.start_with_kicker(Kickers.WALK_ON)
+	walker.attempts = 5
+	for _n in 6:
+		walker.special_kicks[walker.kick_number] = ""
+		walker.resolve_kick("GOOD", 0.0, false)
+		if walker.kick_number < 6:
+			walker.go_to_next_kick()
+	check(not records.has_trophy("lucky_streak"), "TR2 Walk-On does not earn Lucky Streak")
+	var scale := RunLogic.new()
+	scale.start_with_kicker(Kickers.GARY)
+	scale.lucky_stacks = 5
+	check(scale.item_effect_scale() < 1.24, "TR2 five Lucky Ball stacks stay under the cap")
+	scale.lucky_stacks = 6
+	check(is_equal_approx(scale.item_effect_scale(), 1.24), "TR2 six Lucky Ball stacks fill the cap")
+	scale.lucky_stacks = 7
+	check(is_equal_approx(scale.item_effect_scale(), 1.24), "TR2 seven Lucky Ball stacks stay at the cap")
+	records.reset_save()
+	var phil := RunLogic.new()
+	phil.start_with_kicker(Kickers.PHIL)
+	phil.attempts = 5
+	for _n in 2:
+		phil.belt[0] = Vitamins.PROTEIN
+		check(phil.use_belt(0), "TR2 Phil arms a vitamin")
+		phil.special_kicks[phil.kick_number] = ""
+		phil.resolve_kick("GOOD", 0.0, false)
+		phil.go_to_next_kick()
+	check(phil.gelcap_makes == 2 and not records.has_trophy("house_call"), "TR2 two Gelcap makes do not earn House Call")
+	phil.belt[0] = Vitamins.ZINC
+	check(phil.use_belt(0), "TR2 Phil uses Zinc")
+	phil.special_kicks[phil.kick_number] = ""
+	phil.resolve_kick("GOOD", 0.0, false)
+	check(phil.gelcap_makes == 2, "TR2 Zinc does not add a Gelcap make")
+	phil.go_to_next_kick()
+	phil.belt[0] = Vitamins.PROTEIN
+	check(phil.use_belt(0), "TR2 Phil arms a vitamin before a miss")
+	phil.attempts = 5
+	phil.special_kicks[phil.kick_number] = ""
+	phil.resolve_kick("SHORT", 2.0, false)
+	check(phil.gelcap_makes == 2, "TR2 a miss does not add a Gelcap make")
+	check(phil.begin_retry(), "TR2 Phil's miss starts a retry")
+	phil.belt[0] = Vitamins.PROTEIN
+	check(phil.use_belt(0), "TR2 Phil arms the third vitamin")
+	phil.resolve_kick("GOOD", 0.0, false)
+	check(phil.gelcap_makes == 3 and records.has_trophy("house_call"), "TR2 the third Gelcap make earns House Call")
+	records.reset_save()
+	var plain := RunLogic.new()
+	plain.start_with_kicker(Kickers.WALK_ON)
+	plain.belt[0] = Vitamins.PROTEIN
+	check(plain.use_belt(0), "TR2 Walk-On arms a vitamin")
+	plain.special_kicks[1] = ""
+	plain.resolve_kick("GOOD", 0.0, false)
+	check(plain.gelcap_makes == 0, "TR2 Walk-On does not count Gelcap makes")
+	records.reset_save()
+	var partial := RunLogic.new()
+	partial.start_with_kicker(Kickers.PHIL)
+	partial.attempts = 5
+	for _n in 2:
+		partial.belt[0] = Vitamins.PROTEIN
+		partial.use_belt(0)
+		partial.special_kicks[partial.kick_number] = ""
+		partial.resolve_kick("GOOD", 0.0, false)
+		partial.go_to_next_kick()
+	var resumed := RunLogic.new()
+	resumed.import_resume(partial.export_resume())
+	check(resumed.gelcap_makes == 2, "TR2 Gelcap makes resume")
+	resumed.belt[0] = Vitamins.PROTEIN
+	check(resumed.use_belt(0), "TR2 the resumed run arms a vitamin")
+	resumed.special_kicks[resumed.kick_number] = ""
+	resumed.phase = RunLogic.Phase.PLAYING
+	resumed.kick_resolved = false
+	resumed.resolve_kick("GOOD", 0.0, false)
+	check(records.has_trophy("house_call"), "TR2 the resumed Gelcap make earns House Call")
+	var blank: Dictionary = partial.export_resume()
+	blank.erase("gelcap_makes")
+	var old_phil := RunLogic.new()
+	old_phil.import_resume(blank)
+	check(old_phil.gelcap_makes == 0, "TR2 a save without Gelcap makes loads as 0")
+	records.reset_save()
+	var rings := RunLogic.new()
+	rings.new_run()
+	rings.attempts = 5
+	for _n in 2:
+		rings.special_kicks[rings.kick_number] = ""
+		rings.resolve_kick("GOOD", 0.0, false, true)
+		if rings.kick_number < 2:
+			rings.go_to_next_kick()
+	check(is_equal_approx(rings.ring_factor, 4.0) and not records.has_trophy("ring_master"), "TR2 a x4 ring Mult does not earn Ring Master")
+	rings.go_to_next_kick()
+	rings.special_kicks[rings.kick_number] = ""
+	rings.resolve_kick("GOOD", 0.0, false, true)
+	check(is_equal_approx(rings.ring_factor, 8.0) and records.has_trophy("ring_master"), "TR2 a x8 ring Mult earns Ring Master")
+	records.reset_save()
+	var dropped_ring := RunLogic.new()
+	dropped_ring.new_run()
+	dropped_ring.attempts = 5
+	dropped_ring.special_kicks[1] = ""
+	dropped_ring.resolve_kick("GOOD", 0.0, false, true)
+	dropped_ring.go_to_next_kick()
+	dropped_ring.special_kicks[2] = ""
+	dropped_ring.resolve_kick("GOOD", 0.0, false, true)
+	dropped_ring.go_to_next_kick()
+	dropped_ring.attempts = 5
+	dropped_ring.special_kicks[3] = ""
+	dropped_ring.resolve_kick("SHORT", 2.0, false)
+	check(dropped_ring.begin_retry(), "TR2 the ring miss starts a retry")
+	dropped_ring.resolve_kick("GOOD", 0.0, false, true)
+	check(is_equal_approx(dropped_ring.ring_factor, 2.0) and not records.has_trophy("ring_master"), "TR2 a miss clears the ring Mult")
+	records.reset_save()
+	var cursed := RunLogic.new()
+	cursed.new_run()
+	cursed.give(Loadout.HEAVY)
+	cursed.give(Loadout.SHANKY)
+	cursed.shop_bought = true
+	_tr1_good(cursed, 10)
+	check(cursed.phase == RunLogic.Phase.WIN and records.has_trophy("cursed_champion"), "TR2 a Standard win with 2 curses earns Cursed Champion")
+	records.reset_save()
+	var one_curse := RunLogic.new()
+	one_curse.new_run()
+	one_curse.give(Loadout.HEAVY)
+	one_curse.shop_bought = true
+	_tr1_good(one_curse, 10)
+	check(not records.has_trophy("cursed_champion"), "TR2 one curse does not earn Cursed Champion")
+	records.reset_save()
+	var tart := RunLogic.new()
+	tart.new_run()
+	tart.give(Loadout.HEAVY)
+	tart.give(Loadout.SHANKY)
+	tart.shop_bought = true
+	tart.belt[0] = Vitamins.TART
+	check(tart.use_belt(0) and tart.curse_prompt, "TR2 Tart Cherry asks which curse to remove")
+	check(tart.pick_curse_removal(0) and tart.curse_ids.size() == 1, "TR2 Tart Cherry removes one curse")
+	_tr1_good(tart, 10)
+	check(not records.has_trophy("cursed_champion"), "TR2 removing a curse before the win blocks Cursed Champion")
+	records.reset_save()
+	var far_cursed := RunLogic.new()
+	far_cursed.new_run()
+	far_cursed.run_mode = "endless"
+	far_cursed.give(Loadout.HEAVY)
+	far_cursed.give(Loadout.SHANKY)
+	_tr1_good(far_cursed, 100)
+	check(far_cursed.phase == RunLogic.Phase.FAR and not records.has_trophy("cursed_champion"), "TR2 Endless does not earn Cursed Champion")
+	records.reset_save()
+	var frugal := RunLogic.new()
+	frugal.start_with_kicker(Kickers.WALK_ON)
+	frugal.attempts = 5
+	for kick in range(1, 11):
+		frugal.special_kicks[kick] = ""
+		frugal.phase = RunLogic.Phase.PLAYING
+		frugal.kick_resolved = false
+		frugal.kick_number = kick
+		frugal.resolve_kick("GOOD", 0.0, false)
+		if kick == 5 or kick == 9:
+			check(frugal.follow_offer() == "shop", "TR2 kick %d opens the shop" % kick)
+			if kick == 5:
+				check(frugal.reroll_shop(), "TR2 a shop reroll is not a buy")
+			frugal.leave_shop()
+	check(frugal.phase == RunLogic.Phase.WIN and not frugal.shop_bought and records.has_trophy("no_frills"), "TR2 a win with no buys earns No Frills")
+	records.reset_save()
+	var bought := RunLogic.new()
+	bought.start_with_kicker(Kickers.WALK_ON)
+	bought.cash = 20
+	bought.open_shop()
+	check(bought.buy_shelf(0) and bought.shop_bought, "TR2 buying a shelf item counts")
+	bought.leave_shop()
+	_tr1_good(bought, 10)
+	check(not records.has_trophy("no_frills"), "TR2 a shelf buy blocks No Frills")
+	records.reset_save()
+	var shot := RunLogic.new()
+	shot.start_with_kicker(Kickers.WALK_ON)
+	shot.cash = 20
+	shot.open_shop()
+	check(shot.buy_b12() and shot.shop_bought, "TR2 buying B12 counts")
+	shot.leave_shop()
+	_tr1_good(shot, 10)
+	check(not records.has_trophy("no_frills"), "TR2 a B12 buy blocks No Frills")
+	records.reset_save()
+	var pharmacist := RunLogic.new()
+	pharmacist.start_with_kicker(Kickers.PHIL)
+	pharmacist.cash = 0
+	pharmacist.open_shop()
+	check(pharmacist.buy_shelf(0) and pharmacist.shop_bought, "TR2 Phil's free item is still a buy")
+	pharmacist.leave_shop()
+	_tr1_good(pharmacist, 10)
+	check(not records.has_trophy("no_frills"), "TR2 Phil does not earn No Frills after a free item")
+	records.reset_save()
+	var cole := RunLogic.new()
+	cole.start_with_kicker(Kickers.COLE)
+	_tr1_good(cole, 10)
+	check(cole.stats.brand_deal and not records.has_trophy("no_frills"), "TR2 Cole does not earn No Frills")
+	records.reset_save()
+	var buyer := RunLogic.new()
+	buyer.start_with_kicker(Kickers.WALK_ON)
+	buyer.cash = 20
+	buyer.open_shop()
+	buyer.buy_shelf(0)
+	buyer.leave_shop()
+	var imported := RunLogic.new()
+	imported.import_resume(buyer.export_resume())
+	_tr1_good(imported, 10)
+	check(imported.shop_bought and not records.has_trophy("no_frills"), "TR2 a resumed buy still blocks No Frills")
+	var missing: Dictionary = buyer.export_resume()
+	missing.erase("shop_bought")
+	var legacy_shop := RunLogic.new()
+	legacy_shop.import_resume(missing)
+	_tr1_good(legacy_shop, 10)
+	check(legacy_shop.shop_bought and not records.has_trophy("no_frills"), "TR2 an old save without the buy flag cannot earn No Frills")
+	records.reset_save()
+	var loser := RunLogic.new()
+	loser.new_run()
+	loser.attempts = 1
+	loser.special_kicks[1] = ""
+	loser.resolve_kick("SHORT", 2.0, false)
+	check(loser.phase == RunLogic.Phase.GAME_OVER and not records.has_trophy("no_frills"), "TR2 a loss does not earn No Frills")
+	records.reset_save()
+	var willow := RunLogic.new()
+	willow.start_with_kicker(Kickers.WILLOW)
+	willow.shop_bought = true
+	_tr1_good(willow, 10)
+	check(records.has_trophy("featherweight") and willow.trophy_name == "Featherweight", "TR2 Willow's Standard win earns Featherweight")
+	records.reset_save()
+	var not_willow := RunLogic.new()
+	not_willow.start_with_kicker(Kickers.WALK_ON)
+	not_willow.shop_bought = true
+	_tr1_good(not_willow, 10)
+	check(not records.has_trophy("featherweight"), "TR2 Walk-On does not earn Featherweight")
+	records.reset_save()
+	var willow_far := RunLogic.new()
+	willow_far.start_with_kicker(Kickers.WILLOW)
+	willow_far.run_mode = "endless"
+	_tr1_good(willow_far, 100)
+	check(willow_far.phase == RunLogic.Phase.FAR and not records.has_trophy("featherweight"), "TR2 Willow's Endless run does not earn Featherweight")
+	records.reset_save()
+	var before_home := RunLogic.new()
+	before_home.new_run()
+	before_home.run_mode = "endless"
+	_tr1_good(before_home, 49)
+	check(not records.has_trophy("halfway_home"), "TR2 Endless kick 49 does not earn Halfway Home")
+	records.reset_save()
+	var home := RunLogic.new()
+	home.new_run()
+	home.run_mode = "endless"
+	_tr1_good(home, 50)
+	check(records.has_trophy("halfway_home"), "TR2 Endless kick 50 earns Halfway Home")
+	records.reset_save()
+	var standard_far := RunLogic.new()
+	standard_far.new_run()
+	standard_far.shop_bought = true
+	_tr1_good(standard_far, 10)
+	check(not records.has_trophy("halfway_home"), "TR2 Standard does not earn Halfway Home")
+	records.reset_save()
+	var bosses: Array = RunLogic.endless_boss_names()
+	for index in range(6):
+		var sample := _tr2_boss_make("endless", 10 * (index + 1), str(bosses[index]), true)
+		check(sample.weather == str(bosses[index]) and not records.has_trophy("boss_rush"), "TR2 boss %s does not finish Boss Rush" % bosses[index])
+	var seventh := _tr2_boss_make("endless", 70, str(bosses[6]), false)
+	check(seventh.weather == str(bosses[6]) and not records.has_trophy("boss_rush"), "TR2 a miss on the last boss does not earn Boss Rush")
+	seventh.kick_resolved = false
+	seventh.phase = RunLogic.Phase.PLAYING
+	seventh.attempts = 5
+	seventh.special_kicks[70] = ""
+	seventh.resolve_kick("GOOD", 0.0, false)
+	check(records.has_trophy("boss_rush"), "TR2 the seventh boss make earns Boss Rush")
+	records.reset_save()
+	var forced := RunLogic.new()
+	forced.new_run()
+	forced.kick_number = 4
+	forced.force_weather(RunLogic.MOVING)
+	forced.special_kicks[4] = ""
+	forced.resolve_kick("GOOD", 0.0, false)
+	check(not bool(records.boss_makes.get("moving_posts", false)), "TR2 a normal kick does not record a boss")
+	var mapped: Array = []
+	for boss_name in RunLogic.endless_boss_names():
+		mapped.append(records.boss_flag_key(str(boss_name)))
+	var keys_match := mapped.size() == 7
+	for key in records.BOSS_FLAG_KEYS:
+		if mapped.find(str(key)) < 0:
+			keys_match = false
+	for key in mapped:
+		if records.BOSS_FLAG_KEYS.find(str(key)) < 0:
+			keys_match = false
+	check(keys_match and records.weather_flag_key(RunLogic.RAIN) == "rain" and records.weather_flag_key(RunLogic.MONSOON) == "", "TR2 boss keys match the 7 bosses")
+	records.reset_save()
+	var ladder := RunLogic.new()
+	ladder.start_with_kicker(Kickers.WALK_ON)
+	ladder.open_tad(10)
+	ladder.shop_bought = true
+	_tr1_good(ladder, 10)
+	check(ladder.tad_level == 10 and records.has_trophy("top_of_the_ladder"), "TR2 TAD 10 earns Top of the Ladder")
+	records.reset_save()
+	var nine := RunLogic.new()
+	nine.start_with_kicker(Kickers.WALK_ON)
+	nine.open_tad(9)
+	nine.shop_bought = true
+	_tr1_good(nine, 10)
+	check(not records.has_trophy("top_of_the_ladder"), "TR2 TAD 9 does not earn Top of the Ladder")
+	records.reset_save()
+	for id in records._kicker_ids():
+		if str(id) != Kickers.WALK_ON:
+			records.kickers[str(id)]["wins"] = 1
+	var eighth := RunLogic.new()
+	eighth.start_with_kicker(Kickers.WALK_ON)
+	eighth.shop_bought = true
+	_tr1_good(eighth, 10)
+	check(records.has_trophy("full_roster"), "TR2 the eighth kicker win earns Full Roster")
+	records.reset_save()
+	for id in records._kicker_ids():
+		if str(id) != Kickers.WALK_ON:
+			records.kickers[str(id)]["wins"] = 1
+	var eighth_loss := RunLogic.new()
+	eighth_loss.start_with_kicker(Kickers.WALK_ON)
+	eighth_loss.attempts = 1
+	eighth_loss.special_kicks[1] = ""
+	eighth_loss.resolve_kick("SHORT", 2.0, false)
+	check(not records.has_trophy("full_roster"), "TR2 a loss by the eighth kicker does not earn Full Roster")
+	records.reset_save()
+	var almost := RunLogic.new()
+	almost.new_run()
+	almost.run_mode = "endless"
+	_tr1_good(almost, 99)
+	check(not records.has_trophy("far_enough"), "TR2 Endless kick 99 does not earn Far Enough")
+	records.reset_save()
+	var done := RunLogic.new()
+	done.new_run()
+	done.run_mode = "endless"
+	_tr1_good(done, 100)
+	check(done.phase == RunLogic.Phase.FAR and records.has_trophy("far_enough") and done.trophy_name == "Far Enough", "TR2 Endless kick 100 earns Far Enough")
+	records.reset_save()
+	var stack := RunLogic.new()
+	stack.start_with_kicker(Kickers.WILLOW)
+	stack.open_tad(10)
+	stack.give(Loadout.HEAVY)
+	stack.give(Loadout.SHANKY)
+	_tr1_good(stack, 10)
+	check(records.has_trophy("cursed_champion") and records.has_trophy("no_frills") and records.has_trophy("top_of_the_ladder") and records.has_trophy("featherweight") and stack.trophy_name == "Featherweight", "TR2 the run-end trophy takes the banner")
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 1)
+	cfg.set_value("lifetime", "runs", 3)
+	cfg.set_value("lifetime", "wins", 0)
+	cfg.set_value("lifetime", "middles", 0)
+	for id in ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]:
+		cfg.set_value("trophies", id, true)
+	cfg.set_value("trophies", "fifty_club", true)
+	cfg.set_value("kicker_walk_on", "wins", 1)
+	cfg.save(records.file_path)
+	var quiet := RunLogic.new()
+	quiet.trophy_name = ""
+	records.load_file()
+	var old_kept := true
+	for id in ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]:
+		if not records.has_trophy(id):
+			old_kept = false
+	var newcomers := true
+	for id in ids:
+		if ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"].has(id):
+			continue
+		if records.has_trophy(str(id)):
+			newcomers = false
+	check(old_kept and newcomers and quiet.trophy_name == "", "TR2 an old save keeps the 6 and locks the 19")
+	var menu := FrontEnd.new()
+	check(menu.endless_unlocked() and Kickers.is_unlocked(Kickers.COLE), "TR2 the old save still unlocks Endless and Cole")
+	records.save_file()
+	var read_back := ConfigFile.new()
+	check(read_back.load(records.file_path) == OK, "TR2 the saved file loads")
+	var flags_false := int(read_back.get_value("meta", "version", 0)) == 1 and bool(read_back.get_value("trophies", "fifty_club", false))
+	for key in records.WEATHER_FLAG_KEYS:
+		if not read_back.has_section_key("weather_makes", str(key)) or bool(read_back.get_value("weather_makes", str(key), true)):
+			flags_false = false
+	for key in records.BOSS_FLAG_KEYS:
+		if not read_back.has_section_key("boss_makes", str(key)) or bool(read_back.get_value("boss_makes", str(key), true)):
+			flags_false = false
+	check(flags_false, "TR2 the old save writes 11 false flags at version 1")
+	records.load_file()
+	records.save_file()
+	var again := ConfigFile.new()
+	again.load(records.file_path)
+	check(bool(again.get_value("trophies", "fifty_club", false)) and not bool(again.get_value("weather_makes", "rain", true)) and not bool(again.get_value("boss_makes", "iced", true)), "TR2 loading the old save twice stays the same")
+	var retro := ConfigFile.new()
+	retro.set_value("meta", "version", 1)
+	retro.set_value("lifetime", "runs", 7)
+	retro.set_value("kicker_willow", "wins", 1)
+	retro.save(records.file_path)
+	records.load_file()
+	check(records.has_trophy("rookie_season") and records.has_trophy("featherweight") and not records.has_trophy("full_roster"), "TR2 records already on disk grant Rookie Season and Featherweight")
+	for id in records._kicker_ids():
+		records.kickers[str(id)]["wins"] = 1
+	records.save_file()
+	records.load_file()
+	check(records.has_trophy("full_roster"), "TR2 eight saved wins grant Full Roster")
+	records.reset_save()
+	var cleared := true
+	for id in records.TROPHY_IDS:
+		if records.has_trophy(str(id)):
+			cleared = false
+	for key in records.WEATHER_FLAG_KEYS:
+		if bool(records.weather_makes.get(key, false)):
+			cleared = false
+	for key in records.BOSS_FLAG_KEYS:
+		if bool(records.boss_makes.get(key, false)):
+			cleared = false
+	check(cleared, "TR2 reset clears trophies and lifetime flags")
+	records.reset_save()
+	var round_run := RunLogic.new()
+	round_run.new_run()
+	_tr1_good(round_run, 5)
+	round_run = RunLogic.new()
+	round_run.new_run()
+	round_run.special_kicks[1] = SpecialKicks.LONG_OR_SAFE
+	round_run.special_for_kick()
+	round_run.pick_rung(1, null)
+	round_run.resolve_kick("GOOD", 0.0, false)
+	round_run = RunLogic.new()
+	round_run.new_run()
+	round_run.special_kicks[1] = SpecialKicks.LONG_OR_SAFE
+	round_run.special_for_kick()
+	round_run.pick_rung(2, null)
+	round_run.resolve_kick("GOOD", 0.0, false)
+	round_run = RunLogic.new()
+	round_run.new_run()
+	round_run.give(Loadout.CANNON, 6)
+	_tr1_good(round_run, 1)
+	round_run = RunLogic.new()
+	round_run.new_run()
+	round_run.give(Loadout.IRON_GRIP)
+	round_run.give(Loadout.REPLAY_GLOVES)
+	_tr1_good(round_run, 1)
+	records.mark_weather_make(RunLogic.RAIN)
+	records.mark_weather_make(RunLogic.SNOW)
+	records.mark_boss_make(RunLogic.ICED)
+	records.mark_boss_make(RunLogic.SQUEEZE)
+	records.mark_boss_make(RunLogic.MONSOON)
+	records.save_file()
+	records.load_file()
+	check(records.has_trophy("halftime_show") and records.has_trophy("go_long") and records.has_trophy("bombs_away") and records.has_trophy("maxed_out") and records.has_trophy("two_of_a_kind"), "TR2 five new trophies survive a reload")
+	check(bool(records.weather_makes["rain"]) and bool(records.weather_makes["snow"]) and not bool(records.weather_makes["mud"]) and bool(records.boss_makes["iced"]) and bool(records.boss_makes["the_squeeze"]) and bool(records.boss_makes["monsoon"]) and not bool(records.boss_makes["big_game"]), "TR2 weather and boss flags survive a reload")
+	var seen: Array = []
+	var pages_ok := true
+	if hud_script.trophy_page_count() != 4:
+		pages_ok = false
+	var screen := Rect2(0, 0, 1280, 720)
+	var header_row := Rect2(0, 458, 1280, 46)
+	for page in 4:
+		var page_ids: Array = hud_script.trophy_page_ids(page)
+		var expect_n := 8 if page < 3 else 1
+		if page_ids.size() != expect_n:
+			pages_ok = false
+		for slot in page_ids.size():
+			seen.append(str(page_ids[slot]))
+			var tile: Rect2 = hud_script.trophy_room_tile(slot)
+			if not screen.encloses(tile) or tile.intersects(header_row):
+				pages_ok = false
+	check(pages_ok and seen == ids, "TR2 four pages cover every trophy once")
+	var header: Dictionary = hud_script.trophy_header_layout(6, 0, 4)
+	print("TR2 header title_x ", header["title_x"], " earned_x ", header["earned_x"], " earned_right ", header["earned_right"], " page_x ", header["page_x"], " page_right ", header["page_right"])
+	check(float(header["earned_x"]) > float(header["title_x"]) and float(header["page_x"]) > float(header["earned_right"]) and float(header["page_right"]) == 1228.0, "TR2 the header does not overlap")
+	check(str(header["count"]) == "6 of 25 earned" and str(header["page"]).begins_with("Page 1 of 4"), "TR2 the header counts earned trophies and the page")
+	check(str(header["page"]).find("!") < 0 and str(header["count"]).find("%") < 0, "TR2 the header has no bang or percent")
+	records.file_path = "user://save.cfg"
+	records.load_file()
+
+
+func _check_tr2_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://tr2_live.cfg"
+	records.reset_save()
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = false
+	game.front.screen = FrontEnd.Screen.MAIN
+	game.front.menu_index = 2
+	game.records_page = 3
+	game._unhandled_input(_key_event(KEY_ENTER))
+	check(game.front.screen == FrontEnd.Screen.RECORDS and game.records_page == 0, "TR2 the menu opens the room on page 1")
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 1, "TR2 Right from the menu room opens page 2")
+	game._unhandled_input(_key_event(KEY_LEFT))
+	check(game.records_page == 0, "TR2 Left returns to page 1")
+	game._unhandled_input(_key_event(KEY_LEFT))
+	check(game.records_page == 0, "TR2 Left on page 1 stays")
+	game.records_page = 3
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 3, "TR2 Right on page 4 stays")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(game.front.screen == FrontEnd.Screen.MAIN, "TR2 Esc leaves the menu room")
+	game.open_select()
+	game.records_page = 2
+	game.highlight = 1
+	game._unhandled_input(_key_event(KEY_T))
+	check(game.showing_records and game.records_page == 0, "TR2 character select opens the room on page 1")
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 1 and game.highlight == 1, "TR2 Right on the select room does not move the highlight")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(not game.showing_records, "TR2 Esc leaves the select room")
+	game.selecting = false
+	game.showing_records = false
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.run.phase = RunLogic.Phase.GAME_OVER
+	game.end_age = 1.0
+	game.end_choice = 0
+	game.records_page = 2
+	game._unhandled_input(_key_event(KEY_T))
+	check(game.showing_records and game.records_page == 0, "TR2 the end screen opens the room on page 1")
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 1 and game.end_choice == 0, "TR2 Right on the end-screen room does not move the button")
+	game._unhandled_input(_key_event(KEY_LEFT))
+	check(game.records_page == 0 and game.end_choice == 0, "TR2 Left on the end-screen room stays off the buttons")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(not game.showing_records and game.front.screen == FrontEnd.Screen.PLAY, "TR2 Esc leaves the end-screen room")
+	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()
 
