@@ -7,6 +7,10 @@ const DEFAULT_PATH := "user://save.cfg"
 const HOT_HAND_STREAK := 13
 const BULLSEYE_TARGET := 250
 const ROOKIE_RUNS := 5
+const HIGH_SCORE_ROWS := 10
+const HIGH_SCORE_MIN := 1
+const HIGH_SCORE_MODES: Array = ["standard", "endless"]
+const HIGH_SCORE_RESULTS: Array = ["win", "far", "lose"]
 const WEATHER_FLAG_KEYS: Array = ["rain", "snow", "mud", "thin_air"]
 const BOSS_FLAG_KEYS: Array = ["iced", "the_squeeze", "monsoon", "under_the_lights", "kick_clock", "big_game", "moving_posts"]
 const TROPHY_IDS: Array = [
@@ -52,6 +56,7 @@ var trophies := {}
 var legacy_trophies := {}
 var weather_makes := {}
 var boss_makes := {}
+var high_scores := {"standard": [], "endless": []}
 var unlocks := {}
 var run_slots := {"standard": {}, "endless": {}}
 var _f9_at := -10.0
@@ -115,6 +120,7 @@ func load_file() -> void:
 	for id in _unlock_ids():
 		unlocks[id] = bool(cfg.get_value("unlocks", id, false))
 	_load_run_slots(cfg)
+	_load_high_scores(cfg)
 	_grant_recorded_unlocks()
 	grant_record_trophies()
 
@@ -122,7 +128,9 @@ func load_file() -> void:
 func save_file() -> void:
 	if not kickers.has(Kickers.BIG_BRUCE) or not kickers.has(Kickers.WALK_ON) or not kickers.has(Kickers.PHIL):
 		var kept: Dictionary = kickers.duplicate(true)
+		var kept_scores: Dictionary = high_scores.duplicate(true)
 		_fill_defaults()
+		high_scores = kept_scores
 		for id in kept.keys():
 			if kickers.has(id):
 				kickers[id] = kept[id]
@@ -158,6 +166,7 @@ func save_file() -> void:
 	for id in _unlock_ids():
 		cfg.set_value("unlocks", id, bool(unlocks.get(id, false)))
 	_store_run_slots(cfg)
+	_store_high_scores(cfg)
 	cfg.save(file_path)
 
 
@@ -205,6 +214,100 @@ func run_status_lines(mode: String) -> PackedStringArray:
 	var tag := Kickers.save_tag(str(data.get("kicker_id", "")))
 	var line := "KICK %d   %d YD" % [int(data.get("kick_number", 1)), int(data.get("distance", 0))]
 	return PackedStringArray([tag, line])
+
+
+static func high_score_rank(rows: Array, score: int) -> int:
+	if score < HIGH_SCORE_MIN:
+		return 0
+	var above := 0
+	for row in rows:
+		var held := 0
+		if row is Dictionary:
+			held = int(row.get("score", 0))
+		else:
+			held = int(row)
+		if held >= score:
+			above += 1
+	var slot := 1 + above
+	if slot > HIGH_SCORE_ROWS:
+		return 0
+	return slot
+
+
+func _clean_high_score_row(mode: String, raw) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var data: Dictionary = raw
+	var kicker := str(data.get("kicker_id", ""))
+	if not _kicker_ids().has(kicker):
+		return {}
+	var score := _as_int(data.get("score", 0))
+	if score < HIGH_SCORE_MIN:
+		return {}
+	var kick_max := RunTable.ENDLESS_KICKS if mode == "endless" else RunTable.count()
+	var kick := clampi(_as_int(data.get("kick", 1)), 1, kick_max)
+	var tad := 0
+	if mode != "endless":
+		tad = clampi(_as_int(data.get("tad", 0)), 0, RunLogic.TAD_MAX)
+	var result := str(data.get("result", "lose"))
+	if not HIGH_SCORE_RESULTS.has(result):
+		result = "lose"
+	return {"score": score, "kicker_id": kicker, "tad": tad, "kick": kick, "result": result}
+
+
+func _insert_high_score(rows: Array, clean: Dictionary) -> int:
+	var rank := high_score_rank(rows, int(clean.get("score", 0)))
+	if rank == 0:
+		return 0
+	rows.insert(rank - 1, clean)
+	while rows.size() > HIGH_SCORE_ROWS:
+		rows.pop_back()
+	return rank
+
+
+func _load_high_scores(cfg: ConfigFile) -> void:
+	high_scores = {"standard": [], "endless": []}
+	for mode in HIGH_SCORE_MODES:
+		var raw = cfg.get_value("high_scores", str(mode), [])
+		if not raw is Array:
+			continue
+		var rows: Array = []
+		for item in raw:
+			var clean: Dictionary = _clean_high_score_row(str(mode), item)
+			if clean.is_empty():
+				continue
+			_insert_high_score(rows, clean)
+		high_scores[mode] = rows
+
+
+func _store_high_scores(cfg: ConfigFile) -> void:
+	for mode in HIGH_SCORE_MODES:
+		var rows: Array = high_scores.get(mode, [])
+		cfg.set_value("high_scores", str(mode), rows)
+
+
+func high_score_rows(mode: String) -> Array:
+	var rows = high_scores.get(mode, [])
+	if rows is Array:
+		return (rows as Array).duplicate(true)
+	return []
+
+
+func record_high_score(mode: String, row: Dictionary) -> int:
+	if not HIGH_SCORE_MODES.has(mode):
+		return 0
+	var clean: Dictionary = _clean_high_score_row(mode, row)
+	if clean.is_empty():
+		return 0
+	if not high_scores.has(mode) or not high_scores[mode] is Array:
+		high_scores[mode] = []
+	var rows: Array = high_scores[mode]
+	var rank := _insert_high_score(rows, clean)
+	if rank == 0:
+		return 0
+	high_scores[mode] = rows
+	save_file()
+	return rank
 
 
 func _load_run_slots(cfg: ConfigFile) -> void:
@@ -586,6 +689,7 @@ func _fill_defaults() -> void:
 	for id in _unlock_ids():
 		unlocks[id] = false
 	run_slots = {"standard": {}, "endless": {}}
+	high_scores = {"standard": [], "endless": []}
 
 
 static func _kicker_ids() -> Array:

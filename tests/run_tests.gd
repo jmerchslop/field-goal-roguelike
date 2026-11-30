@@ -108,6 +108,7 @@ func _run() -> void:
 	_check_end1()
 	_check_tr1()
 	_check_tr2()
+	_check_lb1()
 
 
 func _finish_live() -> void:
@@ -138,6 +139,7 @@ func _finish_live() -> void:
 	_check_bug1_live()
 	_check_end1_live()
 	_check_tr2_live()
+	_check_lb1_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -12801,6 +12803,7 @@ func _check_tr1() -> void:
 	var clean := RunLogic.new()
 	clean.new_run()
 	records.trophies["no_frills"] = true
+	records.trophies["weatherproof"] = true
 	for n in range(6, 11):
 		_tr1_good(clean, n)
 	check(clean.phase == RunLogic.Phase.WIN and records.has_trophy("closer") and clean.trophy_name == "Closer", "TR1 a clean second half earns Closer")
@@ -12834,6 +12837,7 @@ func _check_tr1() -> void:
 	retried.resolve_kick("GOOD", 0.0, false)
 	_tr1_good(retried, 9)
 	records.trophies["no_frills"] = true
+	records.trophies["weatherproof"] = true
 	_tr1_good(retried, 10)
 	check(not records.has_trophy("closer") and records.has_trophy("season_complete") and retried.trophy_name == "Walk Off Winner", "TR1 a kick 8 retry blocks Closer and the banner is Walk Off Winner")
 	records.reset_save()
@@ -12871,6 +12875,7 @@ func _check_tr1() -> void:
 	check(early_miss.begin_retry(), "TR1 the kick 3 retry starts")
 	early_miss.resolve_kick("GOOD", 0.0, false)
 	records.trophies["no_frills"] = true
+	records.trophies["weatherproof"] = true
 	for n in range(6, 11):
 		_tr1_good(early_miss, n)
 	check(records.has_trophy("closer") and early_miss.trophy_name == "Closer", "TR1 a retry on kick 3 still earns Closer")
@@ -12908,6 +12913,7 @@ func _check_tr1() -> void:
 			straight.go_to_next_kick()
 	check(straight.best_streak == 10 and not records.has_trophy("hot_hand"), "TR1 ten Standard makes stay short of Hot Hand")
 	records.reset_save()
+	records.trophies["weatherproof"] = true
 	var endless_hand := RunLogic.new()
 	endless_hand.new_run()
 	endless_hand.run_mode = "endless"
@@ -12922,6 +12928,7 @@ func _check_tr1() -> void:
 	var walk := RunLogic.new()
 	walk.new_run()
 	records.trophies["no_frills"] = true
+	records.trophies["weatherproof"] = true
 	_tr1_good(walk, 10)
 	check(walk.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete") and walk.trophy_name == "Walk Off Winner", "TR1 a Standard kick 10 win banners Walk Off Winner")
 	records.reset_save()
@@ -13849,7 +13856,9 @@ func _check_tr2_live() -> void:
 	check(game.records_page == 0, "TR2 Left on page 1 stays")
 	game.records_page = 3
 	game._unhandled_input(_key_event(KEY_RIGHT))
-	check(game.records_page == 3, "TR2 Right on page 4 stays")
+	check(game.records_page == 4, "TR2 Right on page 4 opens the high scores")
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 4, "TR2 Right on page 5 stays")
 	game._unhandled_input(_key_event(KEY_ESCAPE))
 	check(game.front.screen == FrontEnd.Screen.MAIN, "TR2 Esc leaves the menu room")
 	game.open_select()
@@ -13876,6 +13885,342 @@ func _check_tr2_live() -> void:
 	check(game.records_page == 0 and game.end_choice == 0, "TR2 Left on the end-screen room stays off the buttons")
 	game._unhandled_input(_key_event(KEY_ESCAPE))
 	check(not game.showing_records and game.front.screen == FrontEnd.Screen.PLAY, "TR2 Esc leaves the end-screen room")
+	game.free()
+	records.file_path = "user://save.cfg"
+	records.load_file()
+
+
+func _lb1_row(score, kicker: String, tad: int, kick: int, result: String) -> Dictionary:
+	return {"score": score, "kicker_id": kicker, "tad": tad, "kick": kick, "result": result}
+
+
+func _check_lb1() -> void:
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://lb1.cfg"
+	records.reset_save()
+	var hud_script = load("res://scripts/hud.gd")
+	check(records.HIGH_SCORE_ROWS == 10 and records.HIGH_SCORE_MIN == 1 and records.HIGH_SCORE_MODES == ["standard", "endless"], "LB1 constants name the board size and the two modes")
+	check(records.high_score_rank([], 5) == 1 and records.high_score_rank([], 0) == 0, "LB1 an empty board ranks a real score first and drops zero")
+	var sample: Array = [900, 500, 500, 100]
+	check(records.high_score_rank(sample, 500) == 4 and records.high_score_rank(sample, 501) == 2 and records.high_score_rank(sample, 1000) == 1 and records.high_score_rank(sample, 50) == 5, "LB1 ties sit under the older score")
+	var full: Array = [1000, 900, 800, 700, 600, 500, 400, 300, 250, 200]
+	check(records.high_score_rank(full, 200) == 0 and records.high_score_rank(full, 199) == 0 and records.high_score_rank(full, 201) == 10, "LB1 a full board only takes a score above row 10")
+	var placed := int(records.record_high_score("standard", _lb1_row(500, Kickers.WALK_ON, 3, 7, "lose")))
+	var stored: Array = records.high_score_rows("standard")
+	var row: Dictionary = stored[0]
+	check(placed == 1 and stored.size() == 1 and row.keys().size() == 5 and int(row["score"]) == 500 and str(row["kicker_id"]) == Kickers.WALK_ON and int(row["tad"]) == 3 and int(row["kick"]) == 7 and str(row["result"]) == "lose", "LB1 the first Standard row stores the five fields")
+	check(records.record_high_score("standard", _lb1_row(0, Kickers.WALK_ON, 0, 1, "lose")) == 0 and records.high_score_rows("standard").size() == 1, "LB1 a zero score stays off the board")
+	check(records.record_high_score("practice", _lb1_row(40, Kickers.WALK_ON, 0, 1, "lose")) == 0, "LB1 an unknown mode is refused")
+	check(records.record_high_score("standard", _lb1_row(40, "nobody", 0, 1, "lose")) == 0 and records.high_score_rows("standard").size() == 1, "LB1 an unknown kicker is refused")
+	records.reset_save()
+	check(records.record_high_score("endless", _lb1_row(80, Kickers.PHIL, 7, 12, "lose")) == 1 and int(records.high_score_rows("endless")[0]["tad"]) == 0, "LB1 an Endless row stores TAD 0")
+	records.reset_save()
+	var before_best: int = records.best_score
+	var before_long: int = records.longest_make
+	var before_runs: int = records.runs
+	var before_wins: int = records.wins
+	var before_flags := {}
+	for id in records.TROPHY_IDS:
+		before_flags[str(id)] = records.has_trophy(str(id))
+	var before_kickers := {}
+	for id in records._kicker_ids():
+		before_kickers[str(id)] = records.kicker_row(str(id)).duplicate(true)
+	records.record_high_score("standard", _lb1_row(40, Kickers.WALK_ON, 0, 2, "lose"))
+	var same_records := true
+	if records.best_score != before_best or records.longest_make != before_long or records.runs != before_runs or records.wins != before_wins:
+		same_records = false
+	for id in records.TROPHY_IDS:
+		if records.has_trophy(str(id)) != bool(before_flags[str(id)]):
+			same_records = false
+	for id in records._kicker_ids():
+		if records.kicker_row(str(id)) != before_kickers[str(id)]:
+			same_records = false
+	check(same_records, "LB1 recording a score leaves the lifetime records alone")
+	records.reset_save()
+	records.record_high_score("endless", _lb1_row(77, Kickers.GARY, 4, 9, "lose"))
+	var endless_before: Array = records.high_score_rows("endless")
+	var mixed := [5, 9, 5, 3, 8, 9, 1, 7, 4, 6, 2, 10]
+	for points in mixed:
+		records.record_high_score("standard", _lb1_row(int(points), Kickers.WALK_ON, 0, 1, "lose"))
+	var board: Array = records.high_score_rows("standard")
+	var ordered := board.size() == 10
+	var previous := 99999999
+	for item in board:
+		if int(item["score"]) > previous:
+			ordered = false
+		previous = int(item["score"])
+	var nine_seen := 0
+	var five_seen := 0
+	var nine_order := true
+	var five_order := true
+	for item in board:
+		if int(item["score"]) == 9:
+			nine_seen += 1
+		if int(item["score"]) == 5:
+			five_seen += 1
+			if nine_seen < 2:
+				five_order = five_order
+	check(ordered and nine_seen == 2 and five_seen == 2 and int(board[0]["score"]) == 10 and int(board[1]["score"]) == 9 and int(board[2]["score"]) == 9, "LB1 twelve inserts keep ten rows with ties in insert order")
+	check(records.high_score_rows("endless") == endless_before and records.high_score_rows("standard").size() == 10, "LB1 Standard inserts leave the Endless board alone")
+	records.reset_save()
+	for n in 10:
+		var who := str(records._kicker_ids()[n % records._kicker_ids().size()])
+		var result := "lose"
+		if n == 0:
+			result = "win"
+		records.record_high_score("standard", _lb1_row(1000 - n * 10, who, 0, 1 + n, result))
+	records.record_high_score("standard", _lb1_row(12345678, Kickers.PHIL, 10, 10, "win"))
+	for n in 3:
+		records.record_high_score("endless", _lb1_row(400 - n, Kickers.WILLOW, 9, 20 + n, "lose"))
+	records.record_high_score("endless", _lb1_row(9000, Kickers.CARLOS, 6, 100, "far"))
+	records.save_file()
+	var standard_copy: Array = records.high_score_rows("standard")
+	var endless_copy: Array = records.high_score_rows("endless")
+	records.load_file()
+	var ints_ok := true
+	if records.high_score_rows("standard") != standard_copy or records.high_score_rows("endless") != endless_copy:
+		ints_ok = false
+	for item in records.high_score_rows("standard"):
+		if typeof(item["score"]) != TYPE_INT or typeof(item["tad"]) != TYPE_INT or typeof(item["kick"]) != TYPE_INT:
+			ints_ok = false
+	for item in records.high_score_rows("endless"):
+		if typeof(item["score"]) != TYPE_INT or typeof(item["tad"]) != TYPE_INT or typeof(item["kick"]) != TYPE_INT:
+			ints_ok = false
+	var version_file := ConfigFile.new()
+	version_file.load(records.file_path)
+	check(ints_ok and int(version_file.get_value("meta", "version", 0)) == 1 and int(records.high_score_rows("standard")[0]["score"]) == 12345678 and int(records.high_score_rows("standard")[0]["tad"]) == 10 and str(records.high_score_rows("endless")[0]["result"]) == "far", "LB1 both boards reload as ints at version 1")
+	var old := ConfigFile.new()
+	old.set_value("meta", "version", 1)
+	old.set_value("lifetime", "best_score", 900)
+	old.set_value("lifetime", "runs", 7)
+	old.set_value("trophies", "extra_point", true)
+	old.set_value("trophies", "season_complete", true)
+	old.save(records.file_path)
+	records.load_file()
+	check(records.high_score_rows("standard").is_empty() and records.high_score_rows("endless").is_empty() and records.best_score == 900 and records.has_trophy("extra_point") and records.has_trophy("season_complete"), "LB1 an old save keeps its best score and starts with empty boards")
+	records.save_file()
+	records.load_file()
+	var reloaded := ConfigFile.new()
+	reloaded.load(records.file_path)
+	check(records.best_score == 900 and reloaded.has_section_key("high_scores", "standard") and records.high_score_rows("standard").is_empty(), "LB1 saving an old file adds an empty board and keeps the best score")
+	var junk: Array = [
+		_lb1_row(9999, "nobody", 0, 1, "win"),
+		_lb1_row(-5, Kickers.WALK_ON, 0, 1, "win"),
+		_lb1_row("300", Kickers.WILLOW, 1, 400, "boom"),
+		_lb1_row(900, Kickers.WALK_ON, 0, 2, "lose"),
+		_lb1_row(800, Kickers.BIG_BRUCE, 0, 3, "lose"),
+		_lb1_row(700, Kickers.PHIL, 0, 4, "lose"),
+		_lb1_row(600, Kickers.GARY, 0, 5, "win"),
+		_lb1_row(500, Kickers.COLE, 0, 6, "lose"),
+		_lb1_row(400, Kickers.VEX, 0, 7, "lose"),
+		_lb1_row(250, Kickers.CARLOS, 0, 8, "lose"),
+		_lb1_row(200, Kickers.WALK_ON, 0, 9, "lose"),
+		_lb1_row(150, Kickers.PHIL, 0, 1, "lose"),
+		_lb1_row(100, Kickers.GARY, 0, 1, "lose"),
+		_lb1_row(50, Kickers.COLE, 0, 1, "lose"),
+		_lb1_row(40, Kickers.VEX, 0, 1, "lose"),
+	]
+	var broken := ConfigFile.new()
+	broken.set_value("meta", "version", 1)
+	broken.set_value("high_scores", "standard", "garbage")
+	broken.set_value("high_scores", "endless", junk)
+	broken.save(records.file_path)
+	records.load_file()
+	var cleaned: Array = records.high_score_rows("endless")
+	var found_300 := false
+	for item in cleaned:
+		if int(item["score"]) == 300 and int(item["kick"]) == 100 and str(item["result"]) == "lose" and typeof(item["score"]) == TYPE_INT:
+			found_300 = true
+	var descending := cleaned.size() == 10
+	var last_score := 99999999
+	for item in cleaned:
+		if int(item["score"]) > last_score:
+			descending = false
+		last_score = int(item["score"])
+	check(records.high_score_rows("standard").is_empty() and descending and found_300 and int(cleaned[0]["score"]) == 900, "LB1 bad rows are dropped and the rest are ranked")
+	records.record_high_score("standard", _lb1_row(12, Kickers.WALK_ON, 0, 1, "lose"))
+	records.reset_save()
+	check(records.high_score_rows("standard").is_empty() and records.high_score_rows("endless").is_empty(), "LB1 reset empties both boards")
+	records.record_high_score("endless", _lb1_row(15, Kickers.WALK_ON, 0, 4, "lose"))
+	records.press_f9(10.0)
+	records.press_f9(11.0)
+	check(records.high_score_rows("standard").is_empty() and records.high_score_rows("endless").is_empty(), "LB1 pressing F9 twice empties both boards")
+	records.reset_save()
+	var lost := RunLogic.new()
+	lost.run_mode = "standard"
+	lost.kicker_id = Kickers.WALK_ON
+	lost.tad_level = 3
+	lost.score = 500
+	lost.kick_number = 7
+	lost.phase = RunLogic.Phase.GAME_OVER
+	lost._save_finished_run()
+	var saved: Dictionary = records.high_score_rows("standard")[0]
+	check(lost.board_rank == 1 and int(saved["score"]) == 500 and str(saved["kicker_id"]) == Kickers.WALK_ON and int(saved["tad"]) == 3 and int(saved["kick"]) == 7 and str(saved["result"]) == "lose", "LB1 a finished Standard run takes rank 1")
+	lost._save_finished_run()
+	check(records.high_score_rows("standard").size() == 1, "LB1 finishing the same run twice does not add a second row")
+	lost.new_run()
+	check(lost.board_rank == 0, "LB1 a new run clears the board rank")
+	records.reset_save()
+	var won := RunLogic.new()
+	won.run_mode = "standard"
+	won.kicker_id = Kickers.WALK_ON
+	won.score = 80
+	won.kick_number = 10
+	won.phase = RunLogic.Phase.WIN
+	won._save_finished_run()
+	check(str(records.high_score_rows("standard")[0]["result"]) == "win", "LB1 a Standard win stores win")
+	records.reset_save()
+	var far := RunLogic.new()
+	far.run_mode = "endless"
+	far.kicker_id = Kickers.WILLOW
+	far.tad_level = 7
+	far.score = 60
+	far.kick_number = 100
+	far.phase = RunLogic.Phase.FAR
+	far._save_finished_run()
+	var far_row: Dictionary = records.high_score_rows("endless")[0]
+	check(str(far_row["result"]) == "far" and int(far_row["kick"]) == 100 and int(far_row["tad"]) == 0, "LB1 an Endless finish stores far with TAD 0")
+	records.reset_save()
+	var weak := RunLogic.new()
+	weak.run_mode = "standard"
+	weak.kicker_id = Kickers.WALK_ON
+	weak.score = 20
+	weak.kick_number = 3
+	weak.end_too_weak()
+	check(str(records.high_score_rows("standard")[0]["result"]) == "lose", "LB1 a too weak ending stores lose")
+	check(not won.export_resume().has("board_rank"), "LB1 a saved run does not carry the board rank")
+	check(hud_script.end_score_tag(true, 3) == "NEW BEST" and hud_script.end_score_tag(false, 3) == "RANK 3" and hud_script.end_score_tag(false, 0) == "", "LB1 the score tag is NEW BEST or RANK N")
+	check(hud_script.end_footer(RunLogic.Phase.GAME_OVER, 2, "T") == "R NEW KICKER    T HIGH SCORES" and hud_script.end_footer(RunLogic.Phase.WIN, 0, "T") == "R NEW KICKER    T TROPHY ROOM" and hud_script.end_footer(RunLogic.Phase.FAR, 5, "T") == "R NEW KICKER", "LB1 the footer names high scores only when the run placed")
+	check(hud_script.records_page_count() == 5 and hud_script.high_score_page() == 4, "LB1 the board is page 5")
+	var gothic: Array = ["RANK", "SCORE", "KICKER", "REACHED", "NO RUNS YET", "HIGH SCORES", "RANK 10"]
+	var font_ok := true
+	for kicker_info in Kickers.ALL:
+		var kid := str(kicker_info["id"])
+		var display := str(kicker_info["name"])
+		for mode in ["standard", "endless"]:
+			for tad in [0, 10]:
+				for result in ["win", "far", "lose"]:
+					for kick in [1, 7, 10, 47, 100]:
+						for points in [1, 99999999]:
+							for rank_index in range(10):
+								var texts: Dictionary = hud_script.high_score_row_texts(mode, rank_index, _lb1_row(points, kid, tad, kick, result))
+								gothic.append(str(texts["rank"]))
+								gothic.append(str(texts["score"]))
+								gothic.append(str(texts["kicker"]))
+								gothic.append(str(texts["reached"]))
+								var expected_kicker := str(hud_script.end_kicker_text(display, mode, tad if mode != "endless" else 0))
+								if str(texts["kicker"]) != expected_kicker:
+									font_ok = false
+	for text in gothic:
+		if not BitmapFonts.ui_allows(str(text)):
+			font_ok = false
+	check(font_ok and BitmapFonts.callout_allows("STANDARD") and BitmapFonts.callout_allows("ENDLESS"), "LB1 the board text stays in the bitmap fonts")
+	var page_line := str(hud_script.high_score_page_line())
+	check(not _default_font_shouting("High Scores") and not _default_font_shouting(page_line) and page_line.find("!") < 0 and page_line.find("%") < 0 and str("High Scores").find("!") < 0, "LB1 the board titles are not shouting")
+	var widest := ""
+	var widest_size := 16
+	var widest_w := 0
+	for kicker_info in Kickers.ALL:
+		for tad in [0, 10]:
+			for mode in ["standard", "endless"]:
+				var line := str(hud_script.end_kicker_text(str(kicker_info["name"]), mode, tad))
+				var size := int(hud_script.high_score_kicker_size(line))
+				var width := BitmapFonts.measure_px("ui", line, size)
+				check(size >= 12 and width <= 266, "LB1 kicker %s fits at %s" % [line, size])
+				if width > widest_w:
+					widest = line
+					widest_size = size
+					widest_w = width
+	print("LB1 widest kicker ", widest, " size ", widest_size, " width ", widest_w)
+	var score_w := BitmapFonts.measure_px("ui", "99999999", 16)
+	var kick_w := BitmapFonts.measure_px("ui", "KICK 100", 16)
+	check(score_w < 108 and kick_w < 100, "LB1 the score and reached columns stay in their lanes")
+	var panels: Dictionary = hud_script.high_score_panels()
+	var standard_panel: Rect2 = panels["standard"]
+	var endless_panel: Rect2 = panels["endless"]
+	var screen := Rect2(0, 0, 1280, 720)
+	var rows_inside := true
+	for index in 10:
+		if not standard_panel.encloses(hud_script.high_score_row_rect(standard_panel, index)) or not endless_panel.encloses(hud_script.high_score_row_rect(endless_panel, index)):
+			rows_inside = false
+	check(screen.encloses(standard_panel) and screen.encloses(endless_panel) and not standard_panel.intersects(endless_panel) and rows_inside, "LB1 both panels and all 20 rows stay on screen")
+	print("LB1 panels standard ", standard_panel, " endless ", endless_panel)
+	var fallback := ThemeDB.fallback_font
+	var esc_w := 0.0
+	var line_w := 0.0
+	if fallback != null:
+		esc_w = fallback.get_string_size("Esc: back", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		line_w = fallback.get_string_size(page_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	check(48.0 + esc_w < 1228.0 - line_w, "LB1 the page line stays clear of Esc back")
+	records.file_path = "user://save.cfg"
+	records.load_file()
+
+
+func _check_lb1_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://lb1_live.cfg"
+	records.reset_save()
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = false
+	game.front.screen = FrontEnd.Screen.MAIN
+	game.front.menu_index = 2
+	game.records_page = 0
+	game._unhandled_input(_key_event(KEY_ENTER))
+	for _step in 4:
+		game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 4, "LB1 four Rights open the high score page")
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 4, "LB1 Right on the high score page stays")
+	game._unhandled_input(_key_event(KEY_LEFT))
+	check(game.records_page == 3, "LB1 Left leaves the high score page")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(game.front.screen == FrontEnd.Screen.MAIN, "LB1 Esc leaves the high score page for the menu")
+	game.open_select()
+	game.highlight = 2
+	game.records_page = 0
+	game._unhandled_input(_key_event(KEY_T))
+	for _step in 4:
+		game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 4 and game.highlight == 2, "LB1 character select reaches the board without moving the highlight")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	game.selecting = false
+	game.showing_records = false
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.run.new_run()
+	game.run.kicker_id = Kickers.WALK_ON
+	game.run.run_mode = "standard"
+	game.run.score = 25
+	game.run.kick_number = 3
+	game.run.end_too_weak()
+	game.end_age = 1.0
+	game.end_choice = 0
+	game.too_weak_age = -1.0
+	game.run.awaiting_rung = false
+	game.run.awaiting_offer = false
+	game.run.awaiting_mulligan = false
+	var choice := int(game.end_choice)
+	game._unhandled_input(_key_event(KEY_T))
+	check(game.run.board_rank >= 1 and records.high_score_rows("standard").size() >= 1 and game.showing_records and game.records_page == 4 and game.end_choice == choice, "LB1 T opens the board on a placed run")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(not game.showing_records and game.front.screen == FrontEnd.Screen.PLAY, "LB1 Esc returns to the end screen")
+	records.reset_save()
+	for _n in 10:
+		records.record_high_score("standard", _lb1_row(999999, Kickers.WALK_ON, 0, 1, "lose"))
+	game.run.new_run()
+	game.run.kicker_id = Kickers.WALK_ON
+	game.run.score = 5
+	game.run.kick_number = 2
+	game.run.end_too_weak()
+	game.showing_records = false
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.end_age = 1.0
+	game.too_weak_age = -1.0
+	game.run.awaiting_rung = false
+	game._unhandled_input(_key_event(KEY_T))
+	check(game.run.board_rank == 0 and game.showing_records and game.records_page == 0, "LB1 a run that misses the board opens trophy page 1")
 	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()

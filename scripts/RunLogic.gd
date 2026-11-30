@@ -118,6 +118,7 @@ const PK2_CYCLE: Array[String] = [
 var trophy_name := ""
 var new_record_score := false
 var new_record_long := false
+var board_rank := 0
 var _run_saved := false
 var awaiting_offer := false
 var awaiting_mulligan := false
@@ -314,6 +315,7 @@ func new_run() -> void:
 	trophy_name = ""
 	new_record_score = false
 	new_record_long = false
+	board_rank = 0
 	_run_saved = false
 	_forced_cards = []
 	awaiting_offer = false
@@ -2983,6 +2985,18 @@ func _save_finished_run() -> void:
 	})
 	new_record_score = bool(flags.get("score", false))
 	new_record_long = bool(flags.get("longest", false))
+	var result := "lose"
+	if phase == Phase.WIN:
+		result = "win"
+	elif phase == Phase.FAR:
+		result = "far"
+	board_rank = int(data.record_high_score(run_mode, {
+		"score": score,
+		"kicker_id": kicker_id,
+		"tad": tad_level if run_mode != "endless" else 0,
+		"kick": kick_number,
+		"result": result,
+	}))
 	var fresh: Array = data.grant_record_trophies()
 	if fresh.size() > 0:
 		trophy_name = SaveRecords.trophy_name(str(fresh[fresh.size() - 1]))

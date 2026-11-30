@@ -246,6 +246,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "lb1":
+		if not await _capture_lb1():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "tr2":
 		if not await _capture_tr2():
 			get_tree().quit(1)
@@ -6667,6 +6673,150 @@ func _end_show(phase: int, kick_number: int, reason: String) -> void:
 	board.front.screen = FrontEnd.Screen.PLAY
 	board.end_choice = 0
 	board.end_age = 1.0
+
+
+func _lb1_row(score: int, kicker: String, tad: int, kick: int, result: String) -> Dictionary:
+	return {"score": score, "kicker_id": kicker, "tad": tad, "kick": kick, "result": result}
+
+
+func _lb1_show_board() -> void:
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.front.screen = FrontEnd.Screen.RECORDS
+	board.front.gate = ""
+	board.records_page = board._hud.high_score_page()
+
+
+func _lb1_end(score: int, mode: String, kick: int) -> void:
+	_tr1_play()
+	board.run.run_mode = mode
+	board.run.kicker_id = Kickers.WALK_ON
+	board.run.score = score
+	board.run.kick_number = kick
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.awaiting_rung = false
+	board.run.awaiting_offer = false
+	board.run.awaiting_mulligan = false
+	board.run.special_kicks[kick] = ""
+	board.too_weak_age = -1.0
+	board.run.end_too_weak()
+	board.run.special_kicks[kick] = ""
+	board.run.special_for_kick()
+	board.end_age = 1.0
+	board.end_choice = 0
+	board.showing_records = false
+	board.selecting = false
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.logic.phase = KickLogic.Phase.AIMING
+
+
+func _capture_lb1() -> bool:
+	SaveData.file_path = "user://lb1_shot.cfg"
+	SaveData.reset_save()
+	_lb1_show_board()
+	if not await _capture("lb1_board_empty.png"):
+		return false
+	var standard_rows: Array = [
+		_lb1_row(9000, Kickers.PHIL, 10, 10, "win"),
+		_lb1_row(7000, Kickers.BIG_BRUCE, 0, 10, "win"),
+		_lb1_row(7000, Kickers.GARY, 4, 8, "lose"),
+		_lb1_row(6400, Kickers.WILLOW, 2, 7, "lose"),
+		_lb1_row(5100, Kickers.COLE, 6, 6, "lose"),
+		_lb1_row(4200, Kickers.VEX, 1, 5, "lose"),
+		_lb1_row(3000, Kickers.CARLOS, 8, 4, "lose"),
+		_lb1_row(2200, Kickers.WALK_ON, 3, 3, "lose"),
+		_lb1_row(1100, Kickers.PHIL, 0, 2, "lose"),
+		_lb1_row(400, Kickers.BIG_BRUCE, 9, 1, "lose"),
+	]
+	for row in standard_rows:
+		SaveData.record_high_score("standard", row)
+	var endless_rows: Array = [
+		_lb1_row(12345678, Kickers.CARLOS, 4, 80, "lose"),
+		_lb1_row(900000, Kickers.WILLOW, 2, 100, "far"),
+		_lb1_row(800000, Kickers.PHIL, 10, 60, "lose"),
+		_lb1_row(700000, Kickers.GARY, 1, 40, "lose"),
+		_lb1_row(600000, Kickers.VEX, 0, 30, "lose"),
+		_lb1_row(500000, Kickers.COLE, 3, 20, "lose"),
+		_lb1_row(400000, Kickers.WALK_ON, 5, 15, "lose"),
+		_lb1_row(300000, Kickers.BIG_BRUCE, 6, 12, "lose"),
+		_lb1_row(200000, Kickers.PHIL, 7, 9, "lose"),
+		_lb1_row(100000, Kickers.CARLOS, 8, 6, "lose"),
+	]
+	for row in endless_rows:
+		SaveData.record_high_score("endless", row)
+	_lb1_show_board()
+	if not await _capture("lb1_board_full.png"):
+		return false
+	SaveData.reset_save()
+	SaveData.record_high_score("standard", _lb1_row(300, Kickers.WALK_ON, 1, 4, "lose"))
+	SaveData.record_high_score("standard", _lb1_row(180, Kickers.GARY, 0, 3, "lose"))
+	SaveData.record_high_score("standard", _lb1_row(90, Kickers.WILLOW, 2, 2, "lose"))
+	SaveData.record_high_score("endless", _lb1_row(450, Kickers.VEX, 9, 11, "lose"))
+	_lb1_show_board()
+	if not await _capture("lb1_board_partial.png"):
+		return false
+	SaveData.reset_save()
+	SaveData.record_high_score("standard", _lb1_row(500, Kickers.BIG_BRUCE, 0, 8, "lose"))
+	SaveData.record_high_score("standard", _lb1_row(400, Kickers.GARY, 2, 6, "lose"))
+	SaveData.best_score = 9000
+	_lb1_end(300, "standard", 6)
+	print("LB1 rank3 ", board.run.board_rank, " best ", board.run.new_record_score)
+	if not await _capture("lb1_end_rank3.png"):
+		return false
+	_tr2_press(KEY_T)
+	print("LB1 from end page ", board.records_page, " showing ", board.showing_records)
+	if not await _capture("lb1_board_from_end.png"):
+		return false
+	SaveData.reset_save()
+	_lb1_end(120, "standard", 4)
+	print("LB1 new best ", board.run.new_record_score, " rank ", board.run.board_rank)
+	if not await _capture("lb1_end_new_best.png"):
+		return false
+	SaveData.reset_save()
+	for _n in 10:
+		SaveData.record_high_score("standard", _lb1_row(999999, Kickers.WALK_ON, 0, 1, "lose"))
+	SaveData.best_score = 999999
+	_lb1_end(10, "standard", 2)
+	print("LB1 no place rank ", board.run.board_rank, " best ", board.run.new_record_score)
+	if not await _capture("lb1_end_no_place.png"):
+		return false
+	SaveData.reset_save()
+	_lb1_end(80, "endless", 20)
+	print("LB1 endless rank ", board.run.board_rank, " mode ", board.run.run_mode)
+	_tr2_press(KEY_T)
+	if not await _capture("lb1_board_from_end_endless.png"):
+		return false
+	SaveData.reset_save()
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.front.screen = FrontEnd.Screen.RECORDS
+	board.records_page = 0
+	if not await _capture("lb1_room_p1_header.png"):
+		return false
+	var old := ConfigFile.new()
+	old.set_value("meta", "version", 1)
+	old.set_value("lifetime", "best_score", 900)
+	old.set_value("lifetime", "runs", 7)
+	old.set_value("trophies", "extra_point", true)
+	old.set_value("trophies", "season_complete", true)
+	old.save(SaveData.file_path)
+	SaveData.load_file()
+	_lb1_show_board()
+	if not await _capture("lb1_board_old_save.png"):
+		return false
+	board.records_page = 0
+	board.front.screen = FrontEnd.Screen.RECORDS
+	if not await _capture("lb1_old_save_p1.png"):
+		return false
+	_ui6_hide_panel(true)
+	_lb1_show_board()
+	var metal := await _capture("lb1_board_fallback_metal.png")
+	_ui6_hide_panel(false)
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return metal
 
 
 func _tr2_key(code: Key) -> InputEventKey:

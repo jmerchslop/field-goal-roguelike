@@ -1812,6 +1812,8 @@ func _end_input(event: InputEvent) -> bool:
 		if run.phase == RunLogic.Phase.GAME_OVER or run.phase == RunLogic.Phase.WIN:
 			showing_records = true
 			records_page = 0
+			if run.board_rank > 0 and _hud != null:
+				records_page = _hud.high_score_page()
 			front.records_return = FrontEnd.Screen.PLAY
 			_cue("records")
 			refresh_view()
@@ -2167,7 +2169,7 @@ func _turn_records_page(event: InputEvent) -> bool:
 		return false
 	var pages := 1
 	if _hud != null:
-		pages = _hud.trophy_page_count()
+		pages = _hud.records_page_count()
 	var next := clampi(records_page + step, 0, pages - 1)
 	if next != records_page:
 		records_page = next

@@ -2234,6 +2234,25 @@ static func end_headline_size(title: String) -> int:
 	return size
 
 
+static func end_score_tag(new_best: bool, board_rank: int) -> String:
+	if new_best:
+		return "NEW BEST"
+	if board_rank > 0:
+		return "RANK %d" % board_rank
+	return ""
+
+
+static func end_footer(phase: int, board_rank: int, trophy_key: String) -> String:
+	var footer := "R NEW KICKER"
+	if phase == RunLogic.Phase.FAR:
+		return footer
+	if board_rank > 0:
+		footer += "    %s HIGH SCORES" % trophy_key
+	else:
+		footer += "    %s TROPHY ROOM" % trophy_key
+	return footer
+
+
 static func end_kicker_text(name: String, run_mode: String, tad_level: int) -> String:
 	var text := name.to_upper().replace("-", " ")
 	if run_mode == "standard" and tad_level > 0:
@@ -2325,7 +2344,7 @@ func _draw_end_screen(run: RunLogic) -> void:
 		kicker_name = str(Kickers.get_def(run.kicker_id).get("name", ""))
 	var kicker := end_kicker_text(kicker_name, run.run_mode, run.tad_level)
 	var rows: Array = [
-		{"label": "SCORE", "value": str(run.score), "tag": "NEW BEST" if run.new_record_score else ""},
+		{"label": "SCORE", "value": str(run.score), "tag": end_score_tag(run.new_record_score, run.board_rank)},
 		{"label": "REACHED", "value": reached, "tag": "BOSS" if run.is_boss() else ""},
 		{"label": "LONGEST KICK", "value": longest, "tag": "NEW BEST" if run.new_record_long else ""},
 		{"label": "KICKS MADE", "value": made, "tag": ""},
@@ -2368,9 +2387,7 @@ func _draw_end_screen(run: RunLogic) -> void:
 	_menu_button(buttons["play_again"], "PLAY AGAIN", choice == 0, blocked)
 	_menu_button(buttons["main_menu"], "MAIN MENU", choice == 1, blocked)
 	var trophy := Settings.key_label("trophy").to_upper()
-	var footer := "R NEW KICKER"
-	if run.phase != RunLogic.Phase.FAR:
-		footer += "    %s TROPHY ROOM" % trophy
+	var footer := end_footer(run.phase, run.board_rank, trophy)
 	_pg_center(footer, 612.0, 12, grey)
 
 
@@ -2742,10 +2759,19 @@ static func trophy_banner_layout(trophy_name: String) -> Dictionary:
 
 const TROPHY_PAGE_SIZE := 8
 var trophy_tile_rects: Array = []
+var high_score_row_rects: Array = []
 
 
 static func trophy_page_count() -> int:
 	return ceili(float(SaveData.TROPHY_IDS.size()) / float(TROPHY_PAGE_SIZE))
+
+
+static func high_score_page() -> int:
+	return trophy_page_count()
+
+
+static func records_page_count() -> int:
+	return trophy_page_count() + 1
 
 
 static func trophy_page_ids(page: int) -> Array:
@@ -2761,6 +2787,48 @@ static func trophy_room_tile(index: int) -> Rect2:
 	var col := index % 4
 	var row_i := int(float(index) / 4.0)
 	return Rect2(48.0 + float(col) * 300.0, 504.0 + float(row_i) * 100.0, 280.0, 92.0)
+
+
+static func high_score_panels() -> Dictionary:
+	return {"standard": Rect2(40, 104, 590, 560), "endless": Rect2(650, 104, 590, 560)}
+
+
+static func high_score_row_rect(panel: Rect2, index: int) -> Rect2:
+	var top := panel.position.y + 100.0 + 42.0 * float(index)
+	return Rect2(panel.position.x + 24.0, top - 8.0, 542.0, 34.0)
+
+
+static func high_score_kicker_size(text: String) -> int:
+	var size := 16
+	while size > 12 and BitmapFonts.measure_px("ui", text, size) > 266:
+		size -= 1
+	return size
+
+
+static func high_score_row_texts(mode: String, index: int, row: Dictionary) -> Dictionary:
+	var name := str(Kickers.get_def(str(row.get("kicker_id", ""))).get("name", ""))
+	var result := str(row.get("result", "lose"))
+	var reached := "KICK %d" % int(row.get("kick", 1))
+	var won := false
+	if mode == "endless" and result == "far":
+		reached = "ALL %d" % RunTable.ENDLESS_KICKS
+		won = true
+	elif mode != "endless" and result == "win":
+		reached = "WIN"
+		won = true
+	return {
+		"rank": str(index + 1),
+		"score": str(int(row.get("score", 0))),
+		"kicker": end_kicker_text(name, mode, int(row.get("tad", 0))),
+		"reached": reached,
+		"won": won,
+	}
+
+
+static func high_score_page_line() -> String:
+	var total := records_page_count()
+	var turn := "%s and %s turn pages" % [Settings.key_sentence("menu_left"), Settings.key_sentence("menu_right")]
+	return "Page %d of %d    %s" % [total, total, turn]
 
 
 static func trophy_locked_label() -> String:
@@ -2856,7 +2924,85 @@ func _draw_save_note() -> void:
 		_text_centered(note, 650.0, 22, KickConstants.COLOR_ATTEMPT)
 
 
+func _draw_high_scores() -> void:
+	draw_rect(Rect2(0, 0, KickConstants.WINDOW_WIDTH, KickConstants.WINDOW_HEIGHT), Color(0.04, 0.07, 0.1, 0.96))
+	_text(Vector2(48, 42), "High Scores", 32, KickConstants.COLOR_ATTEMPT)
+	_text(Vector2(48, 78), "Esc: back", 16, KickConstants.COLOR_TEXT)
+	var page_line := high_score_page_line()
+	var font := ThemeDB.fallback_font
+	var page_w := 296.0
+	if font != null:
+		page_w = font.get_string_size(page_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	_text(Vector2(1228.0 - page_w, 78), page_line, 16, KickConstants.COLOR_TEXT)
+	trophy_tile_rects = []
+	high_score_row_rects = []
+	var gold := Color("F4CE6E")
+	var cream := Color("F2EEE6")
+	var grey := Color("9A978F")
+	var empty := Color("6E6E74")
+	var panels: Dictionary = high_score_panels()
+	var lit_mode := ""
+	var lit_row := -1
+	if game != null and game.showing_records and game.front != null and game.front.records_return == FrontEnd.Screen.PLAY and game.run != null and game.run.phase != RunLogic.Phase.PLAYING and game.run.board_rank > 0:
+		lit_mode = game.run.run_mode
+		lit_row = game.run.board_rank - 1
+	for mode in ["standard", "endless"]:
+		var panel: Rect2 = panels[mode]
+		var style := _offer_panel_style()
+		if style != null:
+			var saved := texture_filter
+			texture_filter = TEXTURE_FILTER_NEAREST
+			draw_style_box(style, panel)
+			texture_filter = saved
+		else:
+			_metal_plate(panel)
+		var x0 := panel.position.x
+		var y0 := panel.position.y
+		var title := "ENDLESS" if mode == "endless" else "STANDARD"
+		var title_w := BitmapFonts.measure_px("callout", title, 28)
+		BitmapFonts.paint_px(self, "callout", title, Vector2(x0 + (panel.size.x - float(title_w)) * 0.5, y0 + 26.0), 28, gold)
+		_pg_right("RANK", x0 + 68.0, y0 + 72.0, 12, grey)
+		_pg_right("SCORE", x0 + 180.0, y0 + 72.0, 12, grey)
+		_pg("KICKER", Vector2(x0 + 200.0, y0 + 72.0), 12, grey)
+		_pg_right("REACHED", x0 + 566.0, y0 + 72.0, 12, grey)
+		var rows: Array = SaveData.high_score_rows(mode)
+		if rows.is_empty():
+			var none := "NO RUNS YET"
+			var none_w := BitmapFonts.measure_px("ui", none, 16)
+			_pg(none, Vector2(x0 + (panel.size.x - float(none_w)) * 0.5, y0 + 260.0), 16, empty)
+			continue
+		for index in rows.size():
+			var box := high_score_row_rect(panel, index)
+			high_score_row_rects.append(box)
+			var texts: Dictionary = high_score_row_texts(mode, index, rows[index])
+			var mine := false
+			if mode == lit_mode and index == lit_row:
+				mine = true
+			var ink := gold if mine else cream
+			if mine:
+				draw_rect(box, Color(0.96, 0.81, 0.43, 0.22))
+			var row_top := y0 + 100.0 + 42.0 * float(index)
+			_pg_right(str(texts["rank"]), x0 + 68.0, row_top, 16, ink)
+			_pg_right(str(texts["score"]), x0 + 180.0, row_top, 16, ink)
+			var kicker := str(texts["kicker"])
+			var kicker_size := high_score_kicker_size(kicker)
+			_pg(kicker, Vector2(x0 + 200.0, row_top), kicker_size, ink)
+			var reached_color := KickConstants.COLOR_GOOD if bool(texts["won"]) else cream
+			_pg_right(str(texts["reached"]), x0 + 566.0, row_top, 16, reached_color)
+
+
+func _pg_right(text: String, right: float, top: float, size: int, color: Color) -> void:
+	var width := BitmapFonts.measure_px("ui", text, size)
+	_pg(text, Vector2(right - float(width), top), size, color)
+
+
 func _draw_records() -> void:
+	var page := 0
+	if game != null:
+		page = clampi(int(game.records_page), 0, records_page_count() - 1)
+	if page == high_score_page():
+		_draw_high_scores()
+		return
 	draw_rect(Rect2(0, 0, KickConstants.WINDOW_WIDTH, KickConstants.WINDOW_HEIGHT), Color(0.04, 0.07, 0.1, 0.96))
 	_text(Vector2(48, 42), "Trophy Room", 32, KickConstants.COLOR_ATTEMPT)
 	_text(Vector2(48, 78), "Esc: back", 16, KickConstants.COLOR_TEXT)
@@ -2896,15 +3042,11 @@ func _draw_records() -> void:
 		_text(Vector2(left, line_y), "Best %d    Long %s" % [int(row["best_score"]), _yd_or_dash(int(row["longest_make"]))], 14, KickConstants.COLOR_TEXT)
 		line_y += 18.0
 		_text(Vector2(left, line_y), "FG%% %s" % SaveData.fg_text(int(row["makes"]), int(row["attempts"])), 14, KickConstants.COLOR_TEXT)
-	var pages := trophy_page_count()
-	var page := 0
-	if game != null:
-		page = clampi(int(game.records_page), 0, pages - 1)
 	var earned_count := 0
 	for id in SaveData.TROPHY_IDS:
 		if SaveData.has_trophy(str(id)):
 			earned_count += 1
-	var header: Dictionary = trophy_header_layout(earned_count, page, pages)
+	var header: Dictionary = trophy_header_layout(earned_count, page, records_page_count())
 	_text(Vector2(float(header["title_x"]), 480), str(header["title"]), 22, KickConstants.COLOR_TEXT)
 	_text(Vector2(float(header["earned_x"]), 480), str(header["count"]), 16, KickConstants.COLOR_TEXT)
 	_text(Vector2(float(header["page_x"]), 480), str(header["page"]), 16, KickConstants.COLOR_TEXT)
