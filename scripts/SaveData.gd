@@ -4,16 +4,17 @@ extends Node
 # A missing or broken file falls back to zeros and is rewritten.
 
 const DEFAULT_PATH := "user://save.cfg"
+const HOT_HAND_STREAK := 13
+const BULLSEYE_TARGET := 250
 const TROPHY_IDS: Array = [
 	"extra_point",
-	"fifty_club",
-	"sixty_club",
 	"record_breaker",
-	"perfect_quarter",
-	"hot_hand",
 	"season_complete",
+	"closer",
+	"hot_hand",
 	"bullseye_collector",
 ]
+const LEGACY_TROPHY_IDS: Array = ["fifty_club", "sixty_club", "perfect_quarter"]
 
 var file_path := DEFAULT_PATH
 var runs := 0
@@ -26,6 +27,7 @@ var middles := 0
 var last_end := ""
 var kickers := {}
 var trophies := {}
+var legacy_trophies := {}
 var unlocks := {}
 var run_slots := {"standard": {}, "endless": {}}
 var _f9_at := -10.0
@@ -78,6 +80,10 @@ func load_file() -> void:
 		}
 	for id in TROPHY_IDS:
 		trophies[id] = bool(cfg.get_value("trophies", id, false))
+	for id in LEGACY_TROPHY_IDS:
+		legacy_trophies[id] = bool(cfg.get_value("trophies", id, false))
+	if not cfg.has_section_key("trophies", "closer") and bool(legacy_trophies.get("perfect_quarter", false)):
+		trophies["closer"] = true
 	for id in _unlock_ids():
 		unlocks[id] = bool(cfg.get_value("unlocks", id, false))
 	_load_run_slots(cfg)
@@ -114,6 +120,8 @@ func save_file() -> void:
 		cfg.set_value(section, "tad_selected", int(row.get("tad_selected", 0)))
 	for id in TROPHY_IDS:
 		cfg.set_value("trophies", id, bool(trophies[id]))
+	for id in LEGACY_TROPHY_IDS:
+		cfg.set_value("trophies", id, bool(legacy_trophies.get(id, false)))
 	for id in _unlock_ids():
 		cfg.set_value("unlocks", id, bool(unlocks.get(id, false)))
 	_store_run_slots(cfg)
@@ -263,6 +271,8 @@ func try_unlock(id: String) -> bool:
 
 
 func has_trophy(id: String) -> bool:
+	if not TROPHY_IDS.has(id):
+		return false
 	return bool(trophies.get(id, false))
 
 
@@ -315,18 +325,14 @@ static func trophy_name(id: String) -> String:
 	match id:
 		"extra_point":
 			return "Extra Point"
-		"fifty_club":
-			return "Fifty Club"
-		"sixty_club":
-			return "Sixty Club"
 		"record_breaker":
 			return "Record Breaker"
-		"perfect_quarter":
-			return "Perfect Quarter"
+		"season_complete":
+			return "Walk Off Winner"
+		"closer":
+			return "Closer"
 		"hot_hand":
 			return "Hot Hand"
-		"season_complete":
-			return "Season Complete"
 		"bullseye_collector":
 			return "Bullseye Collector"
 	return id
@@ -336,20 +342,16 @@ static func trophy_condition(id: String) -> String:
 	match id:
 		"extra_point":
 			return "Make any kick"
-		"fifty_club":
-			return "Make a 50+ yard kick"
-		"sixty_club":
-			return "Make a 60+ yard kick"
 		"record_breaker":
 			return "Make a 69+ yard kick"
-		"perfect_quarter":
-			return "Make all 5 kicks of a half on the first ball"
-		"hot_hand":
-			return "Reach a streak of 10"
 		"season_complete":
-			return "Make kick 10"
+			return "Make kick %d to win a Standard run" % RunTable.count()
+		"closer":
+			return "In Standard make kicks %d to %d on the first ball" % [RunTable.count() - 4, RunTable.count()]
+		"hot_hand":
+			return "Reach a streak of %d in Endless" % HOT_HAND_STREAK
 		"bullseye_collector":
-			return "10 lifetime inner ring hits"
+			return "%d lifetime inner ring hits" % BULLSEYE_TARGET
 	return ""
 
 
@@ -383,6 +385,9 @@ func _fill_defaults() -> void:
 	trophies = {}
 	for id in TROPHY_IDS:
 		trophies[id] = false
+	legacy_trophies = {}
+	for id in LEGACY_TROPHY_IDS:
+		legacy_trophies[id] = false
 	unlocks = {}
 	for id in _unlock_ids():
 		unlocks[id] = false

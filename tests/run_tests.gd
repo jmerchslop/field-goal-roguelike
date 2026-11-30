@@ -106,6 +106,7 @@ func _run() -> void:
 	_check_bug1()
 	_check_ui6()
 	_check_end1()
+	_check_tr1()
 
 
 func _finish_live() -> void:
@@ -1839,12 +1840,12 @@ func _check_curses_and_rarity() -> void:
 	fifty.new_run()
 	fifty.kick_number = 7
 	fifty.resolve_kick("GOOD", 2.0, false)
-	check(records.has_trophy("fifty_club"), "a 50 yard make earns Fifty Club")
+	check(not records.has_trophy("fifty_club") and not records.has_trophy("sixty_club"), "a 63 yard make earns neither Fifty Club nor Sixty Club")
 	var sixty := RunLogic.new()
 	sixty.new_run()
 	sixty.kick_number = 10
 	sixty.resolve_kick("GOOD", 2.0, false)
-	check(records.has_trophy("sixty_club"), "a 60 yard make earns Sixty Club")
+	check(not records.has_trophy("fifty_club") and not records.has_trophy("sixty_club"), "an 80 yard make earns neither Fifty Club nor Sixty Club")
 	var record := RunLogic.new()
 	record.new_run()
 	records.trophies["record_breaker"] = false
@@ -1859,10 +1860,10 @@ func _check_curses_and_rarity() -> void:
 		quarter.is_first_ball = true
 		quarter.phase = RunLogic.Phase.PLAYING
 		quarter.resolve_kick("GOOD", 2.0, false)
-	check(records.has_trophy("perfect_quarter"), "five first-ball makes earn Perfect Quarter")
+	check(not records.has_trophy("closer"), "five first-ball makes do not earn Closer")
 	var dirty := RunLogic.new()
 	dirty.new_run()
-	records.trophies["perfect_quarter"] = false
+	records.trophies["closer"] = false
 	dirty.kick_number = 1
 	dirty.is_first_ball = false
 	dirty.resolve_kick("GOOD", 2.0, false)
@@ -1872,25 +1873,25 @@ func _check_curses_and_rarity() -> void:
 		dirty.is_first_ball = true
 		dirty.phase = RunLogic.Phase.PLAYING
 		dirty.resolve_kick("GOOD", 2.0, false)
-	check(not records.has_trophy("perfect_quarter"), "a retry in the quarter blocks Perfect Quarter")
+	check(not records.has_trophy("closer"), "a retry in the first five does not earn Closer")
 	var hand := RunLogic.new()
 	hand.new_run()
 	hand.streak = 9
 	hand.attempts = 5
 	hand.resolve_kick("GOOD", 2.0, false)
-	check(records.has_trophy("hot_hand"), "a streak of 10 earns Hot Hand")
+	check(not records.has_trophy("hot_hand"), "a streak of 10 does not earn Hot Hand")
 	var season := RunLogic.new()
 	season.new_run()
 	records.trophies["season_complete"] = false
 	season.kick_number = 10
 	season.attempts = 3
 	season.resolve_kick("GOOD", 2.0, false)
-	check(season.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete"), "making kick 10 earns Season Complete")
+	check(season.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete") and records.trophy_name("season_complete") == "Walk Off Winner", "making kick 10 earns Walk Off Winner")
 	records.middles = 9
 	var bull := RunLogic.new()
 	bull.new_run()
 	bull.resolve_kick("GOOD", 0.0, false, true)
-	check(records.has_trophy("bullseye_collector"), "the 10th inner ring hit earns Bullseye Collector")
+	check(not records.has_trophy("bullseye_collector"), "the 10th inner ring hit does not earn Bullseye Collector")
 	records.file_path = "user://save.cfg"
 	records.load_file()
 
@@ -9348,7 +9349,7 @@ func _check_pace1() -> void:
 	check(sim.kick_number == 30 and steps == 29, "PACE1 endless sim reaches kick 30")
 	var records = get_root().get_node("SaveData")
 	records.trophies["season_complete"] = false
-	records.trophies["perfect_quarter"] = false
+	records.trophies["closer"] = false
 	var finale := RunLogic.new()
 	finale.start_with_kicker(Kickers.WALK_ON)
 	finale.attempts = 2
@@ -9357,9 +9358,9 @@ func _check_pace1() -> void:
 	check(finale.phase == RunLogic.Phase.PLAYING and finale.kick_number == 10 and finale.attempts == 1, "PACE1 a miss on kick 10 retries kick 10")
 	check(finale.begin_retry(), "PACE1 the kick 10 retry starts")
 	finale.resolve_kick("GOOD", 1.0, false)
-	check(finale.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete"), "PACE1 making kick 10 wins and awards Season Complete")
-	check(records.trophy_condition("season_complete") == "Make kick 10", "Season Complete says Make kick 10")
-	check(records.trophy_condition("perfect_quarter") == "Make all 5 kicks of a half on the first ball", "Perfect Quarter names a half")
+	check(finale.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete"), "PACE1 making kick 10 wins and awards Walk Off Winner")
+	check(records.trophy_condition("season_complete") == "Make kick 10 to win a Standard run", "Walk Off Winner says Make kick 10 to win a Standard run")
+	check(records.trophy_condition("perfect_quarter") == "", "a dropped trophy has no condition")
 	var second := RunLogic.new()
 	second.new_run()
 	for n in range(6, 11):
@@ -9369,7 +9370,7 @@ func _check_pace1() -> void:
 		second.is_first_ball = true
 		second.attempts = 3
 		second.resolve_kick("GOOD", 1.0, false)
-	check(records.has_trophy("perfect_quarter"), "PACE1 kicks 6 through 10 earn Perfect Quarter")
+	check(records.has_trophy("closer"), "PACE1 kicks 6 through 10 earn Closer")
 	check(BroadcastHud.kick_title(3, false) == "KICK 3 OF 10", "PACE1 kick title is KICK 3 OF 10")
 	check(BitmapFonts.ui_allows(BroadcastHud.kick_title(3, false)) and BitmapFonts.ui_allows(BroadcastHud.kick_title(10, false)), "PACE1 kick titles stay in Pixel Gothic")
 	for rank in [1, 3, 7, 12]:
@@ -9377,7 +9378,7 @@ func _check_pace1() -> void:
 			var line := Loadout.effect_line(id, rank)
 			check(line.find("quarter") < 0 and line.find("!") < 0, "PACE1 card text dropped quarter, got %s" % line)
 	check(Loadout.effect_line(Loadout.DEEP_BENCH, 3) == "Cap stays. +1 attempt now and each half if below cap", "Deep Bench III says each half")
-	var allowed := ["practice_per_quarter", "doink_per_quarter", "perfect_quarter", "_quarter_was_clean", "mulligans_per_quarter", "Perfect Quarter"]
+	var allowed := ["practice_per_quarter", "doink_per_quarter", "perfect_quarter", "mulligans_per_quarter"]
 	var folder := DirAccess.open("res://scripts")
 	folder.list_dir_begin()
 	var file_name := folder.get_next()
@@ -9900,7 +9901,7 @@ func _check_ring1a() -> void:
 	old.import_resume(legacy)
 	check(is_equal_approx(old.ring_factor, 4.0), "an old showtime_mult of 4 loads as ring_factor 4")
 	var records_script = load("res://scripts/SaveData.gd")
-	check(records_script.trophy_condition("bullseye_collector") == "10 lifetime inner ring hits", "Bullseye Collector names inner ring hits")
+	check(records_script.trophy_condition("bullseye_collector") == "250 lifetime inner ring hits", "Bullseye Collector names inner ring hits")
 	check(str(Kickers.get_def(Kickers.COLE)["ball_description"]) == "A miss halves the stored ring Mult instead of clearing it.", "Cole's ball text is the ring miss")
 
 
@@ -12696,6 +12697,357 @@ func _check_end1_live() -> void:
 	game._unhandled_input(click)
 	check(game.front.screen == FrontEnd.Screen.MAIN, "END1 a click on main menu after the block leaves")
 	game.free()
+
+
+func _tr1_good(run: RunLogic, kick: int, ring: bool = false) -> void:
+	run.kick_number = kick
+	run.kick_resolved = false
+	run.phase = RunLogic.Phase.PLAYING
+	run.is_first_ball = true
+	run.attempts = 5
+	run.awaiting_offer = false
+	run.awaiting_rung = false
+	run.awaiting_mulligan = false
+	run.special_kicks[kick] = ""
+	run.resolve_kick("GOOD", 0.0, false, ring)
+
+
+func _tr1_miss(run: RunLogic, kick: int, result: String) -> void:
+	run.kick_number = kick
+	run.kick_resolved = false
+	run.phase = RunLogic.Phase.PLAYING
+	run.is_first_ball = true
+	run.attempts = 5
+	run.awaiting_offer = false
+	run.awaiting_rung = false
+	run.awaiting_mulligan = false
+	run.special_kicks[kick] = ""
+	run.resolve_kick(result, 2.0, false)
+
+
+func _tr1_fixture(path: String, perfect: bool, write_closer: bool, closer: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 1)
+	cfg.set_value("lifetime", "runs", 0)
+	cfg.set_value("lifetime", "wins", 0)
+	cfg.set_value("lifetime", "longest_make", 0)
+	cfg.set_value("lifetime", "best_score", 0)
+	cfg.set_value("lifetime", "makes", 0)
+	cfg.set_value("lifetime", "attempts", 0)
+	cfg.set_value("lifetime", "middles", 37)
+	cfg.set_value("lifetime", "last_end", "")
+	cfg.set_value("trophies", "extra_point", true)
+	cfg.set_value("trophies", "fifty_club", true)
+	cfg.set_value("trophies", "sixty_club", true)
+	cfg.set_value("trophies", "record_breaker", false)
+	cfg.set_value("trophies", "perfect_quarter", perfect)
+	cfg.set_value("trophies", "hot_hand", true)
+	cfg.set_value("trophies", "season_complete", true)
+	cfg.set_value("trophies", "bullseye_collector", false)
+	if write_closer:
+		cfg.set_value("trophies", "closer", closer)
+	cfg.save(path)
+
+
+func _check_tr1() -> void:
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://tr1_test.cfg"
+	records.reset_save()
+	var hud_script = load("res://scripts/hud.gd")
+	var ids: Array = ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]
+	check(records.TROPHY_IDS == ids, "TR1 trophy list is the 6 ids in room order")
+	check(records.trophy_name("extra_point") == "Extra Point" and records.trophy_condition("extra_point") == "Make any kick", "TR1 Extra Point text")
+	check(records.trophy_name("record_breaker") == "Record Breaker" and records.trophy_condition("record_breaker") == "Make a 69+ yard kick", "TR1 Record Breaker text")
+	check(records.trophy_name("season_complete") == "Walk Off Winner" and records.trophy_condition("season_complete") == "Make kick 10 to win a Standard run", "TR1 Walk Off Winner text")
+	var closer_line := "In Standard make kicks %d to %d on the first ball" % [RunTable.count() - 4, RunTable.count()]
+	check(records.trophy_name("closer") == "Closer" and records.trophy_condition("closer") == closer_line and closer_line == "In Standard make kicks 6 to 10 on the first ball", "TR1 Closer text")
+	check(records.trophy_name("hot_hand") == "Hot Hand" and records.trophy_condition("hot_hand") == "Reach a streak of 13 in Endless", "TR1 Hot Hand text")
+	check(records.trophy_name("bullseye_collector") == "Bullseye Collector" and records.trophy_condition("bullseye_collector") == "250 lifetime inner ring hits", "TR1 Bullseye Collector text")
+	check(records.trophy_name("fifty_club") == "fifty_club" and records.trophy_condition("fifty_club") == "", "TR1 an unknown id has no trophy text")
+	check(records.HOT_HAND_STREAK == 13 and records.BULLSEYE_TARGET == 250, "TR1 thresholds are the named placeholders")
+	var dropped := RunLogic.new()
+	dropped.new_run()
+	_tr1_good(dropped, 7)
+	check(not records.has_trophy("fifty_club") and not records.has_trophy("sixty_club"), "TR1 a 63 yard make earns nothing named Fifty or Sixty")
+	records.reset_save()
+	var eighty := RunLogic.new()
+	eighty.new_run()
+	_tr1_good(eighty, 10)
+	check(not records.has_trophy("fifty_club") and not records.has_trophy("sixty_club"), "TR1 an 80 yard make earns nothing named Fifty or Sixty")
+	records.legacy_trophies["fifty_club"] = true
+	records.legacy_trophies["sixty_club"] = true
+	records.legacy_trophies["perfect_quarter"] = true
+	check(not records.try_trophy("fifty_club") and not records.try_trophy("sixty_club") and not records.try_trophy("perfect_quarter"), "TR1 try_trophy refuses a legacy id")
+	check(not records.has_trophy("fifty_club") and not records.has_trophy("sixty_club") and not records.has_trophy("perfect_quarter"), "TR1 has_trophy stays false for a legacy id")
+	check(bool(records.legacy_trophies["fifty_club"]) and bool(records.legacy_trophies["sixty_club"]) and bool(records.legacy_trophies["perfect_quarter"]), "TR1 a refused legacy try changes nothing")
+	records.reset_save()
+	var first := RunLogic.new()
+	first.new_run()
+	_tr1_good(first, 1)
+	check(records.has_trophy("extra_point") and first.trophy_name == "Extra Point", "TR1 the first make earns Extra Point")
+	records.reset_save()
+	var short := RunLogic.new()
+	short.new_run()
+	_tr1_good(short, 8)
+	check(near(short.distance_yards(), 68.0) and not records.has_trophy("record_breaker"), "TR1 kick 8 at 68 yards does not earn Record Breaker")
+	records.reset_save()
+	var deep := RunLogic.new()
+	deep.new_run()
+	_tr1_good(deep, 9)
+	check(near(deep.distance_yards(), 74.0) and records.has_trophy("record_breaker"), "TR1 kick 9 at 74 yards earns Record Breaker")
+	records.reset_save()
+	var clean := RunLogic.new()
+	clean.new_run()
+	for n in range(6, 11):
+		_tr1_good(clean, n)
+	check(clean.phase == RunLogic.Phase.WIN and records.has_trophy("closer") and clean.trophy_name == "Closer", "TR1 a clean second half earns Closer")
+	records.reset_save()
+	var early := RunLogic.new()
+	early.new_run()
+	for n in range(1, 6):
+		_tr1_good(early, n)
+	check(early.kick_number == 5 and not records.has_trophy("closer"), "TR1 kicks 1 to 5 do not earn Closer")
+	records.reset_save()
+	var end_early := RunLogic.new()
+	end_early.new_run()
+	end_early.run_mode = "endless"
+	for n in range(1, 6):
+		_tr1_good(end_early, n)
+	check(not records.has_trophy("closer"), "TR1 Endless kicks 1 to 5 do not earn Closer")
+	records.reset_save()
+	var end_late := RunLogic.new()
+	end_late.new_run()
+	end_late.run_mode = "endless"
+	for n in range(6, 11):
+		_tr1_good(end_late, n)
+	check(end_late.phase == RunLogic.Phase.PLAYING and not records.has_trophy("closer"), "TR1 Endless kicks 6 to 10 do not earn Closer")
+	records.reset_save()
+	var retried := RunLogic.new()
+	retried.new_run()
+	_tr1_good(retried, 6)
+	_tr1_good(retried, 7)
+	_tr1_miss(retried, 8, "SHORT")
+	check(retried.begin_retry(), "TR1 the kick 8 retry starts")
+	retried.resolve_kick("GOOD", 0.0, false)
+	_tr1_good(retried, 9)
+	_tr1_good(retried, 10)
+	check(not records.has_trophy("closer") and records.has_trophy("season_complete") and retried.trophy_name == "Walk Off Winner", "TR1 a kick 8 retry blocks Closer and the banner is Walk Off Winner")
+	records.reset_save()
+	var mulligan := RunLogic.new()
+	mulligan.new_run()
+	_tr1_good(mulligan, 6)
+	_tr1_good(mulligan, 7)
+	_tr1_good(mulligan, 8)
+	mulligan.kick_number = 9
+	mulligan.kick_resolved = false
+	mulligan.phase = RunLogic.Phase.PLAYING
+	mulligan.is_first_ball = true
+	mulligan.attempts = 5
+	mulligan.special_kicks[9] = ""
+	mulligan.begin_mulligan("SHORT", 2.0, false)
+	check(mulligan.use_mulligan() and not mulligan.is_first_ball, "TR1 a mulligan spends the first ball")
+	mulligan.resolve_kick("GOOD", 0.0, false)
+	_tr1_good(mulligan, 10)
+	check(not records.has_trophy("closer"), "TR1 a mulligan on kick 9 blocks Closer")
+	records.reset_save()
+	var ring := RunLogic.new()
+	ring.new_run()
+	_tr1_good(ring, 6)
+	_tr1_miss(ring, 7, "BONUS RING")
+	check(ring.begin_retry(), "TR1 the kick 7 ring retry starts")
+	ring.resolve_kick("GOOD", 0.0, false)
+	_tr1_good(ring, 8)
+	_tr1_good(ring, 9)
+	_tr1_good(ring, 10)
+	check(ring.phase == RunLogic.Phase.WIN and not records.has_trophy("closer"), "TR1 a bonus ring on kick 7 blocks Closer")
+	records.reset_save()
+	var early_miss := RunLogic.new()
+	early_miss.new_run()
+	_tr1_miss(early_miss, 3, "SHORT")
+	check(early_miss.begin_retry(), "TR1 the kick 3 retry starts")
+	early_miss.resolve_kick("GOOD", 0.0, false)
+	for n in range(6, 11):
+		_tr1_good(early_miss, n)
+	check(records.has_trophy("closer") and early_miss.trophy_name == "Closer", "TR1 a retry on kick 3 still earns Closer")
+	records.reset_save()
+	var saved := RunLogic.new()
+	saved.new_run()
+	_tr1_good(saved, 6)
+	_tr1_good(saved, 7)
+	var resumed := RunLogic.new()
+	resumed.import_resume(saved.export_resume())
+	_tr1_good(resumed, 8)
+	_tr1_good(resumed, 9)
+	_tr1_good(resumed, 10)
+	check(records.has_trophy("closer"), "TR1 a resumed clean second half earns Closer")
+	records.reset_save()
+	var nine := RunLogic.new()
+	nine.new_run()
+	nine.streak = 9
+	_tr1_good(nine, 1)
+	check(nine.streak == 10 and not records.has_trophy("hot_hand"), "TR1 a streak of 10 does not earn Hot Hand")
+	records.reset_save()
+	var thirteen := RunLogic.new()
+	thirteen.new_run()
+	thirteen.streak = 12
+	_tr1_good(thirteen, 1)
+	check(thirteen.streak == 13 and records.has_trophy("hot_hand") and thirteen.trophy_name == "Hot Hand", "TR1 a streak of 13 earns Hot Hand")
+	records.reset_save()
+	var straight := RunLogic.new()
+	straight.new_run()
+	straight.attempts = 5
+	for _n in RunTable.count():
+		straight.special_kicks[straight.kick_number] = ""
+		straight.resolve_kick("GOOD", 0.0, false)
+		if straight.kick_number < RunTable.count():
+			straight.go_to_next_kick()
+	check(straight.best_streak == 10 and not records.has_trophy("hot_hand"), "TR1 ten Standard makes stay short of Hot Hand")
+	records.reset_save()
+	var endless_hand := RunLogic.new()
+	endless_hand.new_run()
+	endless_hand.run_mode = "endless"
+	endless_hand.attempts = 5
+	for _n in 13:
+		endless_hand.special_kicks[endless_hand.kick_number] = ""
+		endless_hand.resolve_kick("GOOD", 0.0, false)
+		if endless_hand.kick_number < 13:
+			endless_hand.go_to_next_kick()
+	check(endless_hand.kick_number == 13 and endless_hand.streak == 13 and records.has_trophy("hot_hand") and endless_hand.trophy_name == "Hot Hand", "TR1 Endless kick 13 earns Hot Hand")
+	records.reset_save()
+	var walk := RunLogic.new()
+	walk.new_run()
+	_tr1_good(walk, 10)
+	check(walk.phase == RunLogic.Phase.WIN and records.has_trophy("season_complete") and walk.trophy_name == "Walk Off Winner", "TR1 a Standard kick 10 win banners Walk Off Winner")
+	records.reset_save()
+	var endless_ten := RunLogic.new()
+	endless_ten.new_run()
+	endless_ten.run_mode = "endless"
+	_tr1_good(endless_ten, 10)
+	check(endless_ten.phase == RunLogic.Phase.PLAYING and not records.has_trophy("season_complete"), "TR1 Endless kick 10 does not earn Walk Off Winner")
+	records.reset_save()
+	var far := RunLogic.new()
+	far.new_run()
+	far.run_mode = "endless"
+	_tr1_good(far, 100)
+	check(far.phase == RunLogic.Phase.FAR and not records.has_trophy("season_complete"), "TR1 Endless kick 100 does not earn Walk Off Winner")
+	records.reset_save()
+	records.middles = 248
+	var shy := RunLogic.new()
+	shy.new_run()
+	_tr1_good(shy, 1, true)
+	check(not records.has_trophy("bullseye_collector"), "TR1 248 middles plus one ring hit stays short")
+	records.reset_save()
+	records.middles = 249
+	var eye := RunLogic.new()
+	eye.new_run()
+	_tr1_good(eye, 1, true)
+	check(records.has_trophy("bullseye_collector") and eye.trophy_name == "Bullseye Collector", "TR1 249 middles plus one ring hit earns Bullseye Collector")
+	records.reset_save()
+	records.middles = 9
+	var old_eye := RunLogic.new()
+	old_eye.new_run()
+	_tr1_good(old_eye, 1, true)
+	check(not records.has_trophy("bullseye_collector"), "TR1 9 middles plus one ring hit does not earn Bullseye Collector")
+	records.reset_save()
+	var bank := KickLogic.new()
+	bank.bank_shot = true
+	bank.inner_ring_armed = true
+	bank.inner_ring_x = 2.08
+	bank.inner_ring_radius = 0.50
+	bank.result_text = "GOOD"
+	bank.offset_yards = 2.08
+	bank.note_inner_ring(0.0)
+	records.middles = 249
+	var banked := RunLogic.new()
+	banked.new_run()
+	_tr1_good(banked, 1, bank.inner_ring_hit)
+	check(not bank.inner_ring_hit and not records.has_trophy("bullseye_collector"), "TR1 a bank shot through the ring does not count")
+	_tr1_fixture(records.file_path, true, false, false)
+	records.load_file()
+	check(records.has_trophy("extra_point") and records.has_trophy("closer") and records.has_trophy("hot_hand") and records.has_trophy("season_complete"), "TR1 an old save keeps Extra Point, Closer, Hot Hand, and Walk Off Winner")
+	check(not records.has_trophy("record_breaker") and not records.has_trophy("bullseye_collector") and not records.has_trophy("fifty_club") and not records.has_trophy("sixty_club") and not records.has_trophy("perfect_quarter"), "TR1 an old save does not show the dropped trophies")
+	var menu := FrontEnd.new()
+	check(records.wins == 0 and menu.endless_unlocked(), "TR1 the old save unlocks Endless with zero wins")
+	check(Kickers.is_unlocked(Kickers.COLE), "TR1 the old save unlocks Cole")
+	check(records.middles == 37, "TR1 the old save keeps its inner ring hits")
+	records.save_file()
+	var read_back := ConfigFile.new()
+	check(read_back.load(records.file_path) == OK, "TR1 the migrated file loads")
+	check(bool(read_back.get_value("trophies", "fifty_club", false)) and bool(read_back.get_value("trophies", "sixty_club", false)) and bool(read_back.get_value("trophies", "perfect_quarter", false)), "TR1 the dropped flags stay in the file")
+	check(bool(read_back.get_value("trophies", "closer", false)) and int(read_back.get_value("meta", "version", 0)) == 1, "TR1 the migrated file stores Closer at version 1")
+	records.load_file()
+	records.save_file()
+	var again := ConfigFile.new()
+	again.load(records.file_path)
+	check(bool(again.get_value("trophies", "closer", false)) and bool(again.get_value("trophies", "fifty_club", false)) and bool(again.get_value("trophies", "perfect_quarter", false)) and bool(again.get_value("trophies", "hot_hand", false)) and bool(again.get_value("trophies", "season_complete", false)) and not bool(again.get_value("trophies", "record_breaker", true)) and int(again.get_value("meta", "version", 0)) == 1, "TR1 loading the migrated file twice stays the same")
+	_tr1_fixture(records.file_path, false, false, false)
+	records.load_file()
+	check(not records.has_trophy("closer"), "TR1 a save without Perfect Quarter does not earn Closer")
+	_tr1_fixture(records.file_path, false, true, true)
+	records.load_file()
+	check(records.has_trophy("closer"), "TR1 a saved Closer flag stays earned")
+	records.reset_save()
+	var cleared := true
+	for id in records.TROPHY_IDS:
+		if records.has_trophy(str(id)):
+			cleared = false
+	for id in records.LEGACY_TROPHY_IDS:
+		if bool(records.legacy_trophies.get(id, false)):
+			cleared = false
+	check(cleared, "TR1 reset clears current and legacy flags")
+	var earned_run := RunLogic.new()
+	earned_run.new_run()
+	for n in range(6, 11):
+		_tr1_good(earned_run, n)
+	var streak_run := RunLogic.new()
+	streak_run.new_run()
+	streak_run.streak = 12
+	_tr1_good(streak_run, 1)
+	records.save_file()
+	records.load_file()
+	check(records.has_trophy("closer") and records.has_trophy("hot_hand"), "TR1 Closer and Hot Hand survive a reload")
+	var banned := ["!", "%", "'", "-", ":", "quarter", "half"]
+	for id in records.TROPHY_IDS:
+		var name := str(records.trophy_name(str(id)))
+		var condition := str(records.trophy_condition(str(id)))
+		var banner := "New trophy  " + name
+		check(BitmapFonts.ui_allows(name.to_upper()) and BitmapFonts.ui_allows(condition.to_upper()) and BitmapFonts.ui_allows(banner.to_upper()), "TR1 %s stays in Pixel Gothic" % id)
+		check(not _default_font_shouting(name) and not _default_font_shouting(condition) and not _default_font_shouting(banner), "TR1 %s is not shouting" % id)
+		var blob := str(name + " " + condition + " " + banner).to_lower()
+		var clean_text := true
+		for token in banned:
+			if blob.find(token) >= 0:
+				clean_text = false
+		check(clean_text, "TR1 %s has no banned glyph" % id)
+	var screen := Rect2(0, 0, 1280, 720)
+	var widest := ""
+	var widest_w := 0.0
+	for id in records.TROPHY_IDS:
+		var laid: Dictionary = hud_script.trophy_banner_layout(records.trophy_name(str(id)))
+		var width := float(laid["width"])
+		var left := float(laid["x"])
+		var expect := 280.0 + (520.0 - width) / 2.0
+		check(width <= 496.0 and left >= 292.0 and absf(left - expect) <= 1.0, "TR1 banner %s fits, width %s left %s" % [laid["text"], width, left])
+		print("TR1 banner ", laid["text"], " width ", width)
+		if width > widest_w:
+			widest = str(laid["text"])
+			widest_w = width
+	print("TR1 widest banner ", widest, " width ", widest_w)
+	var tiles_ok := true
+	if records.TROPHY_IDS.size() != 6:
+		tiles_ok = false
+	for index in records.TROPHY_IDS.size():
+		var tile: Rect2 = hud_script.trophy_room_tile(index)
+		if not screen.encloses(tile):
+			tiles_ok = false
+	check(tiles_ok, "TR1 the trophy room draws 6 tiles on screen")
+	var shown := ""
+	for id in records.TROPHY_IDS:
+		shown += records.trophy_name(str(id)) + " "
+	check(shown.find("Fifty Club") < 0 and shown.find("Sixty Club") < 0 and shown.find("Perfect Quarter") < 0 and shown.find("Season Complete") < 0, "TR1 the room does not name a dropped trophy")
+	check(hud_script.trophy_locked_label() == "Locked" and hud_script.trophy_locked_label() != "?", "TR1 a locked tile reads Locked")
+	records.file_path = "user://save.cfg"
+	records.load_file()
 
 
 func hud_menu_point() -> Vector2:

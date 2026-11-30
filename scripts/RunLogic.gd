@@ -1,6 +1,8 @@
 class_name RunLogic
 extends RefCounted
 
+const SaveRecords = preload("res://scripts/SaveData.gd")
+
 # The rules of one run: 10 Standard kicks, attempts, and score.
 # No drawing. main.gd asks this object what to show.
 
@@ -2491,31 +2493,28 @@ func _note_trophies(made: bool, distance: float) -> void:
 		return
 	var earned := ""
 	if data.try_trophy("extra_point"):
-		earned = "Extra Point"
-	if distance >= 50.0 and data.try_trophy("fifty_club"):
-		earned = "Fifty Club"
-	if distance >= 60.0 and data.try_trophy("sixty_club"):
-		earned = "Sixty Club"
+		earned = "extra_point"
 	if distance >= 69.0 and data.try_trophy("record_breaker"):
-		earned = "Record Breaker"
-	if streak >= 10 and data.try_trophy("hot_hand"):
-		earned = "Hot Hand"
+		earned = "record_breaker"
+	if int(data.middles) + middles_this_run >= SaveRecords.BULLSEYE_TARGET and data.try_trophy("bullseye_collector"):
+		earned = "bullseye_collector"
+	if streak >= SaveRecords.HOT_HAND_STREAK and data.try_trophy("hot_hand"):
+		earned = "hot_hand"
 	if phase == Phase.WIN and run_mode != "endless" and data.try_trophy("season_complete"):
-		earned = "Season Complete"
-	if int(data.middles) + middles_this_run >= 10 and data.try_trophy("bullseye_collector"):
-		earned = "Bullseye Collector"
-	if _quarter_was_clean():
-		if data.try_trophy("perfect_quarter"):
-			earned = "Perfect Quarter"
+		earned = "season_complete"
+	if _closer_was_clean() and data.try_trophy("closer"):
+		earned = "closer"
 	if earned != "":
-		trophy_name = earned
+		trophy_name = SaveRecords.trophy_name(earned)
 
 
-func _quarter_was_clean() -> bool:
-	if kick_number != 5 and kick_number != 10:
+func _closer_was_clean() -> bool:
+	if run_mode == "endless":
 		return false
-	var start := kick_number - 4
-	for n in range(start, kick_number + 1):
+	if kick_number != RunTable.count() or phase != Phase.WIN:
+		return false
+	var start := RunTable.count() - 4
+	for n in range(start, RunTable.count() + 1):
 		if not bool(clean_makes.get(n, false)):
 			return false
 	return true

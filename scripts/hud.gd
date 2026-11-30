@@ -2730,13 +2730,34 @@ func _slot_color(slot: String) -> Color:
 	return KickConstants.COLOR_TEXT
 
 
+static func trophy_banner_layout(trophy_name: String) -> Dictionary:
+	var text := "New trophy  %s" % trophy_name
+	var font := ThemeDB.fallback_font
+	var width := 0.0
+	if font != null:
+		width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	var x := 280.0 + (520.0 - width) / 2.0
+	return {"text": text, "x": x, "width": width}
+
+
+static func trophy_room_tile(index: int) -> Rect2:
+	var col := index % 4
+	var row_i := int(float(index) / 4.0)
+	return Rect2(48.0 + float(col) * 300.0, 504.0 + float(row_i) * 100.0, 280.0, 92.0)
+
+
+static func trophy_locked_label() -> String:
+	return "Locked"
+
+
 func _draw_trophy(run: RunLogic) -> void:
 	if run.trophy_name == "":
 		return
 	var box := Rect2(280, 78, 520, 54)
 	draw_rect(box, Color(0.45, 0.32, 0.05, 0.94))
 	draw_rect(box, Color(0.95, 0.78, 0.2), false, 3.0)
-	_text_centered("Trophy: %s" % run.trophy_name, 112.0, 26, Color(1.0, 0.9, 0.45))
+	var laid: Dictionary = trophy_banner_layout(run.trophy_name)
+	_text(Vector2(float(laid["x"]), 112.0), str(laid["text"]), 26, Color(1.0, 0.9, 0.45))
 
 
 func _draw_too_weak() -> void:
@@ -2832,9 +2853,7 @@ func _draw_records() -> void:
 	_text(Vector2(48, 480), "Trophies", 22, KickConstants.COLOR_TEXT)
 	var index := 0
 	for id in SaveData.TROPHY_IDS:
-		var col := index % 4
-		var row_i := int(index / 4.0)
-		var box := Rect2(48.0 + float(col) * 300.0, 504.0 + float(row_i) * 100.0, 280.0, 92.0)
+		var box := trophy_room_tile(index)
 		var earned := SaveData.has_trophy(str(id))
 		if earned:
 			draw_rect(box, Color(0.45, 0.32, 0.05, 0.95))
@@ -2844,7 +2863,7 @@ func _draw_records() -> void:
 		else:
 			draw_rect(box, Color(0.12, 0.13, 0.15, 0.95))
 			draw_rect(box, Color(0.45, 0.47, 0.5), false, 3.0)
-			_text(box.position + Vector2(16, 36), "?", 22, Color(0.6, 0.62, 0.66))
+			_text(box.position + Vector2(16, 36), trophy_locked_label(), 18, Color(0.6, 0.62, 0.66))
 			_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(16, 56), Vector2(248, 50)), 14)
 		index += 1
 

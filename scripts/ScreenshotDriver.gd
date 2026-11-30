@@ -246,6 +246,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "tr1":
+		if not await _capture_tr1():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ui6":
 		if not await _capture_ui6():
 			get_tree().quit(1)
@@ -6655,6 +6661,158 @@ func _end_show(phase: int, kick_number: int, reason: String) -> void:
 	board.front.screen = FrontEnd.Screen.PLAY
 	board.end_choice = 0
 	board.end_age = 1.0
+
+
+func _tr1_fixture(perfect: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 1)
+	cfg.set_value("lifetime", "runs", 0)
+	cfg.set_value("lifetime", "wins", 0)
+	cfg.set_value("lifetime", "longest_make", 0)
+	cfg.set_value("lifetime", "best_score", 0)
+	cfg.set_value("lifetime", "makes", 0)
+	cfg.set_value("lifetime", "attempts", 0)
+	cfg.set_value("lifetime", "middles", 37)
+	cfg.set_value("lifetime", "last_end", "")
+	cfg.set_value("trophies", "extra_point", true)
+	cfg.set_value("trophies", "fifty_club", true)
+	cfg.set_value("trophies", "sixty_club", true)
+	cfg.set_value("trophies", "record_breaker", false)
+	cfg.set_value("trophies", "perfect_quarter", perfect)
+	cfg.set_value("trophies", "hot_hand", true)
+	cfg.set_value("trophies", "season_complete", true)
+	cfg.set_value("trophies", "bullseye_collector", false)
+	cfg.save(SaveData.file_path)
+
+
+func _tr1_room() -> void:
+	board.paused = false
+	board.selecting = false
+	board.front.screen = FrontEnd.Screen.RECORDS
+	board.showing_records = true
+	board.front.gate = ""
+
+
+func _tr1_play() -> void:
+	_ui4_boot()
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.too_weak_age = -1.0
+	board.run.awaiting_offer = false
+	board.run.awaiting_rung = false
+	board.run.awaiting_mulligan = false
+	board.run.unlock_toast = ""
+
+
+func _capture_tr1() -> bool:
+	SaveData.file_path = "user://tr1_shot.cfg"
+	SaveData.reset_save()
+	_tr1_room()
+	if not await _capture("tr1_room_fresh.png"):
+		return false
+	_tr1_fixture(true)
+	SaveData.load_file()
+	_tr1_room()
+	if not await _capture("tr1_room_old_save.png"):
+		return false
+	SaveData.reset_save()
+	for id in SaveData.TROPHY_IDS:
+		SaveData.trophies[id] = true
+	_tr1_room()
+	if not await _capture("tr1_room_all.png"):
+		return false
+	_tr1_fixture(true)
+	SaveData.load_file()
+	board.showing_records = false
+	board.selecting = false
+	board.paused = false
+	board.front.screen = FrontEnd.Screen.MAIN
+	board.front.gate = ""
+	board.front.menu_index = 1
+	if not await _capture("tr1_menu_endless_old_save.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.special_kicks[1] = ""
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.AIMING
+	if not await _capture("tr1_banner_extra_point.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	for n in range(6, 10):
+		board.run.clean_makes[n] = true
+	board.run.kick_number = 10
+	board.run.is_first_ball = true
+	board.run.kick_resolved = false
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.attempts = 5
+	board.run.special_kicks[10] = ""
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.RESULT
+	print("TR1 closer toast ", board.run.unlock_toast, " banner ", board.run.trophy_name)
+	if not await _capture("tr1_banner_closer.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.kick_number = 8
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.kick_resolved = false
+	board.run.is_first_ball = true
+	board.run.attempts = 5
+	board.run.special_kicks[8] = ""
+	board.run.resolve_kick("SHORT", 2.0, false)
+	board.run.begin_retry()
+	board.run.resolve_kick("GOOD", 0.0, false)
+	for n in [6, 7, 9]:
+		board.run.clean_makes[n] = true
+	board.run.kick_number = 10
+	board.run.is_first_ball = true
+	board.run.kick_resolved = false
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.attempts = 5
+	board.run.special_kicks[10] = ""
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.RESULT
+	print("TR1 walk off toast ", board.run.unlock_toast, " banner ", board.run.trophy_name, " closer ", SaveData.has_trophy("closer"))
+	if not await _capture("tr1_banner_walk_off.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	board.run.run_mode = "endless"
+	board.run.kick_number = 13
+	board.run.streak = 12
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.kick_resolved = false
+	board.run.is_first_ball = true
+	board.run.attempts = 5
+	board.run.special_kicks[13] = ""
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.AIMING
+	print("TR1 hot hand banner ", board.run.trophy_name, " streak ", board.run.streak)
+	if not await _capture("tr1_banner_hot_hand.png"):
+		return false
+	SaveData.reset_save()
+	_tr1_play()
+	SaveData.middles = 249
+	board.run.kick_number = 1
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.kick_resolved = false
+	board.run.is_first_ball = true
+	board.run.special_kicks[1] = ""
+	board.run.resolve_kick("GOOD", 0.0, false, true)
+	board.logic.kick_distance = board.run.distance_yards()
+	board.logic.phase = KickLogic.Phase.AIMING
+	print("TR1 bullseye banner ", board.run.trophy_name)
+	var saved := await _capture("tr1_banner_bullseye.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
 
 
 func _capture_end() -> bool:
