@@ -26,7 +26,7 @@ const POOL_NAMES := {
 	"clock_count_2": ["clockcount2"],
 	"clock_count_1": ["clockcount1"],
 	"clock_buzzer": ["clockbuzzer1"],
-	"mud": ["mudsquelch1", "mudsquelch2"],
+	"mud": ["mudsquelch1", "mudsquelch2", "mudsquelch3", "mudsquelch4", "mudsquelch5"],
 }
 
 const CROWD_BUS := "Crowd"

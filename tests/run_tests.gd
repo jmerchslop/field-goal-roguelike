@@ -14653,19 +14653,51 @@ func _check_amb1() -> void:
 	beds._wx_target[1] = 0.0
 	beds._wx_gain[0] = 0.0
 	beds._wx_gain[1] = 0.0
+	var locked := {
+		"res://audio/ambience/rain_loop.ogg": "16d62a59200363dfecb538ea6a87e848",
+		"res://audio/ambience/rain_loop_alt.ogg": "180dd8979ddb94ed9d928f1ee644beee",
+		"res://audio/ambience/monsoon_loop.ogg": "83a7b6fb996f089bb4c2fb931f1259b3",
+		"res://audio/sfx/mudsquelch1.ogg": "24b9a19b9dc8e13018cd98094a0b6fa8",
+		"res://audio/sfx/mudsquelch2.ogg": "2465d8e8506dbd3368e2068f2cf24dfb",
+		"res://audio/sfx/mudsquelch3.ogg": "cf50176141e61e6d1ab3ba6c88b38e6c",
+		"res://audio/sfx/mudsquelch4.ogg": "4218c7993125d946629da9eec14a016f",
+		"res://audio/sfx/mudsquelch5.ogg": "1012354c2943af424e6e4321c6eb7bdc",
+	}
+	var wav_added := false
+	for folder in ["res://audio/ambience", "res://audio/sfx", "res://audio/music"]:
+		var dir := DirAccess.open(folder)
+		if dir == null:
+			continue
+		dir.list_dir_begin()
+		var file_name := dir.get_next()
+		while file_name != "":
+			if file_name.get_extension().to_lower() == "wav":
+				wav_added = true
+			file_name = dir.get_next()
+	check(not wav_added, "AMB1B no wav masters were added")
+	check(not ResourceLoader.exists(beds.SNOW_PATH) and not ResourceLoader.exists(beds.WIND_PATH), "AMB1B snow and wind files stay absent")
+	for path in locked.keys():
+		var expect_md5 := str(locked[path])
+		var stream = load(str(path))
+		var want_loop := str(path).begins_with("res://audio/ambience/")
+		var ogg := stream is AudioStreamOggVorbis
+		var loop_ok := false
+		if ogg:
+			var vorbis := stream as AudioStreamOggVorbis
+			loop_ok = vorbis.loop == want_loop
+		check(FileAccess.file_exists(str(path)) and FileAccess.get_md5(str(path)) == expect_md5 and ogg and loop_ok, "AMB1B %s matches its locked file" % path)
+	var beds_text := FileAccess.get_file_as_string("res://scripts/Beds.gd")
+	check(beds_text.find("rain_loop_alt") < 0, "AMB1B the spare rain loop is not wired")
 	var mud_count := int(sfx.files_of("mud").size())
-	check(mud_count == 0 or mud_count == 1 or mud_count == 2, "AMB1 the mud pool is zero, one, or two files")
+	check(mud_count == 5, "AMB1B the mud pool has five takes")
 	sfx.begin_kick()
 	var first := sfx.play_pool("mud")
 	var second := sfx.play_pool("mud")
-	check(first == "" or first != "", "AMB1 a second mud play does not crash")
-	if mud_count == 2:
-		check(first != "" and second != "" and first != second, "AMB1 two mud files do not repeat back to back")
+	check(first != "" and second != "" and first != second, "AMB1B two mud plays do not repeat")
 	sfx.begin_kick()
-	sfx.mud_plant()
-	sfx.mud_plant()
-	if mud_count == 0:
-		check(sfx._mud_logged, "AMB1 a missing mud squelch is logged once")
+	var planted := sfx.mud_plant()
+	var planted_again := sfx.mud_plant()
+	check(planted != "" and planted_again == "", "AMB1B a plant squelches once per kick")
 	var records = get_root().get_node("SaveData")
 	var kept := str(records.file_path)
 	records.file_path = "user://amb1.cfg"
@@ -14700,7 +14732,7 @@ func _check_amb1_live() -> void:
 	check(near(float(beds.weather_target()), beds.WEATHER_RAIN_GAIN), "AMB1 rain bed heads toward 0.55")
 	check(game.sky_path_for(RunLogic.RAIN).ends_with("sky-overcast.png") and near(float(game.weather_state["dim"]), 0.74), "AMB1 rain keeps the overcast sky and dim")
 	if ResourceLoader.exists(beds.RAIN_PATH):
-		check(beds.weather_armed_path() == beds.RAIN_PATH, "AMB1 the rain player is armed")
+		check(beds.weather_armed_path() == beds.RAIN_PATH and beds.weather_armed_path() != "res://audio/ambience/rain_loop_alt.ogg", "AMB1 the rain player is armed")
 	else:
 		check(beds.weather_armed_path() == "", "AMB1 a missing rain file stays silent")
 	var ducked := float(beds.weather_target())
@@ -14723,6 +14755,10 @@ func _check_amb1_live() -> void:
 	game.force_weather(RunLogic.MONSOON)
 	game._place_world()
 	check(game.run.has_mud() and game._rain.emitting and near(float(beds.weather_target()), beds.WEATHER_MONSOON_GAIN), "AMB1 monsoon is rain, mud, and a 0.80 bed")
+	check(beds.weather_armed_path() == beds.MONSOON_PATH and beds.weather_armed_path() != beds.RAIN_PATH, "AMB1B monsoon arms the monsoon bed")
+	game.force_weather(RunLogic.SNOW)
+	game._place_world()
+	check(near(float(beds.weather_target()), beds.WEATHER_SNOW_GAIN) and beds.weather_armed_path() == "" and not ResourceLoader.exists(beds.SNOW_PATH), "AMB1B snow stays a silent target")
 	game.force_weather(RunLogic.BIG_GAME)
 	game._place_world()
 	check(float(beds.weather_target()) == 0.0, "AMB1 big game has no weather bed")
