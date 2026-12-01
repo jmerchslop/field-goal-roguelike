@@ -111,6 +111,7 @@ func _run() -> void:
 	_check_lb1()
 	_check_tr3a()
 	_check_amb1()
+	_check_amb2a()
 
 
 func _finish_live() -> void:
@@ -144,6 +145,7 @@ func _finish_live() -> void:
 	_check_lb1_live()
 	await _check_tr3a_live()
 	_check_amb1_live()
+	_check_amb2a_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -14775,6 +14777,245 @@ func _check_amb1_live() -> void:
 	beds._crowd_gain = 1.0
 	beds._crowd_gain = move_toward(beds._crowd_gain, beds._crowd_target, 1.0)
 	check(float(beds.weather_target()) == 0.0 and float(beds.wind_target()) == 0.0 and float(beds._crowd_target) == 0.0 and near(float(beds._crowd_gain), 0.0), "AMB1 the menu keeps weather down and fades the crowd")
+	game.free()
+	records.file_path = "user://save.cfg"
+	records.load_file()
+
+
+func _amb2a_loose_art(path: String) -> bool:
+	var folder := DirAccess.open(path)
+	if folder == null:
+		return false
+	folder.list_dir_begin()
+	var file_name := folder.get_next()
+	while file_name != "":
+		var full := path.path_join(file_name)
+		if folder.current_is_dir():
+			if _amb2a_loose_art(full):
+				return true
+		else:
+			var lower := file_name.to_lower()
+			if lower.find("45056") >= 0:
+				return true
+			if lower.begins_with("blimp-a-0") and lower.ends_with(".png"):
+				return true
+		file_name = folder.get_next()
+	return false
+
+
+func _check_amb2a() -> void:
+	var records = get_root().get_node("SaveData")
+	var kept := str(records.file_path)
+	records.file_path = "user://amb2a.cfg"
+	records.reset_save()
+	var path := SkyFlyer.BLIMP_SHEET_PATH
+	var tex: Texture2D = load(path)
+	var import_text := FileAccess.get_file_as_string(path + ".import")
+	check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == "8317a4f29ec367ff630f8467380ce193" and tex != null and tex.get_width() == 4096 and tex.get_height() == 2112, "AMB2A the blimp sheet is the locked 4096 by 2112 file")
+	check(import_text.find("compress/mode=0") >= 0 and import_text.find("mipmaps/generate=false") >= 0, "AMB2A the blimp sheet imports lossless without mipmaps")
+	check(SkyFlyer.BLIMP_HFRAMES * SkyFlyer.BLIMP_VFRAMES == SkyFlyer.BLIMP_FRAME_COUNT and SkyFlyer.BLIMP_FRAME_COUNT == 88, "AMB2A the sheet is 8 by 11 frames")
+	check(not _amb2a_loose_art("res://art"), "AMB2A the strip and the loose frames stay out")
+	var flyer := SkyFlyer.new()
+	check(not flyer.flying and is_equal_approx(flyer.wait_left, SkyFlyer.BLIMP_FIRST_DELAY_SEC) and flyer.frame() == 0, "AMB2A a new blimp waits before its first pass")
+	flyer.tick(SkyFlyer.BLIMP_FIRST_DELAY_SEC - 0.05)
+	check(not flyer.flying, "AMB2A the first delay keeps the blimp parked")
+	flyer.tick(0.05)
+	check(flyer.flying and is_equal_approx(flyer.az_deg, SkyFlyer.BLIMP_AZ_START_DEG), "AMB2A the pass starts at the left edge")
+	var before := flyer.az_deg
+	flyer.tick(0.4)
+	check(flyer.flying and is_equal_approx(flyer.az_deg, before + SkyFlyer.BLIMP_SPEED_DEG_PER_SEC * 0.4) and flyer.az_deg > before, "AMB2A the pass only moves left to right")
+	var leftward := false
+	var step_az := flyer.az_deg
+	while flyer.flying:
+		var prior := flyer.az_deg
+		flyer.tick(0.5)
+		if flyer.flying and flyer.az_deg <= prior:
+			leftward = true
+		step_az = flyer.az_deg
+	check(not leftward and not flyer.flying and step_az >= SkyFlyer.BLIMP_AZ_END_DEG, "AMB2A the pass ends on the right")
+	check(flyer.wait_left >= SkyFlyer.BLIMP_GAP_MIN_SEC and flyer.wait_left <= SkyFlyer.BLIMP_GAP_MAX_SEC, "AMB2A the gap after a pass stays in range")
+	var gaps_ok := true
+	for seed in 20:
+		var seeded := SkyFlyer.new()
+		seeded.rng.seed = seed + 3
+		seeded.tick(SkyFlyer.BLIMP_FIRST_DELAY_SEC)
+		var span := SkyFlyer.BLIMP_AZ_END_DEG - SkyFlyer.BLIMP_AZ_START_DEG
+		seeded.tick(span / SkyFlyer.BLIMP_SPEED_DEG_PER_SEC)
+		if seeded.flying or seeded.wait_left < SkyFlyer.BLIMP_GAP_MIN_SEC or seeded.wait_left > SkyFlyer.BLIMP_GAP_MAX_SEC:
+			gaps_ok = false
+		seeded.tick(seeded.wait_left)
+		if not seeded.flying or not is_equal_approx(seeded.az_deg, SkyFlyer.BLIMP_AZ_START_DEG):
+			gaps_ok = false
+	check(gaps_ok, "AMB2A twenty seeds wait between passes and restart on the left")
+	var frames := SkyFlyer.new()
+	var cycle_ok := frames.frame() == 0
+	for index in SkyFlyer.BLIMP_FRAME_COUNT:
+		frames.anim_time = float(index) / SkyFlyer.BLIMP_FPS
+		if frames.frame() != index:
+			cycle_ok = false
+	frames.anim_time = float(SkyFlyer.BLIMP_FRAME_COUNT) / SkyFlyer.BLIMP_FPS
+	check(cycle_ok and frames.frame() == 0, "AMB2A the frame counter walks the sheet and wraps")
+	var east := SkyFlyer.direction(0.0, 0.0)
+	var right := SkyFlyer.direction(90.0, 0.0)
+	var unit_ok := is_equal_approx(east.length(), 1.0) and is_equal_approx(right.length(), 1.0) and is_equal_approx(SkyFlyer.direction(-20.0, 8.0).length(), 1.0)
+	check(unit_ok and is_equal_approx(east.x, 0.0) and is_equal_approx(east.y, 0.0) and is_equal_approx(east.z, -1.0) and is_equal_approx(right.x, 1.0) and is_equal_approx(right.y, 0.0) and is_equal_approx(right.z, 0.0), "AMB2A azimuth zero looks down the field and ninety looks right")
+	var field = load("res://scripts/main.gd")
+	var board = field.new()
+	var rigs_ok := true
+	for yards in [35.0, 200.0, 500.0, 1000.0]:
+		var rig: Dictionary = board.camera_rig(yards, 0.0)
+		var cam: Vector3 = rig["position"]
+		var look: Vector3 = rig["look"]
+		var fov := float(rig["fov"])
+		var ahead := look - cam
+		var look_elev := rad_to_deg(atan2(ahead.y, Vector2(ahead.x, ahead.z).length()))
+		var top_elev := look_elev + fov * 0.5
+		var roof := Vector3(0.0, field.STAND_HEIGHT, field.STAND_BOWL_Z) - cam
+		var roof_elev := rad_to_deg(atan2(roof.y, Vector2(roof.x, roof.z).length()))
+		var el := SkyFlyer.elevation_deg(cam, look, fov, SkyFlyer.BLIMP_BAND)
+		if el <= roof_elev or el >= top_elev:
+			rigs_ok = false
+	board.free()
+	check(rigs_ok, "AMB2A the blimp sits in the sky band on every reference kick")
+	var version := ConfigFile.new()
+	check(version.load(records.file_path) == OK and int(version.get_value("meta", "version", 0)) == 1, "AMB2A the save version stays 1")
+	records.file_path = "user://save.cfg"
+	records.load_file()
+	if kept != "" and kept != "user://save.cfg":
+		records.file_path = kept
+		records.load_file()
+
+
+func _amb2a_rect(game) -> Rect2:
+	var camera: Camera3D = game._camera
+	var sprite: Sprite3D = game._blimp
+	var center := camera.unproject_position(sprite.global_position)
+	var basis := camera.global_transform.basis
+	var half_w := sprite.pixel_size * float(SkyFlyer.BLIMP_FRAME_W) * 0.5
+	var half_h := sprite.pixel_size * float(SkyFlyer.BLIMP_FRAME_H) * 0.5
+	var right := camera.unproject_position(sprite.global_position + basis.x * half_w)
+	var up := camera.unproject_position(sprite.global_position + basis.y * half_h)
+	var width := absf(right.x - center.x) * 2.0
+	var height := absf(up.y - center.y) * 2.0
+	return Rect2(center.x - width * 0.5, center.y - height * 0.5, width, height)
+
+
+func _check_amb2a_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://amb2a_live.cfg"
+	records.reset_save()
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.selecting = true
+	game.confirm_kicker()
+	game._camera.current = true
+	var blimps := 0
+	for child in game._world.get_children():
+		if str(child.name) == "Blimp":
+			blimps += 1
+	for _n in 50:
+		game.refresh_view()
+	game.cycle_debug_distance()
+	game.cycle_debug_distance()
+	game.force_weather(RunLogic.RAIN)
+	game.force_weather(RunLogic.CLEAR)
+	for child in game._world.get_children():
+		if str(child.name) == "Blimp":
+			blimps += 1
+	check(blimps == 2 and game._blimp != null, "AMB2A the world keeps one blimp")
+	var screen := Rect2(0, 0, 1280, 720)
+	var fit_ok := true
+	for yards in [35.0, 200.0, 500.0, 1000.0]:
+		game.logic.kick_distance = yards
+		game._ensure_field(yards)
+		game.skyflyer.flying = true
+		var usable := PackedFloat32Array()
+		var sample_y := -1.0
+		for step in 111:
+			var az := SkyFlyer.BLIMP_AZ_START_DEG + float(step)
+			game.skyflyer.az_deg = az
+			game._place_camera()
+			var rect := _amb2a_rect(game)
+			var center := rect.get_center()
+			if screen.encloses(rect) and center.y <= 720.0 * 0.3:
+				usable.append(az)
+				sample_y = center.y
+		var radius: float = game._camera.global_position.distance_to(game._blimp.global_position)
+		var roof := Vector3(0.0, game.STAND_HEIGHT, game.STAND_BOWL_Z)
+		var roof_dist: float = game._camera.global_position.distance_to(roof)
+		var az_lo := 0.0
+		var az_hi := 0.0
+		if usable.size() > 0:
+			az_lo = usable[0]
+			az_hi = usable[usable.size() - 1]
+		else:
+			fit_ok = false
+		if radius <= 300.0:
+			fit_ok = false
+		print("AMB2A ", yards, " yd usable az ", az_lo, " to ", az_hi, " center y ", sample_y, " radius ", radius, " roof ", roof_dist)
+	check(fit_ok, "AMB2A a pass crosses the top of the frame at every distance")
+	game.logic.kick_distance = 35.0
+	game._ensure_field(35.0)
+	game.skyflyer.flying = true
+	game.skyflyer.az_deg = -20.0
+	game.force_weather(RunLogic.CLEAR)
+	check(game._blimp.visible, "AMB2A clear weather shows the blimp")
+	game.force_weather(RunLogic.MUD)
+	check(game._blimp.visible, "AMB2A mud shows the blimp")
+	game.force_weather(RunLogic.THIN_AIR)
+	check(game._blimp.visible, "AMB2A thin air shows the blimp")
+	game.force_weather(RunLogic.RAIN)
+	check(not game._blimp.visible, "AMB2A rain hides the blimp")
+	var rain_az: float = game.skyflyer.az_deg
+	game.tick_sky(1.0)
+	check(not game._blimp.visible and is_equal_approx(game.skyflyer.az_deg, rain_az + SkyFlyer.BLIMP_SPEED_DEG_PER_SEC), "AMB2A a hidden pass keeps moving")
+	game.force_weather(RunLogic.CLEAR)
+	check(game._blimp.visible and is_equal_approx(game.skyflyer.az_deg, rain_az + SkyFlyer.BLIMP_SPEED_DEG_PER_SEC), "AMB2A clear weather brings the same pass back")
+	game.force_weather(RunLogic.SNOW)
+	check(not game._blimp.visible, "AMB2A snow hides the blimp")
+	game.force_weather(RunLogic.MONSOON)
+	check(not game._blimp.visible, "AMB2A monsoon hides the blimp")
+	game.force_weather(RunLogic.ICED)
+	check(not game._blimp.visible, "AMB2A iced hides the blimp")
+	game.force_weather(RunLogic.CLEAR)
+	game.run.kick_number = 5
+	game._place_camera()
+	check(game.run.is_boss() and not SkyFlyer.BLIMP_ON_BOSS and not game._blimp.visible, "AMB2A a boss kick has no blimp")
+	game.run.kick_number = 1
+	game.skyflyer.flying = false
+	game._place_camera()
+	check(not game._blimp.visible, "AMB2A a waiting blimp stays hidden")
+	game.skyflyer.flying = true
+	game.front.screen = FrontEnd.Screen.TITLE
+	game._place_camera()
+	check(not game._blimp.visible, "AMB2A the title hides the blimp")
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.selecting = true
+	game._place_camera()
+	check(not game._blimp.visible, "AMB2A character select hides the blimp")
+	game.selecting = false
+	game._place_camera()
+	var held_az: float = game.skyflyer.az_deg
+	game._taking_pictures = false
+	game.paused = true
+	game._process(1.0)
+	check(is_equal_approx(game.skyflyer.az_deg, held_az), "AMB2A pause does not move the blimp")
+	game.paused = false
+	game._taking_pictures = true
+	game.force_weather(RunLogic.CLEAR)
+	var white: Color = game._blimp.modulate
+	check(is_equal_approx(white.r, 1.0) and is_equal_approx(white.g, 1.0) and is_equal_approx(white.b, 1.0), "AMB2A daylight leaves the blimp white")
+	game.force_weather(RunLogic.LIGHTS)
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.run.awaiting_offer = false
+	game.run.awaiting_shop = false
+	game._place_world()
+	var dusk: Color = game._blimp.modulate
+	check(is_equal_approx(dusk.r, game.DUSK_SKY.r) and is_equal_approx(dusk.g, game.DUSK_SKY.g) and is_equal_approx(dusk.b, game.DUSK_SKY.b), "AMB2A under the lights the blimp takes the dusk tint")
 	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()

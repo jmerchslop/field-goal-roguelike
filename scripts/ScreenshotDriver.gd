@@ -258,6 +258,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "amb2a":
+		if not await _capture_amb2a():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "amb1":
 		if not await _capture_amb1():
 			get_tree().quit(1)
@@ -6767,6 +6773,112 @@ func _amb1_kick(weather: String) -> void:
 	board.logic.phase = KickLogic.Phase.AIMING
 	board.set_wind(0.0, 0.0)
 	board.force_weather(weather)
+
+
+func _amb2a_place(distance: float, az: float, anim: float, weather: String) -> void:
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.confirm_kicker()
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	board.run.awaiting_offer = false
+	board.logic.phase = KickLogic.Phase.AIMING
+	board.logic.kick_distance = distance
+	board._ensure_field(distance)
+	board.force_weather(weather)
+	board.skyflyer.flying = true
+	board.skyflyer.az_deg = az
+	board.skyflyer.anim_time = anim
+	board._place_camera()
+
+
+func _capture_amb2a() -> bool:
+	SaveData.file_path = "user://amb2a_shot.cfg"
+	SaveData.reset_save()
+	_amb2a_place(35.0, -25.0, 1.0, RunLogic.CLEAR)
+	if not await _capture("amb2a_35_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(200.0, -15.0, 1.0, RunLogic.CLEAR)
+	if not await _capture("amb2a_200_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(500.0, -10.0, 1.0, RunLogic.CLEAR)
+	if not await _capture("amb2a_500_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(200.0, -15.0, 0.0, RunLogic.CLEAR)
+	if not await _capture("amb2a_200_frame0.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	var half := float(SkyFlyer.BLIMP_FRAME_COUNT) / SkyFlyer.BLIMP_FPS * 0.5
+	_amb2a_place(200.0, -15.0, half, RunLogic.CLEAR)
+	if not await _capture("amb2a_200_frame_half.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	var early := Image.load_from_file(shot_dir.path_join("amb2a_200_frame0.png"))
+	var late := Image.load_from_file(shot_dir.path_join("amb2a_200_frame_half.png"))
+	var pair := Image.create(2560, 720, false, Image.FORMAT_RGBA8)
+	pair.blit_rect(early, Rect2i(0, 0, 1280, 720), Vector2i(0, 0))
+	pair.blit_rect(late, Rect2i(0, 0, 1280, 720), Vector2i(1280, 0))
+	var pair_err: Error = pair.save_png(shot_dir.path_join("amb2a_200_frames.png"))
+	if pair_err != OK:
+		print("FAILED to save the frame pair")
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	print("Saved ", shot_dir.path_join("amb2a_200_frames.png"), " ", pair.get_width(), "x", pair.get_height())
+	_amb2a_place(200.0, -15.0, 1.0, RunLogic.RAIN)
+	if not await _capture("amb2a_200_rain_hidden.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(200.0, -15.0, 1.0, RunLogic.SNOW)
+	if not await _capture("amb2a_200_snow_hidden.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(200.0, -15.0, 1.0, RunLogic.MUD)
+	if not await _capture("amb2a_200_mud.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(200.0, -15.0, 1.0, RunLogic.LIGHTS)
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.awaiting_offer = false
+	board.run.awaiting_shop = false
+	board._place_world()
+	board.skyflyer.flying = true
+	board.skyflyer.az_deg = -15.0
+	board._place_camera()
+	if not await _capture("amb2a_200_dusk.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2a_place(200.0, -15.0, 1.0, RunLogic.CLEAR)
+	board.cam_started = true
+	board.cam_skipped = false
+	board.logic.phase = KickLogic.Phase.FLIGHT
+	board.logic.flight_elapsed = 0.8
+	board.logic.flight_duration = 2.2
+	board.logic.ball_forward_yards = 90.0
+	Settings.ball_cam = true
+	board._place_world()
+	board.skyflyer.flying = true
+	board.skyflyer.az_deg = -15.0
+	board._place_camera()
+	var saved := await _capture("amb2a_flight_chase.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
 
 
 func _capture_amb1() -> bool:

@@ -115,6 +115,8 @@ var lights_look := {
 }
 var _sky_mat: ShaderMaterial
 var sky_texture_path := ""
+var skyflyer: SkyFlyer = SkyFlyer.new()
+var _blimp: Sprite3D
 var _weather_anchor: Node3D
 var _rain: GPUParticles3D
 var _snow: GPUParticles3D
@@ -1128,6 +1130,7 @@ func _process(delta: float) -> void:
 	if paused:
 		refresh_view()
 		return
+	tick_sky(delta)
 	_tick_end_screen(delta)
 	if logic.phase == KickLogic.Phase.RESULT:
 		result_age += delta
@@ -2401,8 +2404,67 @@ func _build_field() -> void:
 	_build_stadium()
 	_build_sky()
 	_build_weather()
+	_build_blimp()
 	_ensure_field(35.0)
 	_apply_lights_look()
+
+
+func tick_sky(delta: float) -> void:
+	if skyflyer == null:
+		return
+	skyflyer.tick(delta)
+	var rig := camera_rig(logic.kick_distance, logic.start_lateral_yards)
+	_place_blimp(rig)
+
+
+func _build_blimp() -> void:
+	if _world == null or _world.get_node_or_null("Blimp") != null:
+		return
+	var tex := load(SkyFlyer.BLIMP_SHEET_PATH) as Texture2D
+	var sprite := Sprite3D.new()
+	sprite.name = "Blimp"
+	sprite.texture = tex
+	sprite.hframes = SkyFlyer.BLIMP_HFRAMES
+	sprite.vframes = SkyFlyer.BLIMP_VFRAMES
+	sprite.frame = 0
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.transparent = true
+	sprite.shaded = false
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.alpha_scissor_threshold = 0.45
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.double_sided = true
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.visible = false
+	_world.add_child(sprite)
+	_blimp = sprite
+
+
+func _blimp_screen_live() -> bool:
+	if selecting or front == null:
+		return false
+	var screen = front.screen
+	if screen == FrontEnd.Screen.TITLE or screen == FrontEnd.Screen.MAIN or screen == FrontEnd.Screen.OPTIONS or screen == FrontEnd.Screen.RECORDS:
+		return false
+	return true
+
+
+func _place_blimp(rig: Dictionary) -> void:
+	if _blimp == null or _camera == null or skyflyer == null:
+		return
+	var el := SkyFlyer.elevation_deg(rig["position"], rig["look"], float(rig["fov"]), SkyFlyer.BLIMP_BAND)
+	var aim := SkyFlyer.direction(skyflyer.az_deg, el)
+	var radius := _camera.far * SkyFlyer.BLIMP_RADIUS_FRAC
+	_blimp.global_position = _camera.global_position + aim * radius
+	_blimp.pixel_size = 2.0 * radius * tan(deg_to_rad(SkyFlyer.BLIMP_ANGULAR_WIDTH_DEG) * 0.5) / float(SkyFlyer.BLIMP_FRAME_W)
+	_blimp.frame = skyflyer.frame()
+	var sky: Color = lights_look["sky"]
+	_blimp.modulate = sky
+	var show := skyflyer.flying and str(weather_state.get("kind", "")) == "none" and _blimp_screen_live()
+	if not SkyFlyer.BLIMP_ON_BOSS and run != null and run.is_boss():
+		show = false
+	_blimp.visible = show
 
 
 func field_span_yards() -> float:
@@ -5031,6 +5093,7 @@ func _place_camera() -> void:
 	_camera.far = maxf(400.0, p0.z + 80.0)
 	_frame_sky(rig)
 	_place_weather()
+	_place_blimp(rig)
 	var sun := $Sun as DirectionalLight3D
 	if sun != null:
 		sun.directional_shadow_max_distance = maxf(160.0, p0.z + 40.0)
