@@ -252,6 +252,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "tr3b":
+		if not await _capture_tr3b():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "lb1":
 		if not await _capture_lb1():
 			get_tree().quit(1)
@@ -6738,6 +6744,72 @@ func _capture_tr3a() -> bool:
 	SaveData.record_high_score("endless", {"score": 180, "kicker_id": Kickers.WILLOW, "tad": 3, "kick": 15, "result": "lose"})
 	_tr2_room(4)
 	var saved := await _capture("tr3a_room_p5_high_scores.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
+
+
+func _capture_tr3b() -> bool:
+	SaveData.file_path = "user://tr3b_shot.cfg"
+	SaveData.reset_save()
+	for id in SaveData.TROPHY_IDS:
+		SaveData.trophies[id] = true
+	var earned_page3 := ""
+	for page in 4:
+		_tr2_room(page)
+		if not await _capture("tr3b_room_p%d_all_earned.png" % (page + 1)):
+			SaveData.file_path = "user://save.cfg"
+			SaveData.load_file()
+			return false
+		if page == 2:
+			earned_page3 = shot_dir.path_join("tr3b_room_p3_all_earned.png")
+	var page3 := Image.load_from_file(earned_page3)
+	var no_frills := page3.get_region(Rect2i(648, 504, 280, 92))
+	no_frills.resize(280 * 3, 92 * 3, Image.INTERPOLATE_NEAREST)
+	var no_frills_err: Error = no_frills.save_png(shot_dir.path_join("tr3b_room_p3_no_frills_x3.png"))
+	if no_frills_err != OK:
+		print("FAILED to save the No Frills tile")
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	print("Saved ", shot_dir.path_join("tr3b_room_p3_no_frills_x3.png"), " ", no_frills.get_width(), "x", no_frills.get_height())
+	SaveData.reset_save()
+	for page in 4:
+		_tr2_room(page)
+		if not await _capture("tr3b_room_p%d_all_locked.png" % (page + 1)):
+			SaveData.file_path = "user://save.cfg"
+			SaveData.load_file()
+			return false
+	SaveData.reset_save()
+	_tr3a_earn(["extra_point", "record_breaker", "closer", "bullseye_collector", "halftime_show"])
+	_tr2_room(0)
+	if not await _capture("tr3b_room_p1_mixed.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	var mixed := Image.load_from_file(shot_dir.path_join("tr3b_room_p1_mixed.png"))
+	var row := mixed.get_region(Rect2i(48, 504, 1180, 92))
+	row.resize(1180 * 3, 92 * 3, Image.INTERPOLATE_NEAREST)
+	var zoom_err: Error = row.save_png(shot_dir.path_join("tr3b_room_p1_row1_x3.png"))
+	if zoom_err != OK:
+		print("FAILED to save the zoomed row")
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	print("Saved ", shot_dir.path_join("tr3b_room_p1_row1_x3.png"), " ", row.get_width(), "x", row.get_height())
+	_tr3a_hide_closer(true)
+	_tr2_room(0)
+	var fallback := await _capture("tr3b_room_p1_fallback_closer.png")
+	_tr3a_hide_closer(false)
+	if not fallback:
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	SaveData.record_high_score("standard", {"score": 420, "kicker_id": Kickers.WALK_ON, "tad": 2, "kick": 6, "result": "lose"})
+	SaveData.record_high_score("standard", {"score": 260, "kicker_id": Kickers.GARY, "tad": 0, "kick": 4, "result": "lose"})
+	SaveData.record_high_score("endless", {"score": 180, "kicker_id": Kickers.WILLOW, "tad": 3, "kick": 15, "result": "lose"})
+	_tr2_room(4)
+	var saved := await _capture("tr3b_room_p5_high_scores.png")
 	SaveData.file_path = "user://save.cfg"
 	SaveData.load_file()
 	return saved

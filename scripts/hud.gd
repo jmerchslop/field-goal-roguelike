@@ -2815,6 +2815,10 @@ const TROPHY_SPRITE_SIZE := 80.0
 const TROPHY_SPRITE_INSET := Vector2(8, 10)
 const TROPHY_SPRITE_TEXT_X := 88.0
 const TROPHY_SPRITE_WRAP_W := 180.0
+const TROPHY_SPRITE_NAME_Y := 36.0
+const TROPHY_SPRITE_COND_Y := 56.0
+const TROPHY_SPRITE_NAME_Y_3 := 28.0
+const TROPHY_SPRITE_COND_Y_3 := 46.0
 const TROPHY_BOX_TEXT_X := 16.0
 const TROPHY_BOX_WRAP_W := 248.0
 const TROPHY_ART_GRID := 128
@@ -2856,6 +2860,12 @@ static func trophy_room_tile(index: int) -> Rect2:
 
 static func trophy_sprite_rect(index: int) -> Rect2:
 	return Rect2(trophy_room_tile(index).position + TROPHY_SPRITE_INSET, Vector2(TROPHY_SPRITE_SIZE, TROPHY_SPRITE_SIZE))
+
+
+static func trophy_text_origin(line_count: int) -> Vector2:
+	if line_count == 3:
+		return Vector2(TROPHY_SPRITE_NAME_Y_3, TROPHY_SPRITE_COND_Y_3)
+	return Vector2(TROPHY_SPRITE_NAME_Y, TROPHY_SPRITE_COND_Y)
 
 
 static func high_score_panels() -> Dictionary:
@@ -3146,13 +3156,20 @@ func _draw_records() -> void:
 				draw_texture_rect(trophy_silhouette(str(id)), trophy_sprite_rect(slot), false)
 				trophy_silhouette_draws += 1
 			texture_filter = saved_filter
+		var name_y := TROPHY_SPRITE_NAME_Y
+		var cond_y := TROPHY_SPRITE_COND_Y
+		if art != null:
+			var wrapped := _wrap_lines(SaveData.trophy_condition(str(id)), TROPHY_SPRITE_WRAP_W, 14)
+			var origin := trophy_text_origin(wrapped.size())
+			name_y = origin.x
+			cond_y = origin.y
 		var label := trophy_locked_label()
 		var label_color := Color(0.6, 0.62, 0.66)
 		if earned:
 			label = SaveData.trophy_name(str(id))
 			label_color = Color(1.0, 0.9, 0.45)
-		_text(box.position + Vector2(text_x, 36), label, 18, label_color)
-		_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(text_x, 56), Vector2(wrap_w, 50)), 14)
+		_text(box.position + Vector2(text_x, name_y), label, 18, label_color)
+		_draw_wrapped(SaveData.trophy_condition(str(id)), Rect2(box.position + Vector2(text_x, cond_y), Vector2(wrap_w, 50)), 14)
 		slot += 1
 
 

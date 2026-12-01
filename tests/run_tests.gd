@@ -14164,7 +14164,12 @@ func _check_tr3a() -> void:
 	records.reset_save()
 	var hud_script = load("res://scripts/hud.gd")
 	var hud = hud_script.new()
-	var six: Array = ["extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector"]
+	var expected_ids: Array = [
+		"extra_point", "record_breaker", "season_complete", "closer", "hot_hand", "bullseye_collector",
+		"halftime_show", "on_fire", "go_long", "rookie_season", "bombs_away", "two_of_a_kind", "maxed_out",
+		"weatherproof", "lucky_streak", "house_call", "ring_master", "cursed_champion", "no_frills",
+		"featherweight", "halfway_home", "boss_rush", "top_of_the_ladder", "full_roster", "far_enough",
+	]
 	var md5s := {
 		"extra_point": "c7b5e339c85e2860972bd9365a5fe0a6",
 		"record_breaker": "39c8d5244961b27dd87b0b9349432182",
@@ -14172,6 +14177,25 @@ func _check_tr3a() -> void:
 		"closer": "acb36c2d66ecf229c1f15743e162b7d0",
 		"hot_hand": "43296d631efcdc7533d99a45e769a21d",
 		"bullseye_collector": "f693d7693e4f2c5b825a43d006d4d8c4",
+		"halftime_show": "06d0bae38aa10b5d676cc8731fdf30a1",
+		"on_fire": "0d86431b883ceba0a4a196846edf3905",
+		"go_long": "25a3cd063dfbeca897bd4fa934f419e9",
+		"rookie_season": "c99487d355f1a2039e08ca3ac94b0cac",
+		"bombs_away": "ed4e6bdec8ed62aa3795396ad5879818",
+		"two_of_a_kind": "5ba346eb3298676e50c36231807f7bfa",
+		"maxed_out": "407e055288467d5c148faf19ff940099",
+		"weatherproof": "a0d57e1b867c979696acd4a910545e13",
+		"lucky_streak": "7cf00af3e235a5712fa9eb389e9c80d7",
+		"house_call": "03e755e064c93ab51cd0e2e189461129",
+		"ring_master": "769ecf866eeae251ec8393ab345356e4",
+		"cursed_champion": "8858fad8a036b51f0ef1d0005f6dd41f",
+		"no_frills": "4024e14ecee390077b6db82453d42342",
+		"featherweight": "0e33a216963ce5a3e76ef84a5efde00d",
+		"halfway_home": "29f660228b96fdf6505a41408d42c2f4",
+		"boss_rush": "0e8d4d0405dd8bb3fea4254385e07e60",
+		"top_of_the_ladder": "f9442b8bbba6fddcb5516c83bd22a419",
+		"full_roster": "c072ee7e593a77ea5b2f9f3242c85019",
+		"far_enough": "6f642594162e48db093a6fb4112d81a8",
 	}
 	var folder := DirAccess.open("res://art/trophies")
 	var names: Array = []
@@ -14187,32 +14211,26 @@ func _check_tr3a() -> void:
 			file_name = folder.get_next()
 	names.sort()
 	var expected_names: Array = []
-	for id in six:
+	for id in expected_ids:
 		expected_names.append(str(id) + ".png")
 	expected_names.sort()
-	check(names == expected_names and not extras, "TR3A the trophy folder holds exactly the six pngs")
-	for id in six:
+	check(names == expected_names and not extras, "TR3B the trophy folder holds exactly the 25 pngs")
+	for id in expected_ids:
 		var path := "res://art/trophies/%s.png" % id
 		var tex: Texture2D = hud.trophy_texture(str(id))
-		check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == str(md5s[id]) and tex != null and tex.get_width() == 1024 and tex.get_height() == 1024, "TR3A %s matches its locked file" % id)
-	check(records.TROPHY_IDS.slice(0, 6) == six, "TR3A the first six trophy ids stay in order")
-	var others_clear := true
-	for id in records.TROPHY_IDS:
-		if six.has(str(id)):
-			continue
-		if hud.trophy_texture(str(id)) != null:
-			others_clear = false
-	check(others_clear, "TR3A the other 19 trophies have no sprite")
+		check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == str(md5s[id]) and tex != null and tex.get_width() == 1024 and tex.get_height() == 1024, "TR3B %s matches its locked file" % id)
+	check(records.TROPHY_IDS == expected_ids, "TR3B the trophy ids stay in order")
 	var widest_name := ""
 	var widest_name_w := 0.0
 	var widest_line := ""
 	var widest_line_w := 0.0
+	var three_lines: Array = []
 	var font := ThemeDB.fallback_font
-	for index in six.size():
-		var id := str(six[index])
+	for index in expected_ids.size():
+		var id := str(expected_ids[index])
 		var tex: Texture2D = hud.trophy_texture(id)
 		var imported := tex.get_image()
-		check(imported != null and not imported.has_mipmaps(), "TR3A %s has no mipmaps" % id)
+		check(imported != null and not imported.has_mipmaps(), "TR3B %s has no mipmaps" % id)
 		if imported.is_compressed():
 			imported.decompress()
 		imported.convert(Image.FORMAT_RGBA8)
@@ -14230,7 +14248,7 @@ func _check_tr3a() -> void:
 						same = false
 					if source.a > 0.999 and (absf(pixel.r - source.r) > 0.001 or absf(pixel.g - source.g) > 0.001 or absf(pixel.b - source.b) > 0.001):
 						same = false
-		check(hard and same, "TR3A %s keeps hard alpha and the opaque colors" % id)
+		check(hard and same, "TR3B %s keeps hard alpha and the opaque colors" % id)
 		var flat: Texture2D = hud.trophy_silhouette(id)
 		var again: Texture2D = hud.trophy_silhouette(id)
 		var flat_image := flat.get_image()
@@ -14245,7 +14263,7 @@ func _check_tr3a() -> void:
 							flat_ok = false
 					elif pixel.a8 != 255 or pixel.r8 != 54 or pixel.g8 != 52 or pixel.b8 != 58 or not block:
 						flat_ok = false
-		check(flat_ok, "TR3A %s flattens to the stone silhouette" % id)
+		check(flat_ok, "TR3B %s flattens to the stone silhouette" % id)
 		var sprite: Rect2 = hud_script.trophy_sprite_rect(index)
 		var tile: Rect2 = hud_script.trophy_room_tile(index)
 		var inside := sprite.size == Vector2(80, 80) and sprite.position == tile.position + Vector2(8, 10) and tile.encloses(sprite)
@@ -14266,9 +14284,9 @@ func _check_tr3a() -> void:
 		var local_right := 8 + max_x
 		var local_top := 10 + min_y
 		var local_bottom := 10 + max_y
-		print("TR3A ", id, " opaque x ", local_left, "-", local_right, " y ", local_top, "-", local_bottom)
-		check(inside and local_right <= 76 and local_bottom == 83 and local_top >= 4, "TR3A %s stands on the shared shelf" % id)
-		check(hud_script.TROPHY_SPRITE_TEXT_X - 2.0 > float(local_right + 1), "TR3A %s text clears the sprite" % id)
+		print("TR3B ", id, " opaque x ", local_left, "-", local_right, " y ", local_top, "-", local_bottom)
+		check(inside and local_right <= 76 and local_bottom == 83 and local_top >= 4, "TR3B %s stands on the shared shelf" % id)
+		check(hud_script.TROPHY_SPRITE_TEXT_X - 2.0 > float(local_right + 1), "TR3B %s text clears the sprite" % id)
 		var name := str(records.trophy_name(id))
 		var name_w := 0.0
 		if font != null:
@@ -14276,12 +14294,19 @@ func _check_tr3a() -> void:
 		var locked_w := 0.0
 		if font != null:
 			locked_w = font.get_string_size(hud_script.trophy_locked_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		check(hud_script.TROPHY_SPRITE_TEXT_X + name_w + 2.0 <= 277.0 and hud_script.TROPHY_SPRITE_TEXT_X + locked_w + 2.0 <= 277.0, "TR3A %s name fits beside the sprite" % id)
+		check(hud_script.TROPHY_SPRITE_TEXT_X + name_w + 2.0 <= 277.0 and hud_script.TROPHY_SPRITE_TEXT_X + locked_w + 2.0 <= 277.0, "TR3B %s name fits beside the sprite" % id)
 		if name_w > widest_name_w:
 			widest_name = name
 			widest_name_w = name_w
 		var lines: PackedStringArray = hud._wrap_lines(str(records.trophy_condition(id)), hud_script.TROPHY_SPRITE_WRAP_W, 14)
-		var lines_fit := lines.size() <= 2
+		var lines_fit := lines.size() >= 1 and lines.size() <= 3
+		var origin: Vector2 = hud_script.trophy_text_origin(lines.size())
+		var expected_origin := Vector2(hud_script.TROPHY_SPRITE_NAME_Y, hud_script.TROPHY_SPRITE_COND_Y)
+		if lines.size() == 3:
+			three_lines.append(id)
+			expected_origin = Vector2(hud_script.TROPHY_SPRITE_NAME_Y_3, hud_script.TROPHY_SPRITE_COND_Y_3)
+		if origin != expected_origin:
+			lines_fit = false
 		for line in lines:
 			var line_w := 0.0
 			if font != null:
@@ -14291,38 +14316,53 @@ func _check_tr3a() -> void:
 			if line_w > widest_line_w:
 				widest_line = str(line)
 				widest_line_w = line_w
-		check(lines_fit, "TR3A %s condition wraps in two lines" % id)
-		print("TR3A ", id, " lines ", lines.size(), " ", " / ".join(lines))
-	print("TR3A widest name ", widest_name, " width ", widest_name_w)
-	print("TR3A widest condition line ", widest_line, " width ", widest_line_w)
-	check(hud.trophy_silhouette("halftime_show") == null, "TR3A a trophy without art has no silhouette")
+		check(lines_fit, "TR3B %s condition wraps in three lines or fewer" % id)
+		print("TR3B ", id, " lines ", lines.size(), " ", " / ".join(lines))
+	print("TR3B widest name ", widest_name, " width ", widest_name_w)
+	print("TR3B widest condition line ", widest_line, " width ", widest_line_w)
+	three_lines.sort()
+	var only_three: Array = ["house_call", "no_frills"]
+	only_three.sort()
+	check(three_lines == only_three, "TR3B only House Call and No Frills use three lines")
+	var step := 14.0 + 4.0
+	var cond_0: float = hud_script.TROPHY_SPRITE_COND_Y_3
+	var cond_1: float = cond_0 + step
+	var cond_2: float = cond_1 + step
+	var descent := 0.0
+	if font != null:
+		descent = font.get_descent(14)
+	check(hud_script.TROPHY_SPRITE_NAME_Y == 36.0 and hud_script.TROPHY_SPRITE_COND_Y == 56.0 and hud_script.TROPHY_SPRITE_NAME_Y_3 == 28.0 and cond_0 == 46.0 and cond_1 == 64.0 and cond_2 == 82.0, "TR3B text baselines are 36/56 and 28/46/64/82")
+	check(hud_script.trophy_text_origin(1) == Vector2(hud_script.TROPHY_SPRITE_NAME_Y, hud_script.TROPHY_SPRITE_COND_Y) and hud_script.trophy_text_origin(2) == Vector2(hud_script.TROPHY_SPRITE_NAME_Y, hud_script.TROPHY_SPRITE_COND_Y) and hud_script.trophy_text_origin(3) == Vector2(hud_script.TROPHY_SPRITE_NAME_Y_3, hud_script.TROPHY_SPRITE_COND_Y_3), "TR3B one and two line tiles keep the old baselines")
+	check(cond_2 + descent + 2.0 <= 89.0, "TR3B the third line stays inside the tile")
+	print("TR3B third baseline ", cond_2, " descent ", descent, " ink ", cond_2 + descent + 2.0)
+	check(hud.trophy_silhouette("not_a_trophy") == null, "TR3B a trophy without art has no silhouette")
 	var tiles_same := true
 	for i in 8:
 		var tile: Rect2 = hud_script.trophy_room_tile(i)
 		var expect := Rect2(48.0 + float(i % 4) * 300.0, 504.0 + float(int(i / 4)) * 100.0, 280.0, 92.0)
 		if tile != expect:
 			tiles_same = false
-	check(tiles_same and hud_script.records_page_count() == 5, "TR3A the tile grid and page count stay")
+	check(tiles_same and hud_script.records_page_count() == 5 and hud_script.trophy_page_ids(3) == ["far_enough"], "TR3B the tile grid, page count, and last trophy page stay")
 	var quiet := true
-	for id in six:
+	for id in expected_ids:
 		var name := str(records.trophy_name(str(id)))
 		var condition := str(records.trophy_condition(str(id)))
 		if _default_font_shouting(name) or _default_font_shouting(condition) or name.find("!") >= 0 or condition.find("!") >= 0 or name.find("%") >= 0 or condition.find("%") >= 0:
 			quiet = false
-	check(quiet and not _default_font_shouting(hud_script.trophy_locked_label()) and hud_script.trophy_locked_label().find("!") < 0, "TR3A the tile words stay sentence case")
+	check(quiet and not _default_font_shouting(hud_script.trophy_locked_label()) and hud_script.trophy_locked_label().find("!") < 0 and hud_script.trophy_locked_label().find("%") < 0, "TR3B the tile words stay sentence case")
 	var live := ProjectSettings.globalize_path("res://art/trophies/closer.png")
 	var parked := live + ".hidden"
 	DirAccess.rename_absolute(live, parked)
 	hud.clear_trophy_art()
 	var hidden := hud.trophy_texture("closer") == null and hud.trophy_silhouette("closer") == null
-	for id in six:
+	for id in expected_ids:
 		if str(id) == "closer":
 			continue
-		if hud.trophy_texture(str(id)) == null:
+		if hud.trophy_texture(str(id)) == null or hud.trophy_silhouette(str(id)) == null:
 			hidden = false
 	DirAccess.rename_absolute(parked, live)
 	hud.clear_trophy_art()
-	check(hidden and hud.trophy_texture("closer") != null, "TR3A a missing sprite falls back to the old tile")
+	check(hidden and hud.trophy_texture("closer") != null, "TR3B a missing sprite falls back to the old tile")
 	hud.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()
@@ -14354,22 +14394,45 @@ func _check_tr3a_live() -> void:
 	var sprites := int(hud.trophy_sprite_draws)
 	var flats := int(hud.trophy_silhouette_draws)
 	var frames := 0
-	if sprites > 0 and sprites % 2 == 0:
-		frames = sprites / 2
+	if sprites > 0 and sprites % 3 == 0:
+		frames = sprites / 3
 	var rects_ok := true
 	if hud.trophy_tile_rects.size() != 8:
 		rects_ok = false
 	for i in 8:
 		if rects_ok and hud.trophy_tile_rects[i] != load("res://scripts/hud.gd").trophy_room_tile(i):
 			rects_ok = false
-	check(frames >= 1 and flats == frames * 4 and rects_ok, "TR3A page 1 draws two color sprites and four silhouettes")
-	for page in [1, 2, 3, 4]:
-		game.records_page = page
-		hud.trophy_sprite_draws = 0
-		hud.trophy_silhouette_draws = 0
-		game.refresh_view()
-		await process_frame
-		check(int(hud.trophy_sprite_draws) == 0 and int(hud.trophy_silhouette_draws) == 0, "TR3A page %d draws no batch 1 sprite" % (page + 1))
+	check(frames >= 1 and flats == frames * 5 and rects_ok, "TR3B page 1 draws three color sprites and five silhouettes")
+	game.records_page = 1
+	hud.trophy_sprite_draws = 0
+	hud.trophy_silhouette_draws = 0
+	game.refresh_view()
+	await process_frame
+	var page2_frames := 0
+	if int(hud.trophy_silhouette_draws) > 0 and int(hud.trophy_silhouette_draws) % 8 == 0:
+		page2_frames = int(hud.trophy_silhouette_draws) / 8
+	check(int(hud.trophy_sprite_draws) == 0 and page2_frames >= 1 and hud.trophy_tile_rects.size() == 8, "TR3B page 2 draws eight silhouettes")
+	game.records_page = 2
+	hud.trophy_sprite_draws = 0
+	hud.trophy_silhouette_draws = 0
+	game.refresh_view()
+	await process_frame
+	var page3_frames := 0
+	if int(hud.trophy_silhouette_draws) > 0 and int(hud.trophy_silhouette_draws) % 8 == 0:
+		page3_frames = int(hud.trophy_silhouette_draws) / 8
+	check(int(hud.trophy_sprite_draws) == 0 and page3_frames >= 1 and hud.trophy_tile_rects.size() == 8, "TR3B page 3 draws eight silhouettes")
+	game.records_page = 3
+	hud.trophy_sprite_draws = 0
+	hud.trophy_silhouette_draws = 0
+	game.refresh_view()
+	await process_frame
+	check(int(hud.trophy_sprite_draws) == 0 and int(hud.trophy_silhouette_draws) >= 1 and hud.trophy_tile_rects.size() == 1, "TR3B page 4 draws one silhouette")
+	game.records_page = 4
+	hud.trophy_sprite_draws = 0
+	hud.trophy_silhouette_draws = 0
+	game.refresh_view()
+	await process_frame
+	check(int(hud.trophy_sprite_draws) == 0 and int(hud.trophy_silhouette_draws) == 0, "TR3B page 5 draws no trophy sprite")
 	var live := ProjectSettings.globalize_path("res://art/trophies/closer.png")
 	var parked := live + ".hidden"
 	DirAccess.rename_absolute(live, parked)
@@ -14382,11 +14445,11 @@ func _check_tr3a_live() -> void:
 	var hidden_sprites := int(hud.trophy_sprite_draws)
 	var hidden_flats := int(hud.trophy_silhouette_draws)
 	var hidden_frames := 0
-	if hidden_sprites > 0:
-		hidden_frames = hidden_sprites
+	if hidden_sprites > 0 and hidden_sprites % 2 == 0:
+		hidden_frames = hidden_sprites / 2
 	DirAccess.rename_absolute(parked, live)
 	hud.clear_trophy_art()
-	check(hidden_frames >= 1 and hidden_flats == hidden_frames * 4, "TR3A a hidden Closer sprite draws one color trophy and four silhouettes")
+	check(hidden_frames >= 1 and hidden_flats == hidden_frames * 5, "TR3B a hidden Closer sprite draws two color trophies and five silhouettes")
 	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()
