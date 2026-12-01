@@ -258,6 +258,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "amb1":
+		if not await _capture_amb1():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "lb1":
 		if not await _capture_lb1():
 			get_tree().quit(1)
@@ -6744,6 +6750,67 @@ func _capture_tr3a() -> bool:
 	SaveData.record_high_score("endless", {"score": 180, "kicker_id": Kickers.WILLOW, "tad": 3, "kick": 15, "result": "lose"})
 	_tr2_room(4)
 	var saved := await _capture("tr3a_room_p5_high_scores.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
+
+
+func _amb1_kick(weather: String) -> void:
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.confirm_kicker()
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	board.logic.phase = KickLogic.Phase.AIMING
+	board.set_wind(0.0, 0.0)
+	board.force_weather(weather)
+
+
+func _capture_amb1() -> bool:
+	SaveData.file_path = "user://amb1_shot.cfg"
+	SaveData.reset_save()
+	_amb1_kick(RunLogic.CLEAR)
+	if not await _capture("amb1_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.RAIN)
+	if not await _capture("amb1_rain.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.MONSOON)
+	if not await _capture("amb1_monsoon.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.SNOW)
+	if not await _capture("amb1_snow.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.ICED)
+	if not await _capture("amb1_iced.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.MUD)
+	if not await _capture("amb1_mud.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.BIG_GAME)
+	if not await _capture("amb1_big_game.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb1_kick(RunLogic.CLEAR)
+	board.set_wind(12.0, 90.0)
+	board.refresh_view()
+	var saved := await _capture("amb1_wind.png")
 	SaveData.file_path = "user://save.cfg"
 	SaveData.load_file()
 	return saved

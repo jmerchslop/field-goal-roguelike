@@ -26,6 +26,7 @@ const POOL_NAMES := {
 	"clock_count_2": ["clockcount2"],
 	"clock_count_1": ["clockcount1"],
 	"clock_buzzer": ["clockbuzzer1"],
+	"mud": ["mudsquelch1", "mudsquelch2"],
 }
 
 const CROWD_BUS := "Crowd"
@@ -52,6 +53,8 @@ var _streams: Dictionary = {}
 var _players: Dictionary = {}
 var _air: AudioStreamPlayer
 var _crowd_logged := {}
+var _mud_logged := false
+var _mud_done := false
 var last_length := 0.0
 
 
@@ -71,7 +74,7 @@ func _ensure_players() -> void:
 				_assign_bus(_players[pool])
 		return
 	_air = _make_player("Airborne")
-	for pool in ["footsteps", "ballcontact", "shank", "doink", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer"]:
+	for pool in ["footsteps", "ballcontact", "shank", "doink", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
 		_players[pool] = _make_player(pool)
 	for pool in ["cheer", "groan", "ooh"]:
 		_assign_crowd(_players[pool])
@@ -167,6 +170,24 @@ func begin_kick() -> void:
 	kick_contact = false
 	kick_airborne = false
 	kick_doink = false
+	_mud_done = false
+
+
+func mud_plant() -> String:
+	if _mud_done:
+		return ""
+	_mud_done = true
+	var file := play_pool("mud")
+	if file == "" and files_of("mud").is_empty():
+		_note_mud_missing()
+	return file
+
+
+func _note_mud_missing() -> void:
+	if _mud_logged:
+		return
+	_mud_logged = true
+	print("AMB1 missing mud squelch")
 
 
 func approach() -> String:

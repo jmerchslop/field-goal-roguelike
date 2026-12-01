@@ -179,6 +179,10 @@ const SKY_OVERCAST_PATH := "res://art/field/sky-overcast.png"
 const SUN_ENERGY := 1.25
 const AMBIENT_ENERGY := 0.7
 const OVERCAST_DIM := 0.74
+const MUD_PATCH_WIDTH := 3.2
+const MUD_PATCH_DEPTH := 2.4
+const MUD_PATCH_THICK := 0.02
+const MUD_PATCH_Y := 0.05
 const RAIN_PARTICLES := 360
 const MONSOON_PARTICLES := 780
 const SNOW_PARTICLES := 200
@@ -995,6 +999,7 @@ func set_wind(speed: float, direction: float) -> void:
 	run.set_wind(speed, direction)
 	logic.wind_speed = run.wind_speed
 	logic.wind_direction = run.wind_direction
+	_sync_beds()
 
 
 func play_locked_kick(power_value: float) -> void:
@@ -2839,6 +2844,7 @@ func _apply_weather(weather: String) -> void:
 	var sun := $Sun as DirectionalLight3D
 	if sun != null:
 		sun.light_energy = SUN_ENERGY * dim
+	_sync_beds()
 
 
 func _tune_precip(particles: GPUParticles3D, active: bool, fall: float, life: float, ratio: float) -> void:
@@ -3920,13 +3926,59 @@ func _build_ball() -> void:
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trail.visible = false
 	_world.add_child(_trail)
-	var mud_mesh := BoxMesh.new()
-	mud_mesh.size = Vector3(1.8, 0.04, 1.35)
+	var mud_mesh := PlaneMesh.new()
+	mud_mesh.size = Vector2(MUD_PATCH_WIDTH, MUD_PATCH_DEPTH)
+	mud_mesh.center_offset = Vector3(0.0, MUD_PATCH_THICK * 0.5, 0.0)
 	_mud = MeshInstance3D.new()
 	_mud.mesh = mud_mesh
-	_mud.material_override = _mat(Color(0.38, 0.24, 0.12), 0.95)
+	_mud.material_override = _mud_material()
+	_mud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mud.visible = false
 	_world.add_child(_mud)
+
+
+func _sync_beds() -> void:
+	Beds.sync_board(self)
+
+
+func _mud_splat() -> Texture2D:
+	var n := 48
+	var image := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var blobs: Array[Vector3] = [
+		Vector3(0.50, 0.52, 0.34),
+		Vector3(0.36, 0.44, 0.16),
+		Vector3(0.66, 0.42, 0.15),
+		Vector3(0.44, 0.66, 0.13),
+		Vector3(0.62, 0.64, 0.14),
+	]
+	var rim := Color(0.28, 0.18, 0.10, 1.0)
+	var core := Color(0.16, 0.10, 0.05, 1.0)
+	for y in n:
+		for x in n:
+			var u := (float(x) + 0.5) / float(n)
+			var v := (float(y) + 0.5) / float(n)
+			var cover := 0.0
+			for blob in blobs:
+				var reach := Vector2(u - blob.x, v - blob.y).length() / blob.z
+				cover = maxf(cover, clampf(1.0 - smoothstep(0.62, 1.0, reach), 0.0, 1.0))
+			if cover <= 0.001:
+				continue
+			var center := clampf(1.0 - Vector2(u - 0.50, v - 0.52).length() / 0.34, 0.0, 1.0)
+			var color := rim.lerp(core, center * 0.85)
+			color.a = cover
+			image.set_pixel(x, y, color)
+	return ImageTexture.create_from_image(image)
+
+
+func _mud_material() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_texture = _mud_splat()
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
 
 
 func _build_kicker_sprite() -> void:
@@ -3980,7 +4032,7 @@ func _place_world() -> void:
 	_shadow.position = Vector3(spot.x, 0.05, spot.z)
 	if _mud != null:
 		_mud.visible = run.has_mud()
-		_mud.position = tee + Vector3(0.0, 0.06, 0.15)
+		_mud.position = tee + Vector3(0.0, MUD_PATCH_Y, 0.0)
 	_fit_posts(run.post_width())
 	_apply_post_slide()
 	_place_ribbons()
@@ -4012,6 +4064,13 @@ func _reset_kick_pose() -> void:
 
 
 func _step_kick_pose(delta: float) -> void:
+	var was := _pose
+	_advance_kick_pose(delta)
+	if _pose == "plant" and was != "plant" and run.has_mud():
+		Sfx.mud_plant()
+
+
+func _advance_kick_pose(delta: float) -> void:
 	var phase := logic.phase
 	if phase == KickLogic.Phase.AIMING or phase == KickLogic.Phase.POWER:
 		_pose = "idle"

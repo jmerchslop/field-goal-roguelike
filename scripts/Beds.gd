@@ -7,6 +7,16 @@ const CROWD_PATH := "res://audio/ambience/crowd_loop.ogg"
 const MUSIC_PATH := "res://audio/music/main_menu_theme.ogg"
 const PLAY_PATH := "res://audio/music/gameplay_kick_a.ogg"
 const BOSS_PATH := "res://audio/music/boss_a.ogg"
+const RAIN_PATH := "res://audio/ambience/rain_loop.ogg"
+const MONSOON_PATH := "res://audio/ambience/monsoon_loop.ogg"
+const SNOW_PATH := "res://audio/ambience/snow_loop.ogg"
+const WIND_PATH := "res://audio/ambience/wind_loop.ogg"
+const WEATHER_RAIN_GAIN := 0.55
+const WEATHER_MONSOON_GAIN := 0.80
+const WEATHER_SNOW_GAIN := 0.45
+const WIND_LOOP_GAIN := 0.40
+const WIND_LOOP_FULL_MPH := 15.0
+const CROWD_BOSS_GAIN := 1.20
 const FADE_SEC := 1.0
 const CROSSFADE_SEC := 1.0
 const MUSIC_DUCK_DB := 6.0
@@ -46,6 +56,28 @@ var _music_duck := 1.0
 var _music_duck_target := 1.0
 var _music_duck_sec := CAM_DUCK_SEC
 var _music_hold := -1.0
+var weather_a: AudioStreamPlayer
+var weather_b: AudioStreamPlayer
+var wind_player: AudioStreamPlayer
+var _rain_stream: AudioStream
+var _monsoon_stream: AudioStream
+var _snow_stream: AudioStream
+var _wind_stream: AudioStream
+var rain_ready := false
+var monsoon_ready := false
+var snow_ready := false
+var wind_ready := false
+var _wx_gain: Array[float] = [0.0, 0.0]
+var _wx_target: Array[float] = [0.0, 0.0]
+var _wx_kind: Array[String] = ["", ""]
+var _wx_path: Array[String] = ["", ""]
+var _wx_index := 0
+var _weather_kind := ""
+var _weather_target := 0.0
+var _wind_gain := 0.0
+var _wind_target := 0.0
+var _boss_gain := 1.0
+var _boss_target := 1.0
 
 
 func _ready() -> void:
@@ -71,6 +103,19 @@ func boot() -> void:
 	_boss_stream = _load_bed(BOSS_PATH, "boss loop")
 	play_ready = _play_stream != null
 	boss_ready = _boss_stream != null
+	weather_a = _make_player("WeatherA", "SFX")
+	weather_b = _make_player("WeatherB", "SFX")
+	wind_player = _make_player("WindBed", "SFX")
+	_rain_stream = _load_bed(RAIN_PATH, "rain loop")
+	_monsoon_stream = _load_bed(MONSOON_PATH, "monsoon loop")
+	_snow_stream = _load_bed(SNOW_PATH, "snow loop")
+	_wind_stream = _load_bed(WIND_PATH, "wind loop")
+	rain_ready = _rain_stream != null
+	monsoon_ready = _monsoon_stream != null
+	snow_ready = _snow_stream != null
+	wind_ready = _wind_stream != null
+	if wind_player != null:
+		wind_player.stream = _wind_stream
 
 
 func _process(delta: float) -> void:
@@ -79,10 +124,14 @@ func _process(delta: float) -> void:
 	_crowd_gain = move_toward(_crowd_gain, _crowd_target, delta / FADE_SEC)
 	tick_duck(delta)
 	tick_field(delta)
+	tick_ambience(delta)
 	_apply(music_player, _music_gain, music_ready)
-	_apply(crowd_player, _crowd_gain * _duck, crowd_ready)
+	_apply(crowd_player, _crowd_gain * _boss_gain * _duck, crowd_ready)
 	_apply(field_a, _field_gain[0] * _music_duck, field_a != null and field_a.stream != null)
 	_apply(field_b, _field_gain[1] * _music_duck, field_b != null and field_b.stream != null)
+	_apply(weather_a, _wx_gain[0], weather_a != null and weather_a.stream != null)
+	_apply(weather_b, _wx_gain[1], weather_b != null and weather_b.stream != null)
+	_apply(wind_player, _wind_gain, wind_ready)
 
 
 func tick_duck(delta: float) -> void:
@@ -244,10 +293,20 @@ func note_missing(path: String, label: String) -> void:
 	print("AU1 missing %s: %s" % [label, path])
 
 
+func sync_board(board) -> void:
+	_apply_screen(board)
+
+
 func _follow_screen() -> void:
 	if not is_inside_tree():
 		return
 	var board = get_tree().current_scene
+	if board == null:
+		return
+	_apply_screen(board)
+
+
+func _apply_screen(board) -> void:
 	if board == null:
 		return
 	var front = board.get("front")
@@ -278,6 +337,7 @@ func _follow_screen() -> void:
 		note_missing(MUSIC_PATH, "menu theme")
 	if on_field and not crowd_ready:
 		note_missing(CROWD_PATH, "crowd bed")
+	_sync_ambience(board, on_field, ended)
 
 
 func _load_bed(path: String, label: String) -> AudioStream:
@@ -323,3 +383,136 @@ func _apply(player: AudioStreamPlayer, gain: float, ready: bool) -> void:
 	if not player.playing:
 		player.play()
 	player.volume_db = linear_to_db(gain)
+
+
+static func weather_plan(weather: String) -> Dictionary:
+	if weather == RunLogic.RAIN:
+		return {"kind": "rain", "gain": WEATHER_RAIN_GAIN}
+	if weather == RunLogic.MONSOON:
+		return {"kind": "monsoon", "gain": WEATHER_MONSOON_GAIN}
+	if weather == RunLogic.SNOW or weather == RunLogic.ICED:
+		return {"kind": "snow", "gain": WEATHER_SNOW_GAIN}
+	return {"kind": "", "gain": 0.0}
+
+
+static func wind_gain_for(mph: float) -> float:
+	var scale := clampf(mph / WIND_LOOP_FULL_MPH, 0.0, 1.0)
+	return WIND_LOOP_GAIN * scale
+
+
+func weather_kind() -> String:
+	return _weather_kind
+
+
+func weather_target() -> float:
+	return _weather_target
+
+
+func wind_target() -> float:
+	return _wind_target
+
+
+func boss_crowd_multiplier() -> float:
+	return _boss_gain
+
+
+func crowd_output() -> float:
+	return _crowd_gain * _boss_gain * _duck
+
+
+func weather_armed_path() -> String:
+	if _weather_target <= 0.001 or _weather_kind == "":
+		return ""
+	if _wx_kind[_wx_index] != _weather_kind:
+		return ""
+	return _wx_path[_wx_index]
+
+
+func set_boss_lift(on: bool) -> void:
+	_boss_target = CROWD_BOSS_GAIN if on else 1.0
+
+
+func resolved_weather_path(kind: String) -> String:
+	if kind == "rain":
+		return RAIN_PATH if _rain_stream != null else ""
+	if kind == "snow":
+		return SNOW_PATH if _snow_stream != null else ""
+	if kind == "monsoon":
+		if _monsoon_stream != null:
+			return MONSOON_PATH
+		if _rain_stream != null:
+			return RAIN_PATH
+	return ""
+
+
+func tick_ambience(delta: float) -> void:
+	_boss_gain = move_toward(_boss_gain, _boss_target, delta / FADE_SEC)
+	_wind_gain = move_toward(_wind_gain, _wind_target, delta / FADE_SEC)
+	for index in 2:
+		_wx_gain[index] = move_toward(_wx_gain[index], _wx_target[index], delta / FADE_SEC)
+
+
+func _sync_ambience(board, on_field: bool, ended: bool) -> void:
+	var run = board.get("run")
+	var logic = board.get("logic")
+	var live := on_field and not ended
+	var weather := ""
+	var boss := false
+	if run != null:
+		weather = str(run.get("weather"))
+		boss = bool(run.call("is_boss")) or weather == RunLogic.BIG_GAME
+	var mph := 0.0
+	if live and logic != null and logic.has_method("effective_wind_mph"):
+		mph = float(logic.call("effective_wind_mph"))
+	var plan := weather_plan(weather if live else "")
+	_retarget_weather(str(plan["kind"]), float(plan["gain"]))
+	_wind_target = wind_gain_for(mph) if live else 0.0
+	_boss_target = CROWD_BOSS_GAIN if live and boss else 1.0
+
+
+func _resolved_stream(kind: String) -> AudioStream:
+	if kind == "rain":
+		return _rain_stream
+	if kind == "snow":
+		return _snow_stream
+	if kind == "monsoon":
+		if _monsoon_stream != null:
+			return _monsoon_stream
+		return _rain_stream
+	return null
+
+
+func _retarget_weather(kind: String, gain: float) -> void:
+	_weather_kind = kind
+	_weather_target = gain
+	if kind == "" or gain <= 0.001:
+		_wx_target[0] = 0.0
+		_wx_target[1] = 0.0
+		return
+	var stream := _resolved_stream(kind)
+	var path := resolved_weather_path(kind)
+	if stream == null or path == "":
+		_wx_target[0] = 0.0
+		_wx_target[1] = 0.0
+		return
+	var current := _wx_index
+	if _wx_kind[current] == kind and _wx_path[current] == path:
+		_wx_target[current] = gain
+		_wx_target[1 - current] = 0.0
+		return
+	var other := 1 - current
+	if _wx_kind[other] == kind and _wx_path[other] == path:
+		_wx_index = other
+		_wx_target[other] = gain
+		_wx_target[current] = 0.0
+		return
+	var player := weather_b if other == 1 else weather_a
+	if player == null:
+		return
+	player.stream = stream
+	player.set_meta("path", path)
+	_wx_kind[other] = kind
+	_wx_path[other] = path
+	_wx_index = other
+	_wx_target[other] = gain
+	_wx_target[current] = 0.0

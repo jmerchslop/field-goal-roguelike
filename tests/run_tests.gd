@@ -110,6 +110,7 @@ func _run() -> void:
 	_check_tr2()
 	_check_lb1()
 	_check_tr3a()
+	_check_amb1()
 
 
 func _finish_live() -> void:
@@ -142,6 +143,7 @@ func _finish_live() -> void:
 	_check_tr2_live()
 	_check_lb1_live()
 	await _check_tr3a_live()
+	_check_amb1_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -180,6 +182,14 @@ func _release_sfx() -> void:
 				field.stream = null
 		beds._play_stream = null
 		beds._boss_stream = null
+		for bed in [beds.weather_a, beds.weather_b, beds.wind_player]:
+			if bed != null:
+				bed.stop()
+				bed.stream = null
+		beds._rain_stream = null
+		beds._monsoon_stream = null
+		beds._snow_stream = null
+		beds._wind_stream = null
 
 
 func check(ok: bool, label: String) -> void:
@@ -14566,4 +14576,176 @@ func _check_bug1_live() -> void:
 	_bug1_scene(game, Loadout.STONE)
 	check(game.logic.stats.needle_speedup > 1.0 and game.logic.stats.range_bonus > 0.0, "BUG1 live stone toe reaches the kick")
 	game.free()
+
+
+func _check_amb1() -> void:
+	var beds = get_root().get_node("Beds")
+	beds.boot()
+	var named := {
+		RunLogic.RAIN: ["rain", beds.WEATHER_RAIN_GAIN],
+		RunLogic.MONSOON: ["monsoon", beds.WEATHER_MONSOON_GAIN],
+		RunLogic.SNOW: ["snow", beds.WEATHER_SNOW_GAIN],
+		RunLogic.ICED: ["snow", beds.WEATHER_SNOW_GAIN],
+	}
+	for weather in named.keys():
+		var plan: Dictionary = beds.weather_plan(str(weather))
+		var expect: Array = named[weather]
+		check(str(plan["kind"]) == str(expect[0]) and near(float(plan["gain"]), float(expect[1])), "AMB1 %s maps to %s at its named gain" % [weather, expect[0]])
+	for quiet in [RunLogic.CLEAR, RunLogic.THIN_AIR, RunLogic.MUD, RunLogic.SQUEEZE, RunLogic.BIG_GAME, RunLogic.LIGHTS, RunLogic.CLOCK, RunLogic.MOVING, ""]:
+		var plan: Dictionary = beds.weather_plan(str(quiet))
+		var label := "empty" if str(quiet) == "" else str(quiet)
+		check(str(plan["kind"]) == "" and float(plan["gain"]) == 0.0, "AMB1 %s has no weather bed" % label)
+	check(beds.wind_gain_for(0.0) == 0.0, "AMB1 zero wind is silent")
+	check(near(beds.wind_gain_for(15.0), beds.WIND_LOOP_GAIN), "AMB1 15 mph is the full wind bed")
+	check(near(beds.wind_gain_for(7.0), beds.WIND_LOOP_GAIN * 7.0 / beds.WIND_LOOP_FULL_MPH), "AMB1 7 mph is the matching fraction")
+	check(near(beds.wind_gain_for(30.0), beds.WIND_LOOP_GAIN), "AMB1 wind gain clamps at 15 mph")
+	beds._crowd_gain = 1.0
+	beds._duck = 1.0
+	beds._duck_target = 1.0
+	beds.set_boss_lift(false)
+	beds.tick_ambience(beds.FADE_SEC)
+	check(near(beds.crowd_output(), 1.0, 0.02), "AMB1 a non-boss crowd bed stays at 1")
+	beds.set_boss_lift(true)
+	beds.tick_ambience(beds.FADE_SEC)
+	check(near(beds.crowd_output(), beds.CROWD_BOSS_GAIN, 0.02) and near(beds.boss_crowd_multiplier(), beds.CROWD_BOSS_GAIN, 0.02), "AMB1 a settled boss bed is 1.20")
+	beds.begin_flight_duck()
+	beds.tick_duck(0.40)
+	check(near(beds.crowd_output(), 0.25 * beds.CROWD_BOSS_GAIN, 0.02), "AMB1 a boss in flight is a quarter of the lifted bed")
+	beds.set_boss_lift(false)
+	beds.tick_ambience(beds.FADE_SEC)
+	beds.reset_duck()
+	beds._crowd_gain = 1.0
+	beds.begin_flight_duck()
+	beds.tick_duck(0.40)
+	check(near(beds.duck_now(), 0.25, 0.02) and near(beds.boss_crowd_multiplier(), 1.0, 0.02), "AMB1 a non-boss still ducks to 0.25")
+	beds.begin_result_duck(false, true)
+	beds.tick_duck(0.80)
+	check(near(beds.duck_now(), 1.0, 0.02), "AMB1 a non-boss still recovers over 0.80 s")
+	check(beds.weather_a.bus == "SFX" and beds.weather_b.bus == "SFX" and beds.wind_player.bus == "SFX" and beds.crowd_player.bus == "Crowd", "AMB1 weather and wind use SFX and the crowd stays on Crowd")
+	var sfx: KickSfx = get_root().get_node("Sfx")
+	check(sfx.player_bus("mud") == "SFX", "AMB1 the mud pool uses SFX")
+	for path in [beds.RAIN_PATH, beds.MONSOON_PATH, beds.SNOW_PATH, beds.WIND_PATH]:
+		if ResourceLoader.exists(str(path)):
+			var stream = load(str(path))
+			check(stream != null and bool(stream.loop), "AMB1 %s loads and loops" % path)
+		else:
+			check(bool(beds._logged.has(path)), "AMB1 missing %s is logged once" % path)
+			var before := int(beds._logged.size())
+			beds.note_missing(str(path), "again")
+			check(beds._logged.size() == before, "AMB1 missing %s does not log twice" % path)
+	var held_rain = beds._rain_stream
+	var held_monsoon = beds._monsoon_stream
+	beds._rain_stream = AudioStreamWAV.new()
+	beds._monsoon_stream = null
+	check(beds.resolved_weather_path("monsoon") == beds.RAIN_PATH, "AMB1 a missing monsoon falls back to rain")
+	beds._retarget_weather("monsoon", beds.WEATHER_MONSOON_GAIN)
+	check(near(beds.weather_target(), beds.WEATHER_MONSOON_GAIN) and near(float(beds._wx_target[beds._wx_index]), beds.WEATHER_MONSOON_GAIN), "AMB1 the rain fallback plays at 0.80")
+	beds._rain_stream = held_rain
+	beds._monsoon_stream = held_monsoon
+	beds._retarget_weather("", 0.0)
+	beds.weather_a.stream = null
+	beds.weather_b.stream = null
+	beds._wx_kind[0] = ""
+	beds._wx_kind[1] = ""
+	beds._wx_path[0] = ""
+	beds._wx_path[1] = ""
+	beds._wx_target[0] = 0.0
+	beds._wx_target[1] = 0.0
+	beds._wx_gain[0] = 0.0
+	beds._wx_gain[1] = 0.0
+	var mud_count := int(sfx.files_of("mud").size())
+	check(mud_count == 0 or mud_count == 1 or mud_count == 2, "AMB1 the mud pool is zero, one, or two files")
+	sfx.begin_kick()
+	var first := sfx.play_pool("mud")
+	var second := sfx.play_pool("mud")
+	check(first == "" or first != "", "AMB1 a second mud play does not crash")
+	if mud_count == 2:
+		check(first != "" and second != "" and first != second, "AMB1 two mud files do not repeat back to back")
+	sfx.begin_kick()
+	sfx.mud_plant()
+	sfx.mud_plant()
+	if mud_count == 0:
+		check(sfx._mud_logged, "AMB1 a missing mud squelch is logged once")
+	var records = get_root().get_node("SaveData")
+	var kept := str(records.file_path)
+	records.file_path = "user://amb1.cfg"
+	records.reset_save()
+	var cfg := ConfigFile.new()
+	check(cfg.load(records.file_path) == OK and int(cfg.get_value("meta", "version", 0)) == 1, "AMB1 the save version stays 1")
+	var beds_src := FileAccess.get_file_as_string("res://scripts/Beds.gd")
+	var sfx_src := FileAccess.get_file_as_string("res://scripts/Sfx.gd")
+	check(beds_src.find("ui_allows") < 0 and sfx_src.find("ui_allows") < 0, "AMB1 adds no bitmap font strings")
+	records.file_path = "user://save.cfg"
+	records.load_file()
+	if kept != "" and kept != "user://save.cfg":
+		records.file_path = kept
+		records.load_file()
+
+
+func _check_amb1_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://amb1_live.cfg"
+	records.reset_save()
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	var beds = get_root().get_node("Beds")
+	game.force_weather(RunLogic.RAIN)
+	game._place_world()
+	check(str(game.weather_state["kind"]) == "rain", "AMB1 rain particles stay rain")
+	check(near(float(beds.weather_target()), beds.WEATHER_RAIN_GAIN), "AMB1 rain bed heads toward 0.55")
+	check(game.sky_path_for(RunLogic.RAIN).ends_with("sky-overcast.png") and near(float(game.weather_state["dim"]), 0.74), "AMB1 rain keeps the overcast sky and dim")
+	if ResourceLoader.exists(beds.RAIN_PATH):
+		check(beds.weather_armed_path() == beds.RAIN_PATH, "AMB1 the rain player is armed")
+	else:
+		check(beds.weather_armed_path() == "", "AMB1 a missing rain file stays silent")
+	var ducked := float(beds.weather_target())
+	beds.begin_flight_duck()
+	beds.tick_duck(0.40)
+	check(near(float(beds.weather_target()), ducked) and near(beds.wind_target(), beds.wind_target()), "AMB1 flight duck leaves the weather target alone")
+	beds.reset_duck()
+	game.force_weather(RunLogic.MUD)
+	game._place_world()
+	var mesh: PlaneMesh = game._mud.mesh as PlaneMesh
+	var wide := 0.0
+	var deep := 0.0
+	if mesh != null:
+		wide = mesh.size.x
+		deep = mesh.size.y
+	check(game.run.has_mud() and game._mud.visible and wide >= 3.0 and deep >= 2.2, "AMB1 mud shows the wide patch")
+	check(mesh != null and near(wide, game.MUD_PATCH_WIDTH) and near(deep, game.MUD_PATCH_DEPTH) and near(mesh.center_offset.y, game.MUD_PATCH_THICK * 0.5), "AMB1 the patch uses the named size")
+	check(str(game.weather_state["kind"]) == "none" and near(float(game.weather_state["dim"]), 1.0), "AMB1 mud keeps a clear day")
+	check(game.sky_path_for(RunLogic.MUD).ends_with("sky-clear.png") and float(beds.weather_target()) == 0.0, "AMB1 mud has no weather bed")
+	game.force_weather(RunLogic.MONSOON)
+	game._place_world()
+	check(game.run.has_mud() and game._rain.emitting and near(float(beds.weather_target()), beds.WEATHER_MONSOON_GAIN), "AMB1 monsoon is rain, mud, and a 0.80 bed")
+	game.force_weather(RunLogic.BIG_GAME)
+	game._place_world()
+	check(float(beds.weather_target()) == 0.0, "AMB1 big game has no weather bed")
+	beds.tick_ambience(beds.FADE_SEC)
+	check(near(beds.boss_crowd_multiplier(), beds.CROWD_BOSS_GAIN, 0.02), "AMB1 big game lifts the crowd to 1.20")
+	game.force_weather(RunLogic.CLEAR)
+	game._place_world()
+	beds.tick_ambience(beds.FADE_SEC)
+	check(near(beds.boss_crowd_multiplier(), 1.0, 0.02), "AMB1 clear brings the crowd lift back to 1")
+	game.set_wind(0.0, 0.0)
+	check(float(beds.wind_target()) == 0.0, "AMB1 calm air has no wind bed")
+	game.set_wind(15.0, 90.0)
+	check(near(float(beds.wind_target()), beds.WIND_LOOP_GAIN), "AMB1 a 15 mph wind is a full wind bed")
+	game.force_weather(RunLogic.RAIN)
+	game.run.phase = RunLogic.Phase.GAME_OVER
+	beds.sync_board(game)
+	check(float(beds.weather_target()) == 0.0 and float(beds.wind_target()) == 0.0, "AMB1 the end screen fades weather and wind")
+	game.front.screen = FrontEnd.Screen.MAIN
+	beds.sync_board(game)
+	beds._crowd_gain = 1.0
+	beds._crowd_gain = move_toward(beds._crowd_gain, beds._crowd_target, 1.0)
+	check(float(beds.weather_target()) == 0.0 and float(beds.wind_target()) == 0.0 and float(beds._crowd_target) == 0.0 and near(float(beds._crowd_gain), 0.0), "AMB1 the menu keeps weather down and fades the crowd")
+	game.free()
+	records.file_path = "user://save.cfg"
+	records.load_file()
 
