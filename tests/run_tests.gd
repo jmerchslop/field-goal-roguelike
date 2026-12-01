@@ -12627,6 +12627,19 @@ func _check_end1() -> void:
 	check(earned.cash_earned == 0 and earned.cash == 0, "END1 a new run resets cash earned")
 
 
+func _arm_end_screen(game, phase, age: float = 1.0) -> void:
+	game.selecting = false
+	game.showing_records = false
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.run.phase = phase
+	game.end_age = age
+	game.too_weak_age = -1.0
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.awaiting_offer = false
+	game.run.awaiting_mulligan = false
+
+
 func _check_end1_live() -> void:
 	OS.set_environment("FG_SHOTS", "")
 	var records = get_root().get_node("SaveData")
@@ -12667,41 +12680,26 @@ func _check_end1_live() -> void:
 	game.front.screen = FrontEnd.Screen.PLAY
 	game.play_again()
 	check(game.run.run_mode == "endless" and game.run.tad_level == 0 and game.run.phase == RunLogic.Phase.PLAYING, "END1 play again on FAR keeps Endless and TAD 0")
-	game.run.phase = RunLogic.Phase.WIN
+	_arm_end_screen(game, RunLogic.Phase.WIN)
 	game.run.run_mode = "standard"
-	game.front.screen = FrontEnd.Screen.PLAY
-	game.end_age = 1.0
 	game.end_choice = 0
 	game._unhandled_input(_key_event(KEY_RIGHT))
 	check(game.end_choice == 1, "END1 right moves to main menu")
 	game._unhandled_input(_key_event(KEY_SPACE))
 	check(game.front.screen == FrontEnd.Screen.MAIN, "END1 confirm on main menu leaves the run")
-	game.front.screen = FrontEnd.Screen.PLAY
-	game.run.phase = RunLogic.Phase.WIN
-	game.end_age = 1.0
+	_arm_end_screen(game, RunLogic.Phase.WIN)
 	game._unhandled_input(_key_event(KEY_ESCAPE))
 	check(game.front.screen == FrontEnd.Screen.MAIN, "END1 Esc leaves for the main menu")
-	game.front.screen = FrontEnd.Screen.PLAY
-	game.run.phase = RunLogic.Phase.WIN
-	game.end_age = 1.0
-	game.selecting = false
+	_arm_end_screen(game, RunLogic.Phase.WIN)
 	game._unhandled_input(_key_event(KEY_R))
 	check(game.selecting and game.front.screen == FrontEnd.Screen.SELECT, "END1 R opens character select")
-	game.selecting = false
-	game.front.screen = FrontEnd.Screen.PLAY
-	game.run.phase = RunLogic.Phase.WIN
-	game.showing_records = false
-	game.end_age = 1.0
+	_arm_end_screen(game, RunLogic.Phase.WIN)
 	game._unhandled_input(_key_event(KEY_T))
 	check(game.showing_records, "END1 T on a win opens the trophy room")
-	game.showing_records = false
-	game.run.phase = RunLogic.Phase.FAR
-	game.end_age = 1.0
+	_arm_end_screen(game, RunLogic.Phase.FAR)
 	game._unhandled_input(_key_event(KEY_T))
 	check(not game.showing_records and game.run.phase == RunLogic.Phase.FAR, "END1 T on FAR does nothing")
-	game.run.phase = RunLogic.Phase.GAME_OVER
-	game.front.screen = FrontEnd.Screen.PLAY
-	game.end_age = 0.0
+	_arm_end_screen(game, RunLogic.Phase.GAME_OVER, 0.0)
 	game.end_choice = 0
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -13882,11 +13880,7 @@ func _check_tr2_live() -> void:
 	check(game.records_page == 1 and game.highlight == 1, "TR2 Right on the select room does not move the highlight")
 	game._unhandled_input(_key_event(KEY_ESCAPE))
 	check(not game.showing_records, "TR2 Esc leaves the select room")
-	game.selecting = false
-	game.showing_records = false
-	game.front.screen = FrontEnd.Screen.PLAY
-	game.run.phase = RunLogic.Phase.GAME_OVER
-	game.end_age = 1.0
+	_arm_end_screen(game, RunLogic.Phase.GAME_OVER)
 	game.end_choice = 0
 	game.records_page = 2
 	game._unhandled_input(_key_event(KEY_T))
