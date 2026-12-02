@@ -112,6 +112,7 @@ func _run() -> void:
 	_check_tr3a()
 	_check_amb1()
 	_check_amb2a()
+	_check_amb2b()
 
 
 func _finish_live() -> void:
@@ -146,6 +147,7 @@ func _finish_live() -> void:
 	await _check_tr3a_live()
 	_check_amb1_live()
 	_check_amb2a_live()
+	_check_amb2b_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15016,6 +15018,292 @@ func _check_amb2a_live() -> void:
 	game._place_world()
 	var dusk: Color = game._blimp.modulate
 	check(is_equal_approx(dusk.r, game.DUSK_SKY.r) and is_equal_approx(dusk.g, game.DUSK_SKY.g) and is_equal_approx(dusk.b, game.DUSK_SKY.b), "AMB2A under the lights the blimp takes the dusk tint")
+	game.free()
+	records.file_path = "user://save.cfg"
+	records.load_file()
+
+
+func _amb2b_loose_art(path: String) -> bool:
+	var folder := DirAccess.open(path)
+	if folder == null:
+		return false
+	folder.list_dir_begin()
+	var file_name := folder.get_next()
+	while file_name != "":
+		var full := path.path_join(file_name)
+		if folder.current_is_dir():
+			if file_name == "_native" or _amb2b_loose_art(full):
+				return true
+		else:
+			var lower := file_name.to_lower()
+			if lower == "banner-plane-body-blank.png" or lower == "banner-plane-lock.png":
+				return true
+			if lower.begins_with("banner-plane") and lower.find("-000.png") >= 0:
+				return true
+		file_name = folder.get_next()
+	return false
+
+
+func _check_amb2b() -> void:
+	var records = get_root().get_node("SaveData")
+	var kept := str(records.file_path)
+	records.file_path = "user://amb2b.cfg"
+	records.reset_save()
+	var md5s := {
+		"res://art/field/banner-plane-go-for-three-sheet-6x1.png": "4bdc206075484e84051c63573611cd83",
+		"res://art/field/banner-plane-no-doinks-sheet-6x1.png": "c06a76e38e8cd81c691aded2e8dc3631",
+		"res://art/field/banner-plane-nice-kick-sheet-6x1.png": "14d66323ea6e19d44b25c0e789464150",
+	}
+	var art_ok := SkyFlyer.PLANE_SHEET_PATHS.size() == 3
+	for index in 3:
+		var path := str(SkyFlyer.PLANE_SHEET_PATHS[index])
+		var tex: Texture2D = load(path)
+		var import_text := FileAccess.get_file_as_string(path + ".import")
+		if not FileAccess.file_exists(path) or FileAccess.get_md5(path) != str(md5s[path]) or tex == null or tex.get_width() != 4224 or tex.get_height() != 128:
+			art_ok = false
+		if import_text.find("compress/mode=0") < 0 or import_text.find("mipmaps/generate=false") < 0:
+			art_ok = false
+	check(art_ok, "AMB2B the three banner sheets are the locked files")
+	check(SkyFlyer.PLANE_HFRAMES * SkyFlyer.PLANE_VFRAMES == SkyFlyer.PLANE_FRAME_COUNT and SkyFlyer.PLANE_FRAME_COUNT == 6, "AMB2B each banner sheet is six frames")
+	check(not _amb2b_loose_art("res://art"), "AMB2B loose frames and the blank body stay out")
+	var blimp := SkyFlyer.new()
+	check(not blimp.flying and is_equal_approx(blimp.wait_left, SkyFlyer.BLIMP_FIRST_DELAY_SEC), "AMB2B a new flyer is still a waiting blimp")
+	var before_az := blimp.az_deg
+	blimp.tick(SkyFlyer.BLIMP_FIRST_DELAY_SEC)
+	blimp.tick(0.4)
+	check(blimp.flying and is_equal_approx(blimp.az_deg, SkyFlyer.BLIMP_AZ_START_DEG + SkyFlyer.BLIMP_SPEED_DEG_PER_SEC * 0.4) and blimp.frame() == int(blimp.anim_time * SkyFlyer.BLIMP_FPS) % SkyFlyer.BLIMP_FRAME_COUNT, "AMB2B blimp speed and frames are unchanged")
+	var plane := SkyFlyer.new()
+	check(not plane.plane_flying and is_equal_approx(plane.plane_wait_left, SkyFlyer.PLANE_FIRST_DELAY_SEC) and plane.plane_frame() == 0, "AMB2B the plane waits twelve seconds")
+	plane.tick_plane(SkyFlyer.PLANE_FIRST_DELAY_SEC - 1.0, false)
+	check(not plane.plane_flying, "AMB2B the first delay keeps the plane parked")
+	plane.tick_plane(1.0, false)
+	check(plane.plane_flying and is_equal_approx(plane.plane_az_deg, SkyFlyer.PLANE_AZ_START_DEG) and plane.banner_id >= 0 and plane.banner_id <= 2, "AMB2B the plane starts on the left with a banner")
+	var az_before: float = plane.plane_az_deg
+	plane.tick_plane(0.2, false)
+	check(plane.plane_flying and is_equal_approx(plane.plane_az_deg, az_before + SkyFlyer.PLANE_SPEED_DEG_PER_SEC * 0.2) and plane.plane_az_deg > az_before, "AMB2B the plane only moves left to right")
+	var leftward := false
+	var ended := plane.plane_az_deg
+	while plane.plane_flying:
+		var prior: float = plane.plane_az_deg
+		plane.tick_plane(0.25, false)
+		if plane.plane_flying and plane.plane_az_deg <= prior:
+			leftward = true
+		ended = plane.plane_az_deg
+	check(not leftward and not plane.plane_flying and ended >= SkyFlyer.PLANE_AZ_END_DEG and plane.plane_wait_left >= SkyFlyer.PLANE_GAP_MIN_SEC and plane.plane_wait_left <= SkyFlyer.PLANE_GAP_MAX_SEC, "AMB2B the plane ends on the right and waits")
+	var gaps_ok := true
+	for seed in 20:
+		var seeded := SkyFlyer.new()
+		seeded.plane_rng.seed = seed + 9
+		seeded.tick_plane(SkyFlyer.PLANE_FIRST_DELAY_SEC, false)
+		var span := SkyFlyer.PLANE_AZ_END_DEG - SkyFlyer.PLANE_AZ_START_DEG
+		seeded.tick_plane(span / SkyFlyer.PLANE_SPEED_DEG_PER_SEC, false)
+		if seeded.plane_flying or seeded.plane_wait_left < SkyFlyer.PLANE_GAP_MIN_SEC or seeded.plane_wait_left > SkyFlyer.PLANE_GAP_MAX_SEC:
+			gaps_ok = false
+		seeded.tick_plane(seeded.plane_wait_left, false)
+		if not seeded.plane_flying or not is_equal_approx(seeded.plane_az_deg, SkyFlyer.PLANE_AZ_START_DEG):
+			gaps_ok = false
+	check(gaps_ok, "AMB2B twenty seeds wait between passes and restart on the left")
+	var frames := SkyFlyer.new()
+	var cycle_ok := frames.plane_frame() == 0
+	for index in SkyFlyer.PLANE_FRAME_COUNT:
+		frames.plane_anim_time = float(index) / SkyFlyer.PLANE_FPS
+		if frames.plane_frame() != index:
+			cycle_ok = false
+	frames.plane_anim_time = float(SkyFlyer.PLANE_FRAME_COUNT) / SkyFlyer.PLANE_FPS
+	check(cycle_ok and frames.plane_frame() == 0, "AMB2B the propeller frame walks six cells and wraps")
+	var blocked := SkyFlyer.new()
+	blocked.plane_wait_left = 0.01
+	blocked.tick_plane(0.02, true)
+	check(not blocked.plane_flying and is_equal_approx(blocked.plane_wait_left, SkyFlyer.PLANE_RETRY_SEC), "AMB2B a flying blimp holds the plane")
+	blocked.tick_plane(SkyFlyer.PLANE_RETRY_SEC, false)
+	check(blocked.plane_flying and is_equal_approx(blocked.plane_az_deg, SkyFlyer.PLANE_AZ_START_DEG), "AMB2B the plane starts once the blimp is gone")
+	var seen := [false, false, false]
+	var picker := SkyFlyer.new()
+	picker.plane_rng.seed = 11
+	for _pass in 30:
+		picker.plane_flying = false
+		picker.plane_wait_left = 0.01
+		picker.tick_plane(0.02, false)
+		if picker.banner_id >= 0 and picker.banner_id <= 2:
+			seen[picker.banner_id] = true
+		picker.tick_plane((SkyFlyer.PLANE_AZ_END_DEG - SkyFlyer.PLANE_AZ_START_DEG) / SkyFlyer.PLANE_SPEED_DEG_PER_SEC, false)
+	check(seen[0] and seen[1] and seen[2], "AMB2B thirty passes use all three banners")
+	var version := ConfigFile.new()
+	check(version.load(records.file_path) == OK and int(version.get_value("meta", "version", 0)) == 1, "AMB2B the save version stays 1")
+	records.file_path = "user://save.cfg"
+	records.load_file()
+	if kept != "" and kept != "user://save.cfg":
+		records.file_path = kept
+		records.load_file()
+
+
+func _amb2b_rect(game, sprite: Sprite3D) -> Rect2:
+	var camera: Camera3D = game._camera
+	var center := camera.unproject_position(sprite.global_position)
+	var basis := camera.global_transform.basis
+	var half_w := sprite.pixel_size * float(sprite.hframes) * 0.0
+	if sprite == game._plane:
+		half_w = sprite.pixel_size * float(SkyFlyer.PLANE_FRAME_W) * 0.5
+	else:
+		half_w = sprite.pixel_size * float(SkyFlyer.BLIMP_FRAME_W) * 0.5
+	var half_h := sprite.pixel_size * float(SkyFlyer.PLANE_FRAME_H) * 0.5
+	if sprite == game._blimp:
+		half_h = sprite.pixel_size * float(SkyFlyer.BLIMP_FRAME_H) * 0.5
+	var right := camera.unproject_position(sprite.global_position + basis.x * half_w)
+	var up := camera.unproject_position(sprite.global_position + basis.y * half_h)
+	var width := absf(right.x - center.x) * 2.0
+	var height := absf(up.y - center.y) * 2.0
+	return Rect2(center.x - width * 0.5, center.y - height * 0.5, width, height)
+
+
+func _check_amb2b_live() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var records = get_root().get_node("SaveData")
+	records.file_path = "user://amb2b_live.cfg"
+	records.reset_save()
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.selecting = true
+	game.confirm_kicker()
+	game._camera.current = true
+	for _n in 50:
+		game.refresh_view()
+	game.cycle_debug_distance()
+	game.force_weather(RunLogic.MUD)
+	for banner in 3:
+		game.skyflyer.banner_id = banner
+		game._place_camera()
+	var planes := 0
+	var blimps := 0
+	for child in game._world.get_children():
+		if str(child.name) == "BannerPlane":
+			planes += 1
+		if str(child.name) == "Blimp":
+			blimps += 1
+	check(planes == 1 and blimps == 1, "AMB2B the world keeps one plane and one blimp")
+	var screen := Rect2(0, 0, 1280, 720)
+	var fit_ok := true
+	var lower_ok := true
+	for yards in [35.0, 200.0, 500.0, 1000.0]:
+		game.logic.kick_distance = yards
+		game._ensure_field(yards)
+		game.skyflyer.plane_flying = true
+		game.skyflyer.flying = false
+		var usable := PackedFloat32Array()
+		var sample_y := -1.0
+		for step in 111:
+			var az := SkyFlyer.PLANE_AZ_START_DEG + float(step)
+			game.skyflyer.plane_az_deg = az
+			game._place_camera()
+			var rect := _amb2b_rect(game, game._plane)
+			var center := rect.get_center()
+			if screen.encloses(rect) and center.y <= 720.0 * 0.4:
+				usable.append(az)
+				sample_y = center.y
+		var radius: float = game._camera.global_position.distance_to(game._plane.global_position)
+		var az_lo := 0.0
+		var az_hi := 0.0
+		if usable.size() > 0:
+			az_lo = usable[0]
+			az_hi = usable[usable.size() - 1]
+		elif yards > 35.0:
+			fit_ok = false
+		if radius <= 300.0:
+			fit_ok = false
+		if yards == 200.0 or yards == 500.0:
+			game.skyflyer.flying = true
+			game.skyflyer.az_deg = -10.0
+			game.skyflyer.plane_az_deg = -10.0
+			game._place_camera()
+			var plane_y: float = _amb2b_rect(game, game._plane).get_center().y
+			var blimp_y: float = _amb2b_rect(game, game._blimp).get_center().y
+			if plane_y <= blimp_y:
+				lower_ok = false
+			game.skyflyer.flying = false
+		print("AMB2B ", yards, " yd usable az ", az_lo, " to ", az_hi, " center y ", sample_y, " radius ", radius)
+	check(fit_ok and lower_ok, "AMB2B the plane crosses under the blimp")
+	game.logic.kick_distance = 200.0
+	game._ensure_field(200.0)
+	game.run.kick_number = 1
+	game.skyflyer.flying = false
+	game.skyflyer.plane_flying = true
+	game.skyflyer.plane_az_deg = -2.0
+	game.skyflyer.banner_id = 1
+	game.force_weather(RunLogic.CLEAR)
+	var sheet := ""
+	if game._plane.texture != null:
+		sheet = str(game._plane.texture.resource_path)
+	check(game._plane.visible and sheet == str(SkyFlyer.PLANE_SHEET_PATHS[1]), "AMB2B the live sprite uses the chosen banner")
+	check(not game._plane.flip_h and game._plane.scale.x > 0.0, "AMB2B the plane is not flipped")
+	game.force_weather(RunLogic.MUD)
+	check(game._plane.visible and not game._plane.flip_h, "AMB2B mud shows the plane")
+	game.force_weather(RunLogic.THIN_AIR)
+	check(game._plane.visible, "AMB2B thin air shows the plane")
+	game.force_weather(RunLogic.RAIN)
+	check(not game._plane.visible, "AMB2B rain hides the plane")
+	var rain_az: float = game.skyflyer.plane_az_deg
+	game.tick_sky(1.0)
+	check(not game._plane.visible and is_equal_approx(game.skyflyer.plane_az_deg, rain_az + SkyFlyer.PLANE_SPEED_DEG_PER_SEC), "AMB2B a hidden plane pass keeps moving")
+	game.force_weather(RunLogic.CLEAR)
+	check(game._plane.visible, "AMB2B clear weather brings the plane back")
+	game.force_weather(RunLogic.SNOW)
+	check(not game._plane.visible, "AMB2B snow hides the plane")
+	game.force_weather(RunLogic.MONSOON)
+	check(not game._plane.visible, "AMB2B monsoon hides the plane")
+	game.force_weather(RunLogic.ICED)
+	check(not game._plane.visible, "AMB2B iced hides the plane")
+	game.force_weather(RunLogic.CLEAR)
+	game.run.kick_number = 5
+	game._place_camera()
+	check(game.run.is_boss() and not game._plane.visible and not game._plane.flip_h, "AMB2B a boss kick has no plane")
+	game.run.kick_number = 1
+	game.skyflyer.plane_flying = false
+	game._place_camera()
+	check(not game._plane.visible, "AMB2B a waiting plane stays hidden")
+	game.skyflyer.plane_flying = true
+	game.front.screen = FrontEnd.Screen.TITLE
+	game._place_camera()
+	check(not game._plane.visible, "AMB2B the title hides the plane")
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.selecting = true
+	game._place_camera()
+	check(not game._plane.visible, "AMB2B character select hides the plane")
+	game.selecting = false
+	game.skyflyer.flying = true
+	game.skyflyer.az_deg = -8.0
+	game.skyflyer.plane_flying = true
+	game.skyflyer.plane_az_deg = -4.0
+	game._place_camera()
+	var hidden_az: float = game.skyflyer.plane_az_deg
+	check(game._blimp.visible and not game._plane.visible, "AMB2B the blimp hides the plane")
+	game.tick_sky(0.5)
+	check(game.skyflyer.plane_az_deg > hidden_az, "AMB2B the hidden plane keeps its heading")
+	game.skyflyer.flying = false
+	game._place_camera()
+	check(game._plane.visible and game.skyflyer.plane_flying and not game._plane.flip_h and game._plane.scale.x > 0.0, "AMB2B the plane returns when the blimp lands")
+	var held_az: float = game.skyflyer.plane_az_deg
+	game._taking_pictures = false
+	game.paused = true
+	game._process(1.0)
+	check(is_equal_approx(game.skyflyer.plane_az_deg, held_az), "AMB2B pause does not move the plane")
+	game.paused = false
+	game._taking_pictures = true
+	game.skyflyer.flying = false
+	game.force_weather(RunLogic.CLEAR)
+	var white: Color = game._plane.modulate
+	check(is_equal_approx(white.r, 1.0) and is_equal_approx(white.g, 1.0) and is_equal_approx(white.b, 1.0), "AMB2B daylight leaves the plane white")
+	game.force_weather(RunLogic.LIGHTS)
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.run.awaiting_offer = false
+	game.run.awaiting_shop = false
+	game.skyflyer.flying = false
+	game.skyflyer.plane_flying = true
+	game._place_world()
+	var dusk: Color = game._plane.modulate
+	check(is_equal_approx(dusk.r, game.DUSK_SKY.r) and is_equal_approx(dusk.g, game.DUSK_SKY.g) and is_equal_approx(dusk.b, game.DUSK_SKY.b), "AMB2B under the lights the plane takes the dusk tint")
 	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()

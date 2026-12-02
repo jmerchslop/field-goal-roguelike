@@ -258,6 +258,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "amb2b":
+		if not await _capture_amb2b():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "amb2a":
 		if not await _capture_amb2a():
 			get_tree().quit(1)
@@ -6773,6 +6779,137 @@ func _amb1_kick(weather: String) -> void:
 	board.logic.phase = KickLogic.Phase.AIMING
 	board.set_wind(0.0, 0.0)
 	board.force_weather(weather)
+
+
+func _amb2b_place(distance: float, az: float, anim: float, weather: String, banner: int) -> void:
+	board.paused = false
+	board.selecting = false
+	board.showing_records = false
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.confirm_kicker()
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	board.run.awaiting_offer = false
+	board.logic.phase = KickLogic.Phase.AIMING
+	board.logic.kick_distance = distance
+	board._ensure_field(distance)
+	board.force_weather(weather)
+	board.skyflyer.flying = false
+	board.skyflyer.plane_flying = true
+	board.skyflyer.plane_az_deg = az
+	board.skyflyer.plane_anim_time = anim
+	board.skyflyer.banner_id = banner
+	board.run.phase = RunLogic.Phase.PLAYING
+	board._place_camera()
+
+
+func _capture_amb2b() -> bool:
+	SaveData.file_path = "user://amb2b_shot.cfg"
+	SaveData.reset_save()
+	_amb2b_place(35.0, -22.0, 0.2, RunLogic.CLEAR, 0)
+	if not await _capture("amb2b_35_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.CLEAR, 1)
+	if not await _capture("amb2b_200_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(500.0, 0.0, 0.2, RunLogic.CLEAR, 2)
+	if not await _capture("amb2b_500_clear.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	var strips: Array[Image] = []
+	for banner in 3:
+		_amb2b_place(200.0, -2.0, 0.2, RunLogic.CLEAR, banner)
+		if not await _capture("amb2b_200_banner_%d.png" % banner):
+			SaveData.file_path = "user://save.cfg"
+			SaveData.load_file()
+			return false
+		strips.append(Image.load_from_file(shot_dir.path_join("amb2b_200_banner_%d.png" % banner)))
+	var stack := Image.create(1280, 2160, false, Image.FORMAT_RGBA8)
+	for index in strips.size():
+		stack.blit_rect(strips[index], Rect2i(0, 0, 1280, 720), Vector2i(0, index * 720))
+	var stack_err: Error = stack.save_png(shot_dir.path_join("amb2b_200_banners.png"))
+	if stack_err != OK:
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	print("Saved ", shot_dir.path_join("amb2b_200_banners.png"), " ", stack.get_width(), "x", stack.get_height())
+	_amb2b_place(200.0, -2.0, 0.0, RunLogic.CLEAR, 0)
+	if not await _capture("amb2b_200_frame0.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.3, RunLogic.CLEAR, 0)
+	if not await _capture("amb2b_200_frame_half.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	var early := Image.load_from_file(shot_dir.path_join("amb2b_200_frame0.png"))
+	var late := Image.load_from_file(shot_dir.path_join("amb2b_200_frame_half.png"))
+	var pair := Image.create(2560, 720, false, Image.FORMAT_RGBA8)
+	pair.blit_rect(early, Rect2i(0, 0, 1280, 720), Vector2i(0, 0))
+	pair.blit_rect(late, Rect2i(0, 0, 1280, 720), Vector2i(1280, 0))
+	var pair_err: Error = pair.save_png(shot_dir.path_join("amb2b_200_frames.png"))
+	if pair_err != OK:
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	print("Saved ", shot_dir.path_join("amb2b_200_frames.png"), " ", pair.get_width(), "x", pair.get_height())
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.RAIN, 1)
+	if not await _capture("amb2b_200_rain_hidden.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.SNOW, 1)
+	if not await _capture("amb2b_200_snow_hidden.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.MUD, 1)
+	if not await _capture("amb2b_200_mud.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.LIGHTS, 2)
+	board.skyflyer.flying = false
+	board.skyflyer.plane_flying = true
+	board._place_world()
+	board._place_camera()
+	if not await _capture("amb2b_200_dusk.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.CLEAR, 0)
+	board.skyflyer.flying = true
+	board.skyflyer.az_deg = -4.0
+	board.skyflyer.plane_flying = true
+	board.skyflyer.plane_az_deg = 2.0
+	board._place_camera()
+	if not await _capture("amb2b_200_blimp_priority.png"):
+		SaveData.file_path = "user://save.cfg"
+		SaveData.load_file()
+		return false
+	_amb2b_place(200.0, -2.0, 0.2, RunLogic.CLEAR, 1)
+	board.cam_started = true
+	board.cam_skipped = false
+	board.logic.phase = KickLogic.Phase.FLIGHT
+	board.logic.flight_elapsed = 0.8
+	board.logic.flight_duration = 2.2
+	board.logic.ball_forward_yards = 90.0
+	Settings.ball_cam = true
+	board.skyflyer.flying = false
+	board.skyflyer.plane_flying = true
+	board._place_world()
+	board._place_camera()
+	var saved := await _capture("amb2b_flight_chase.png")
+	SaveData.file_path = "user://save.cfg"
+	SaveData.load_file()
+	return saved
 
 
 func _amb2a_place(distance: float, az: float, anim: float, weather: String) -> void:

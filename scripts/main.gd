@@ -117,6 +117,7 @@ var _sky_mat: ShaderMaterial
 var sky_texture_path := ""
 var skyflyer: SkyFlyer = SkyFlyer.new()
 var _blimp: Sprite3D
+var _plane: Sprite3D
 var _weather_anchor: Node3D
 var _rain: GPUParticles3D
 var _snow: GPUParticles3D
@@ -2405,6 +2406,7 @@ func _build_field() -> void:
 	_build_sky()
 	_build_weather()
 	_build_blimp()
+	_build_plane()
 	_ensure_field(35.0)
 	_apply_lights_look()
 
@@ -2413,8 +2415,10 @@ func tick_sky(delta: float) -> void:
 	if skyflyer == null:
 		return
 	skyflyer.tick(delta)
+	skyflyer.tick_plane(delta, skyflyer.flying)
 	var rig := camera_rig(logic.kick_distance, logic.start_lateral_yards)
 	_place_blimp(rig)
+	_place_plane(rig)
 
 
 func _build_blimp() -> void:
@@ -2465,6 +2469,60 @@ func _place_blimp(rig: Dictionary) -> void:
 	if not SkyFlyer.BLIMP_ON_BOSS and run != null and run.is_boss():
 		show = false
 	_blimp.visible = show
+
+
+func _build_plane() -> void:
+	if _world == null or _world.get_node_or_null("BannerPlane") != null:
+		return
+	var tex := load(SkyFlyer.PLANE_SHEET_PATHS[0]) as Texture2D
+	var sprite := Sprite3D.new()
+	sprite.name = "BannerPlane"
+	sprite.texture = tex
+	sprite.hframes = SkyFlyer.PLANE_HFRAMES
+	sprite.vframes = SkyFlyer.PLANE_VFRAMES
+	sprite.frame = 0
+	sprite.flip_h = false
+	sprite.scale = Vector3.ONE
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.transparent = true
+	sprite.shaded = false
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.alpha_scissor_threshold = 0.45
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.double_sided = true
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.visible = false
+	_world.add_child(sprite)
+	_plane = sprite
+
+
+func _place_plane(rig: Dictionary) -> void:
+	if _plane == null or _camera == null or skyflyer == null:
+		return
+	var el := SkyFlyer.elevation_deg(rig["position"], rig["look"], float(rig["fov"]), SkyFlyer.PLANE_BAND)
+	var aim := SkyFlyer.direction(skyflyer.plane_az_deg, el)
+	var radius := _camera.far * SkyFlyer.PLANE_RADIUS_FRAC
+	_plane.global_position = _camera.global_position + aim * radius
+	_plane.pixel_size = 2.0 * radius * tan(deg_to_rad(SkyFlyer.PLANE_ANGULAR_WIDTH_DEG) * 0.5) / float(SkyFlyer.PLANE_FRAME_W)
+	_plane.frame = skyflyer.plane_frame()
+	_plane.flip_h = false
+	if _plane.scale.x < 0.0:
+		_plane.scale.x = absf(_plane.scale.x)
+	var sheet := str(SkyFlyer.PLANE_SHEET_PATHS[skyflyer.banner_id])
+	var current := ""
+	if _plane.texture != null:
+		current = str(_plane.texture.resource_path)
+	if current != sheet:
+		_plane.texture = load(sheet)
+	var sky: Color = lights_look["sky"]
+	_plane.modulate = sky
+	var show := skyflyer.plane_flying and str(weather_state.get("kind", "")) == "none" and _blimp_screen_live()
+	if not SkyFlyer.PLANE_ON_BOSS and run != null and run.is_boss():
+		show = false
+	if _blimp != null and _blimp.visible:
+		show = false
+	_plane.visible = show
 
 
 func field_span_yards() -> float:
@@ -5094,6 +5152,7 @@ func _place_camera() -> void:
 	_frame_sky(rig)
 	_place_weather()
 	_place_blimp(rig)
+	_place_plane(rig)
 	var sun := $Sun as DirectionalLight3D
 	if sun != null:
 		sun.directional_shadow_max_distance = maxf(160.0, p0.z + 40.0)

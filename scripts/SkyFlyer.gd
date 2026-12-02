@@ -18,17 +18,48 @@ const BLIMP_FIRST_DELAY_SEC := 4.0
 const BLIMP_GAP_MIN_SEC := 20.0
 const BLIMP_GAP_MAX_SEC := 60.0
 const BLIMP_ON_BOSS := false
+const PLANE_SHEET_PATHS: PackedStringArray = [
+	"res://art/field/banner-plane-go-for-three-sheet-6x1.png",
+	"res://art/field/banner-plane-no-doinks-sheet-6x1.png",
+	"res://art/field/banner-plane-nice-kick-sheet-6x1.png",
+]
+const PLANE_BANNER_COUNT := 3
+const PLANE_FRAME_W := 704
+const PLANE_FRAME_H := 128
+const PLANE_HFRAMES := 6
+const PLANE_VFRAMES := 1
+const PLANE_FRAME_COUNT := 6
+const PLANE_FPS := 10.0
+const PLANE_ANGULAR_WIDTH_DEG := 20.0
+const PLANE_BAND := 0.25
+const PLANE_RADIUS_FRAC := 0.90
+const PLANE_AZ_START_DEG := -55.0
+const PLANE_AZ_END_DEG := 55.0
+const PLANE_SPEED_DEG_PER_SEC := 5.0
+const PLANE_FIRST_DELAY_SEC := 12.0
+const PLANE_GAP_MIN_SEC := 30.0
+const PLANE_GAP_MAX_SEC := 80.0
+const PLANE_RETRY_SEC := 3.0
+const PLANE_ON_BOSS := false
 
 var flying := false
 var az_deg := 0.0
 var wait_left := BLIMP_FIRST_DELAY_SEC
 var anim_time := 0.0
 var rng := RandomNumberGenerator.new()
+var plane_flying := false
+var plane_az_deg := 0.0
+var plane_wait_left := PLANE_FIRST_DELAY_SEC
+var plane_anim_time := 0.0
+var plane_rng := RandomNumberGenerator.new()
+var banner_id := 0
 
 
 func _init() -> void:
 	rng.randomize()
+	plane_rng.randomize()
 	wait_left = BLIMP_FIRST_DELAY_SEC
+	plane_wait_left = PLANE_FIRST_DELAY_SEC
 
 
 func tick(delta: float) -> void:
@@ -49,6 +80,31 @@ func frame() -> int:
 	var index := int(anim_time * BLIMP_FPS) % BLIMP_FRAME_COUNT
 	if index < 0:
 		index += BLIMP_FRAME_COUNT
+	return index
+
+
+func tick_plane(delta: float, blimp_is_flying: bool) -> void:
+	plane_anim_time += delta
+	if not plane_flying:
+		plane_wait_left -= delta
+		if plane_wait_left <= 0.0:
+			if blimp_is_flying:
+				plane_wait_left = PLANE_RETRY_SEC
+			else:
+				plane_flying = true
+				plane_az_deg = PLANE_AZ_START_DEG
+				banner_id = plane_rng.randi_range(0, PLANE_BANNER_COUNT - 1)
+		return
+	plane_az_deg += PLANE_SPEED_DEG_PER_SEC * delta
+	if plane_az_deg >= PLANE_AZ_END_DEG:
+		plane_flying = false
+		plane_wait_left = plane_rng.randf_range(PLANE_GAP_MIN_SEC, PLANE_GAP_MAX_SEC)
+
+
+func plane_frame() -> int:
+	var index := int(plane_anim_time * PLANE_FPS) % PLANE_FRAME_COUNT
+	if index < 0:
+		index += PLANE_FRAME_COUNT
 	return index
 
 
