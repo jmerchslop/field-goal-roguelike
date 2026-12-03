@@ -114,6 +114,7 @@ func _run() -> void:
 	_check_amb2a()
 	_check_amb2b()
 	_check_pt32b()
+	_check_pt33a()
 
 
 func _finish_live() -> void:
@@ -15386,6 +15387,67 @@ func _check_pt32b() -> void:
 	check(not dealt.reroll_offer() and not redraw_second and not _offer_has(dealt.offer, Loadout.SECOND_LOOK) and dealt.offer.size() == kept.size(), "PT3-2B a Standard TAD 5 offer reroll has no Second Look")
 	check(_offer_has(Loadout.legal_equipment(dealt.loadout_state()), Loadout.SCOUT_LID), "PT3-2B Scout Lid is still offered at Standard TAD 5")
 	check(bare._perk_rank(Loadout.SECOND_LOOK) == 1 and bare.lived_effect_line(Loadout.SECOND_LOOK, 1).find("Off at TAD 5+") >= 0, "PT3-2B an owned Second Look stays on the belt and says Off at TAD 5+")
+
+
+func _pt33a_settings(path: String) -> GameSettings:
+	var settings := GameSettings.new()
+	settings.file_path = path
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return settings
+
+
+func _check_pt33a() -> void:
+	var live: Variant = get_root().get_node("Settings")
+	var missing := _pt33a_settings("user://pt33a_missing.cfg")
+	missing.load_file()
+	check(missing.music == 35 and missing.crowd == 75 and missing.sfx == 100, "PT3-3A no settings file loads Music 35, Crowd 75, and Special Effects 100")
+	var partial_cfg := ConfigFile.new()
+	partial_cfg.set_value("audio", "music", 12)
+	partial_cfg.set_value("audio", "sfx", 88)
+	partial_cfg.save("user://pt33a_partial.cfg")
+	var partial := _pt33a_settings("user://pt33a_partial.cfg")
+	partial_cfg.save(partial.file_path)
+	partial.music = 1
+	partial.crowd = 2
+	partial.sfx = 3
+	partial.load_file()
+	check(partial.music == 12 and partial.crowd == 75 and partial.sfx == 88, "PT3-3A a missing audio key uses its new default and the saved keys stay")
+	var full_cfg := ConfigFile.new()
+	full_cfg.set_value("audio", "music", 100)
+	full_cfg.set_value("audio", "crowd", 100)
+	full_cfg.set_value("audio", "sfx", 100)
+	full_cfg.save("user://pt33a_full.cfg")
+	var full := _pt33a_settings("user://pt33a_full.cfg")
+	full_cfg.save(full.file_path)
+	full.load_file()
+	check(full.music == 100 and full.crowd == 100 and full.sfx == 100, "PT3-3A saved 100/100/100 stays 100/100/100")
+	var same_cfg := ConfigFile.new()
+	same_cfg.set_value("audio", "music", 35)
+	same_cfg.set_value("audio", "crowd", 75)
+	same_cfg.set_value("audio", "sfx", 100)
+	same_cfg.save("user://pt33a_same.cfg")
+	var same := _pt33a_settings("user://pt33a_same.cfg")
+	same_cfg.save(same.file_path)
+	same.music = 100
+	same.crowd = 100
+	same.sfx = 0
+	same.load_file()
+	check(same.music == 35 and same.crowd == 75 and same.sfx == 100, "PT3-3A saved 35/75/100 stays 35/75/100")
+	var reset := _pt33a_settings("user://pt33a_reset.cfg")
+	reset.music = 11
+	reset.crowd = 22
+	reset.sfx = 33
+	reset._fill_default_binds()
+	reset.reset_controls()
+	check(reset.music == 11 and reset.crowd == 22 and reset.sfx == 33, "PT3-3A Reset Controls does not change the three volumes")
+	live.apply_binds()
+	live.apply_volumes()
+	missing.free()
+	partial.free()
+	full.free()
+	same.free()
+	reset.free()
 
 
 func _check_pt32a() -> void:

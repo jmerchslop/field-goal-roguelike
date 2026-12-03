@@ -29,10 +29,14 @@ const ACTION_ROWS: Array[Dictionary] = [
 	{"id": "trophy", "name": "TROPHY ROOM", "key": KEY_T, "column": 1, "row": 7},
 ]
 
+const MUSIC_DEFAULT := 35
+const CROWD_DEFAULT := 75
+const SFX_DEFAULT := 100
+
 var file_path := FILE_PATH_DEFAULT
-var music := 100
-var crowd := 100
-var sfx := 100
+var music := MUSIC_DEFAULT
+var crowd := CROWD_DEFAULT
+var sfx := SFX_DEFAULT
 var ball_cam := KickConstants.BALL_CAM_DEFAULT
 var binds: Dictionary = {}
 
@@ -65,9 +69,9 @@ func load_file() -> void:
 	if cfg.load(file_path) != OK:
 		save_file()
 		return
-	music = _clamp_volume(cfg.get_value("audio", "music", 100))
-	crowd = _clamp_volume(cfg.get_value("audio", "crowd", 100))
-	sfx = _clamp_volume(cfg.get_value("audio", "sfx", 100))
+	music = _clamp_volume(cfg.get_value("audio", "music", MUSIC_DEFAULT))
+	crowd = _clamp_volume(cfg.get_value("audio", "crowd", CROWD_DEFAULT))
+	sfx = _clamp_volume(cfg.get_value("audio", "sfx", SFX_DEFAULT))
 	ball_cam = bool(cfg.get_value("video", "ball_cam", KickConstants.BALL_CAM_DEFAULT))
 	for row in ACTION_ROWS:
 		var id := str(row["id"])
