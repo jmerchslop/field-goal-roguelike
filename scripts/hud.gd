@@ -2704,6 +2704,14 @@ func _icon(path: String) -> Texture2D:
 	return texture
 
 
+func slot_tooltip_body(id: String, rank: int) -> String:
+	var shown := rank if rank > 0 else 1
+	var body := str(game.run.lived_effect_line(id, shown))
+	if id == Loadout.CHAIN_GANG:
+		body += " " + str(game.run.chain_gang_belt_line())
+	return body
+
+
 func _draw_slot_tooltip() -> void:
 	if game != null and game.end_screen_up():
 		return
@@ -2722,7 +2730,7 @@ func _draw_slot_tooltip() -> void:
 		if badge != "":
 			title += " " + badge
 		lines.append(title)
-		lines.append_array(_wrap_lines(game.run.lived_effect_line(id, rank if rank > 0 else 1), 248.0, 14))
+		lines.append_array(_wrap_lines(slot_tooltip_body(id, rank), 248.0, 14))
 	var anchor: Rect2 = hit["rect"]
 	var box := Rect2(anchor.position + Vector2(0, anchor.size.y + 8.0), Vector2(264, 16.0 + float(lines.size()) * 18.0))
 	if box.position.x + box.size.x > KickConstants.WINDOW_WIDTH - 8.0:

@@ -115,6 +115,7 @@ func _run() -> void:
 	_check_amb2b()
 	_check_pt32b()
 	_check_pt33a()
+	_check_pt33b()
 
 
 func _finish_live() -> void:
@@ -15448,6 +15449,54 @@ func _check_pt33a() -> void:
 	full.free()
 	same.free()
 	reset.free()
+
+
+class _PT33BBelt:
+	extends RefCounted
+	var run
+
+
+func _check_pt33b() -> void:
+	var card := Loadout.effect_line(Loadout.CHAIN_GANG, 1)
+	check(card.find("to how far you can kick") >= 0 and card.find("up to +10 yd") >= 0 and card.find("A miss resets the streak.") >= 0, "PT3-3B Chain Gang says it adds to how far you can kick")
+	var hyped := RunLogic.new()
+	hyped.start_with_kicker(Kickers.WALK_ON)
+	hyped.give(Loadout.HYPE_MAN, 1)
+	hyped.give(Loadout.CHAIN_GANG, 1)
+	var boosted := hyped.lived_effect_line(Loadout.CHAIN_GANG, 1)
+	check(boosted.find("+1.5") >= 0 and boosted.find("+15") >= 0 and boosted.find("to how far you can kick") >= 0, "PT3-3B Hype Man I still scales Chain Gang to +1.5 and +15")
+	var gang := RunLogic.new()
+	gang.start_with_kicker(Kickers.WALK_ON)
+	gang.give(Loadout.CHAIN_GANG, 1)
+	var hud = load("res://scripts/hud.gd").new()
+	var host := _PT33BBelt.new()
+	host.run = gang
+	hud.game = host
+	gang.streak = 0
+	check(hud.slot_tooltip_body(Loadout.CHAIN_GANG, 1).find("Currently at +0 yd.") >= 0, "PT3-3B the belt tooltip at streak 0 says Currently at +0 yd.")
+	gang.streak = 3
+	check(hud.slot_tooltip_body(Loadout.CHAIN_GANG, 1).find("Currently at +3 yd.") >= 0, "PT3-3B the belt tooltip at streak 3 says Currently at +3 yd.")
+	gang.streak = 11
+	check(hud.slot_tooltip_body(Loadout.CHAIN_GANG, 1).find("Currently at +10 yd.") >= 0, "PT3-3B the belt tooltip past the cap says Currently at +10 yd.")
+	gang.streak = 4
+	gang.practicing = true
+	check(hud.slot_tooltip_body(Loadout.CHAIN_GANG, 1).find("Currently at +0 yd.") >= 0, "PT3-3B Practice Swing shows Currently at +0 yd.")
+	gang.practicing = false
+	check(gang.lived_effect_line(Loadout.CHAIN_GANG, 1).find("Currently at") < 0 and card.find("Currently at") < 0, "PT3-3B the offer card does not say Currently at")
+	gang.streak = 0
+	gang.prepare_kick_stats()
+	var base_range := float(gang.stats.range_bonus)
+	gang.streak = 3
+	gang.prepare_kick_stats()
+	var at_3 := float(gang.stats.range_bonus)
+	gang.streak = 10
+	gang.prepare_kick_stats()
+	var at_10 := float(gang.stats.range_bonus)
+	gang.streak = 11
+	gang.prepare_kick_stats()
+	var at_11 := float(gang.stats.range_bonus)
+	check(near(base_range - base_range, 0.0) and near(at_3, base_range + 3.0) and near(at_10, base_range + 10.0) and near(at_11, base_range + 10.0), "PT3-3B Chain Gang still adds 0, 3, 10, and 10 yards to MAX")
+	hud.free()
 
 
 func _check_pt32a() -> void:

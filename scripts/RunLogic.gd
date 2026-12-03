@@ -1824,6 +1824,13 @@ func chain_gang_raw() -> float:
 	return minf(float(maxi(streak, 0)) * step, cap)
 
 
+func chain_gang_belt_line() -> String:
+	var yards := 0.0
+	if not practicing:
+		yards = _scaled_perk_yards(chain_gang_raw())
+	return "Currently at +%s yd." % Loadout._trim_number(yards)
+
+
 func _scaled_perk_yards(raw: float) -> float:
 	if raw <= 0.0:
 		return 0.0

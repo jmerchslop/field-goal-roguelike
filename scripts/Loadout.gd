@@ -607,7 +607,7 @@ static func effect_line(id: String, rank: int) -> String:
 		SECOND_LOOK:
 			return "One free offer reroll every 5 kicks. Unused free rerolls carry over."
 		CHAIN_GANG:
-			return "Each consecutive make adds +1 yd on the next kick, up to +10 yd. A miss resets the streak."
+			return "Each consecutive make adds +1 yd to how far you can kick on the next kick, up to +10 yd. A miss resets the streak."
 		HYPE_MAN:
 			return _hype_card(rank, {})
 		GEAR_MANAGER:
@@ -813,7 +813,7 @@ static func lived_line(id: String, rank: int, state: Dictionary) -> String:
 		var slow := 1.0 - (1.0 - 0.90) * hype
 		return "In rain, snow, mud, or Monsoon: +%s yd and both needles ×%s." % [_trim_number(4.0 * hype), _factor_text(slow)]
 	if id == CHAIN_GANG:
-		return "Each consecutive make adds +%s yd on the next kick, up to +%s yd. A miss resets the streak." % [_trim_number(hype), _trim_number(10.0 * hype)]
+		return "Each consecutive make adds +%s yd to how far you can kick on the next kick, up to +%s yd. A miss resets the streak." % [_trim_number(hype), _trim_number(10.0 * hype)]
 	return effect_line(id, rank)
 
 
