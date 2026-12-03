@@ -44,6 +44,7 @@ func _draw() -> void:
 	var run: RunLogic = game.run
 	_draw_cam_dip()
 	_draw_weather_tint(run)
+	_draw_tunnel_fade()
 	if not run.awaiting_offer and not run.awaiting_rung:
 		_draw_meter(logic, run)
 	_draw_hud(logic, run)
@@ -745,14 +746,23 @@ func _draw_hud(logic: KickLogic, run: RunLogic) -> void:
 	texture_filter = saved
 
 
-func _draw_kick_bug(logic: KickLogic, run: RunLogic) -> void:
-	var show_mph := logic.stats.flag_reader
-	var speed := run.shown_wind_speed()
-	var big_game := run.is_boss() and run.weather == RunLogic.BIG_GAME
+func shows_wind_readout() -> bool:
+	return game == null or not game.tunnel_vision_on()
+
+
+func shows_wind_detail(logic: KickLogic) -> bool:
+	return logic != null and logic.stats.flag_reader and shows_wind_readout()
+
+
+func shows_laser(logic: KickLogic) -> bool:
+	return logic != null and logic.stats.path_percent > 0.0 and shows_wind_readout()
+
+
+func kick_bug_extra(logic: KickLogic, run: RunLogic) -> int:
 	var extra := 0
-	if show_mph:
+	if shows_wind_detail(logic):
 		extra += 16
-	if big_game:
+	if run.is_boss() and run.weather == RunLogic.BIG_GAME:
 		extra += 16
 	if run.post_shift_yards() != 0:
 		extra += 16
@@ -760,6 +770,14 @@ func _draw_kick_bug(logic: KickLogic, run: RunLogic) -> void:
 		extra += 16
 	if run.rung_tag() != "":
 		extra += 16
+	return extra
+
+
+func _draw_kick_bug(logic: KickLogic, run: RunLogic) -> void:
+	var show_mph := logic.stats.flag_reader
+	var speed := run.shown_wind_speed()
+	var big_game := run.is_boss() and run.weather == RunLogic.BIG_GAME
+	var extra := kick_bug_extra(logic, run)
 	var bug := Rect2(868, 10, 398, 74 + extra)
 	_steel_panel(bug)
 	var cream := Color(0.93, 0.91, 0.84)
@@ -790,16 +808,17 @@ func _draw_kick_bug(logic: KickLogic, run: RunLogic) -> void:
 	if BitmapFonts.measure_px("ui", weather, name_size) > 150:
 		name_size = 11
 	_pg(weather, Vector2(name_x, row_y), name_size, cream)
-	var wind := BroadcastHud.wind_band(speed, show_mph)
-	var wind_x := maxf(bug.position.x + 168.0, name_x + float(BitmapFonts.measure_px("ui", weather, name_size)) + 18.0)
-	_pg(wind, Vector2(wind_x, row_y), 13, cream)
-	_wind_pip(Vector2(wind_x - 12.0, row_y + 8), speed, run.wind_direction)
+	if shows_wind_readout():
+		var wind := BroadcastHud.wind_band(speed, show_mph)
+		var wind_x := maxf(bug.position.x + 168.0, name_x + float(BitmapFonts.measure_px("ui", weather, name_size)) + 18.0)
+		_pg(wind, Vector2(wind_x, row_y), 13, cream)
+		_wind_pip(Vector2(wind_x - 12.0, row_y + 8), speed, run.wind_direction)
 	if run.tad_active(1):
 		var tag := "TAD %d" % run.tad_level
 		var tag_w := BitmapFonts.measure_px("ui", tag, 13)
 		_pg(tag, Vector2(bug.position.x + bug.size.x - float(tag_w) - 8.0, row_y), 13, Color(0.95, 0.78, 0.28))
 	row_y += 16
-	if show_mph:
+	if shows_wind_detail(logic):
 		_pg(BroadcastHud.wind_detail(speed, run.wind_direction), Vector2(bug.position.x + 8, row_y), 12, Color(0.55, 0.9, 0.95))
 		row_y += 16
 	if big_game:
@@ -816,21 +835,10 @@ func _draw_kick_bug(logic: KickLogic, run: RunLogic) -> void:
 
 
 func _score_bug_rect(run: RunLogic) -> Rect2:
-	var show_mph := false
-	if game != null and game.logic != null:
-		show_mph = game.logic.stats.flag_reader
-	var big_game := run.is_boss() and run.weather == RunLogic.BIG_GAME
-	var extra := 0
-	if show_mph:
-		extra += 16
-	if big_game:
-		extra += 16
-	if run.post_shift_yards() != 0:
-		extra += 16
-	if run.on_fire():
-		extra += 16
-	if run.rung_tag() != "":
-		extra += 16
+	var logic: KickLogic = null
+	if game != null:
+		logic = game.logic
+	var extra := kick_bug_extra(logic, run)
 	return Rect2(868, 18 + 74 + extra, 398, 70)
 
 
@@ -1713,7 +1721,7 @@ func _draw_wind(logic: KickLogic, run: RunLogic) -> void:
 
 
 func _draw_laser(logic: KickLogic, _run: RunLogic) -> void:
-	if logic.stats.path_percent <= 0.0:
+	if not shows_laser(logic):
 		return
 	if logic.phase != KickLogic.Phase.AIMING and logic.phase != KickLogic.Phase.POWER and logic.phase != KickLogic.Phase.ACCURACY:
 		return
@@ -1749,6 +1757,71 @@ func _draw_laser(logic: KickLogic, _run: RunLogic) -> void:
 		if at >= limit - 0.001:
 			break
 		forward += 0.5
+
+
+func _draw_tunnel_fade() -> void:
+	if game == null or not game.tunnel_vision_on():
+		return
+	var center: Vector2 = game.tunnel_fade_center()
+	var size: Vector2 = game.tunnel_screen_size()
+	if center.x < 0.0 or center.y < 0.0 or center.x > size.x or center.y > size.y:
+		return
+	var clear_r: float = game.tunnel_clear_radius()
+	var dirs: Array[Vector2] = []
+	var steps := 48
+	for i in steps:
+		var ang := TAU * float(i) / float(steps)
+		dirs.append(Vector2(cos(ang), sin(ang)))
+	var corners: Array[Vector2] = [Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(0, size.y)]
+	for corner in corners:
+		var delta: Vector2 = corner - center
+		if delta.length() > 1.0:
+			dirs.append(delta.normalized())
+	dirs.sort_custom(func(a: Vector2, b: Vector2) -> bool: return atan2(a.y, a.x) < atan2(b.y, b.x))
+	var zero := Color(0, 0, 0, 0)
+	for i in dirs.size():
+		var dir_a: Vector2 = dirs[i]
+		var dir_b: Vector2 = dirs[(i + 1) % dirs.size()]
+		var exit_a := _tunnel_ray_exit(center, dir_a, size)
+		var exit_b := _tunnel_ray_exit(center, dir_b, size)
+		var dist_a := center.distance_to(exit_a)
+		var dist_b := center.distance_to(exit_b)
+		if dist_a <= clear_r and dist_b <= clear_r:
+			continue
+		var inner_a := center + dir_a * minf(clear_r, dist_a)
+		var inner_b := center + dir_b * minf(clear_r, dist_b)
+		var col_a := Color(0, 0, 0, game.tunnel_fade_alpha(exit_a))
+		var col_b := Color(0, 0, 0, game.tunnel_fade_alpha(exit_b))
+		draw_polygon(PackedVector2Array([inner_a, exit_a, exit_b, inner_b]), PackedColorArray([zero, col_a, col_b, zero]))
+
+
+func _tunnel_ray_exit(center: Vector2, dir: Vector2, size: Vector2) -> Vector2:
+	var best := 1000000.0
+	if absf(dir.x) > 0.00001:
+		var t_left: float = (0.0 - center.x) / dir.x
+		var t_right: float = (size.x - center.x) / dir.x
+		if t_left > 0.0:
+			var y_left: float = center.y + dir.y * t_left
+			if y_left >= -0.5 and y_left <= size.y + 0.5:
+				best = minf(best, t_left)
+		if t_right > 0.0:
+			var y_right: float = center.y + dir.y * t_right
+			if y_right >= -0.5 and y_right <= size.y + 0.5:
+				best = minf(best, t_right)
+	if absf(dir.y) > 0.00001:
+		var t_top: float = (0.0 - center.y) / dir.y
+		var t_bottom: float = (size.y - center.y) / dir.y
+		if t_top > 0.0:
+			var x_top: float = center.x + dir.x * t_top
+			if x_top >= -0.5 and x_top <= size.x + 0.5:
+				best = minf(best, t_top)
+		if t_bottom > 0.0:
+			var x_bottom: float = center.x + dir.x * t_bottom
+			if x_bottom >= -0.5 and x_bottom <= size.x + 0.5:
+				best = minf(best, t_bottom)
+	if best > 999999.0:
+		return center
+	return center + dir * best
 
 
 func _draw_mulligan() -> void:

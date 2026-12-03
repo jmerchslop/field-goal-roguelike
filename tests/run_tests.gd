@@ -155,6 +155,7 @@ func _finish_live() -> void:
 	_check_amb2b_live()
 	_check_pt32a()
 	_check_pt37b()
+	_check_pt37c()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -16197,6 +16198,136 @@ func _check_pt37b() -> void:
 	soar_end.flight_tier = "SOARS"
 	soar_end.shown_travel_yards = 65.0
 	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2), "PT3-7B the orbit, trail, posts, crowd, short landing, and bowl stops are still in")
+	game.free()
+
+
+func _check_pt37c() -> void:
+	var blown := KickLogic.new()
+	blown.kick_distance = 35.0
+	blown.wind_speed = 16
+	blown.wind_direction = 180.0
+	blown.stats.visor_resist = 0.0
+	var open_travel := float(blown.carry_plan(100.0, 0.0)["travel"])
+	blown.stats.visor_resist = 0.2
+	var cut_travel := float(blown.carry_plan(100.0, 0.0)["travel"])
+	var logic_src := FileAccess.get_file_as_string("res://scripts/KickLogic.gd")
+	check(near(cut_travel - open_travel, 1.28, 0.05) and logic_src.find("blown *= maxf(0.0, 1.0 - stats.visor_resist)") >= 0, "PT3-7C Wind Visor still cuts the blown wind")
+	var saw_tunnel := false
+	for seed_value in range(1, 48):
+		var rolled := RunLogic.new()
+		rolled.set_seed(seed_value)
+		rolled.start_with_kicker(Kickers.WALK_ON)
+		if str(rolled.standard_bosses.get(5, "")) == RunLogic.TUNNEL_VISION or str(rolled.standard_bosses.get(10, "")) == RunLogic.TUNNEL_VISION:
+			saw_tunnel = true
+	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
+	var roll_at := rules.find("func _roll_standard_bosses")
+	var roll_end := rules.find("func _boss_keys_current")
+	var roll_body := rules.substr(roll_at, roll_end - roll_at)
+	check(not saw_tunnel and not RunLogic.endless_boss_names().has(RunLogic.TUNNEL_VISION) and roll_body.find("TUNNEL VISION") < 0, "PT3-7C TUNNEL VISION is not in a boss pool")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	var records_script = load("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("TUNNEL VISION") < 0 and records_script.boss_flag_key(RunLogic.TUNNEL_VISION) == "", "PT3-7C there is no new save key and the save version stays 1")
+	var plate_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	var plate_at := plate_src.find("func _draw_kicker_plate")
+	var plate_end := plate_src.find("func _draw_head")
+	var plate_body := plate_src.substr(plate_at, plate_end - plate_at)
+	check(plate_body.find("\"MAX\"") >= 0 and plate_body.find("TUNNEL") < 0 and near(KickConstants.PERFECT_BAND, 1.5) and near(KickConstants.METER_INNER_BAND, 6.0), "PT3-7C the MAX bar stays and the perfect and good zones stay the same size")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	var hud = game.get_node("HUD/Overlay")
+	check(game._shift_weather(KEY_0) == RunLogic.CLEAR and game._shift_weather(KEY_1) == RunLogic.RAIN and game._shift_weather(KEY_5) == RunLogic.ICED and game._shift_weather(KEY_8) == RunLogic.BIG_GAME and game._shift_weather(KEY_9) == RunLogic.LIGHTS and game._boss_force_key(KEY_N) == RunLogic.CLOCK and game._boss_force_key(KEY_G) == RunLogic.MOVING and game._boss_force_key(KEY_H) == "", "PT3-7C the force keys still map to the same weather")
+	var perfect_before: float = game.logic.stats.perfect_band
+	var good_before: float = game.logic.stats.good_band
+	game.run.give(Loadout.WIND_VISOR, 4)
+	game.force_weather(RunLogic.CLEAR)
+	var reader_before: bool = game.logic.stats.flag_reader
+	var path_before: float = game.logic.stats.path_percent
+	var resist_before: float = game.logic.stats.visor_resist
+	game.logic.wind_speed = 20
+	game.logic.wind_direction = 90.0
+	game.force_weather(RunLogic.TUNNEL_VISION)
+	var heavy: Dictionary = game.ribbon_state()
+	game.force_weather(RunLogic.CLEAR)
+	var plain: Dictionary = game.ribbon_state()
+	game.force_weather(RunLogic.TUNNEL_VISION)
+	check(not hud.shows_wind_readout() and not hud.shows_wind_detail(game.logic), "PT3-7C the kick panel hides the wind text, the arrow, and the cyan row")
+	check(not hud.shows_laser(game.logic) and reader_before and game.logic.stats.flag_reader == reader_before and near(path_before, 40.0) and near(game.logic.stats.path_percent, path_before) and near(resist_before, 0.2) and near(game.logic.stats.visor_resist, resist_before), "PT3-7C the dotted path is hidden and the visor stats stay")
+	var hidden_extra := int(hud.kick_bug_extra(game.logic, game.run))
+	var hidden_score: float = hud._score_bug_rect(game.run).position.y
+	game.force_weather(RunLogic.CLEAR)
+	var shown_extra := int(hud.kick_bug_extra(game.logic, game.run))
+	check(shown_extra == hidden_extra + 16 and near(hidden_score, 92.0) and hud.shows_wind_readout() and hud.shows_laser(game.logic), "PT3-7C hiding the cyan row drops its 16 pixels and a normal kick still shows the wind")
+	game.force_weather(RunLogic.TUNNEL_VISION)
+	check(heavy["band"] == plain["band"] and heavy["band"] == "heavy" and near(float(heavy["lean"]), 75.0) and (heavy["blow"] as Vector3).is_equal_approx(plain["blow"]), "PT3-7C the ribbons keep the same band, lean, and blow")
+	check(game._ribbon_l != null and game._ribbon_r != null and game._ribbon_l.visible and game._ribbon_r.visible and not game.run.lights_active() and not game.lights_show(), "PT3-7C the red ribbons stay and the dusk lights stay off")
+	check(game.tunnel_vision_on() and near(game.logic.stats.perfect_band, perfect_before) and near(game.logic.stats.good_band, good_before), "PT3-7C the ready kick keeps Tunnel Vision and the zone sizes")
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	check(game.tunnel_vision_on(), "PT3-7C the fade stays on during the flight")
+	game.logic.phase = KickLogic.Phase.RESULT
+	check(game.tunnel_vision_on(), "PT3-7C the fade stays on for the result stamp")
+	game.logic.phase = KickLogic.Phase.AIMING
+	game.run.practicing = true
+	check(not game.tunnel_vision_on(), "PT3-7C practice turns the fade off")
+	game.run.practicing = false
+	game.run.awaiting_offer = true
+	check(not game.tunnel_vision_on(), "PT3-7C an offer turns the fade off")
+	game.run.awaiting_offer = false
+	game.run.awaiting_shop = true
+	check(not game.tunnel_vision_on(), "PT3-7C the shop turns the fade off")
+	game.run.awaiting_shop = false
+	game.run.awaiting_rung = true
+	check(not game.tunnel_vision_on(), "PT3-7C a rung choice turns the fade off")
+	game.run.awaiting_rung = false
+	game.run.phase = RunLogic.Phase.GAME_OVER
+	check(not game.tunnel_vision_on(), "PT3-7C the end screen turns the fade off")
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.refresh_view()
+	var center: Vector2 = game.tunnel_fade_center()
+	var corner: Vector2 = game.tunnel_farthest_corner()
+	check(near(game.tunnel_fade_alpha(center), 0.0) and near(game.tunnel_fade_alpha(corner), 0.32), "PT3-7C the fade is clear on the posts and 0.32 at the far corner")
+	var radius: float = game.tunnel_clear_radius()
+	var tips_inside := true
+	for point in game.tunnel_guard_points():
+		var projected: Variant = game._project_screen(point)
+		if projected == null:
+			continue
+		if center.distance_to(projected) > radius + 0.5:
+			tips_inside = false
+	check(tips_inside and radius > 36.0, "PT3-7C both ribbons sit inside the clear radius")
+	var screen_mid := Vector2(KickConstants.WINDOW_WIDTH * 0.5, KickConstants.WINDOW_HEIGHT * 0.5)
+	game.logic.start_lateral_yards = -KickConstants.WIDE_OFFSET_YARDS
+	game.run.spot_yards = game.logic.start_lateral_yards
+	game.refresh_view()
+	var left_center: Vector2 = game.tunnel_fade_center()
+	game.logic.start_lateral_yards = KickConstants.WIDE_OFFSET_YARDS
+	game.run.spot_yards = game.logic.start_lateral_yards
+	game.refresh_view()
+	var right_center: Vector2 = game.tunnel_fade_center()
+	check(left_center.x > screen_mid.x + 8.0 and right_center.x < screen_mid.x - 8.0, "PT3-7C a hash puts the clear middle on the posts, not the screen center")
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.logic.flight_duration = 2.0
+	game.logic.flight_elapsed = 1.0
+	game.logic.ball_forward_yards = 12.0
+	game.cam_started = true
+	game.cam_skipped = false
+	game.refresh_view()
+	var chased: Vector2 = game.tunnel_fade_center()
+	var attach: Vector3 = (game._ribbon_attachment(game._ribbon_l) + game._ribbon_attachment(game._ribbon_r)) * 0.5
+	var posts: Vector2 = game._project_screen(attach)
+	check(game.cam_w > 0.5 and chased.distance_to(posts) < 1.5 and chased.distance_to(screen_mid) > 8.0, "PT3-7C the ball cam keeps the clear middle on the posts")
+	game.logic.flight_duration = 2.0
+	game.logic.flight_elapsed = 0.0
+	game.logic.kick_distance = 75.0
+	var soar_end := KickLogic.new()
+	soar_end.kick_distance = 35.0
+	soar_end.flight_tier = "SOARS"
+	soar_end.shown_travel_yards = 65.0
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2) and near(RunLogic.draw_bridge_top(2.0), 16.0), "PT3-7C the flight looks and Draw Bridge are still in")
 	game.free()
 
 

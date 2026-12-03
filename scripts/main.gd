@@ -33,6 +33,8 @@ var _bridge_time := 0.0
 var _bridge_judged := false
 var _bridge_hold := -1.0
 const DRAW_BRIDGE_COLOR := Color(0.45, 0.43, 0.40)
+const TUNNEL_CLEAR_MARGIN_PX := 36.0
+const TUNNEL_EDGE_ALPHA := 0.32
 var pause_index := 0
 var _checkpoint: Dictionary = {}
 var save_note := ""
@@ -1699,6 +1701,116 @@ func _log_clock(ending: String) -> void:
 	_clock_logged = true
 	var left := run.clock_seconds() - _twist_time
 	print("KICK CLOCK end=%s left=%.2f sounds=%s" % [ending, left, ",".join(clock_sounds)])
+
+
+func tunnel_vision_on() -> bool:
+	if run == null or run.weather != RunLogic.TUNNEL_VISION:
+		return false
+	if run.practicing or logic.practice_swing:
+		return false
+	if run.awaiting_offer or run.awaiting_shop or run.awaiting_rung:
+		return false
+	if run.phase != RunLogic.Phase.PLAYING:
+		return false
+	if front != null and front.screen != FrontEnd.Screen.PLAY:
+		return false
+	return true
+
+
+func tunnel_screen_size() -> Vector2:
+	return Vector2(KickConstants.WINDOW_WIDTH, KickConstants.WINDOW_HEIGHT)
+
+
+func _project_screen(point: Vector3) -> Variant:
+	if _camera == null or _camera.is_position_behind(point):
+		return null
+	return _camera.unproject_position(point)
+
+
+func _ribbon_attachment(body: MeshInstance3D) -> Vector3:
+	var mesh := body.mesh as BoxMesh
+	var half_y := 0.5
+	if mesh != null:
+		half_y = mesh.size.y * 0.5
+	return body.global_transform * Vector3(0.0, -half_y, 0.0)
+
+
+func _box_corners(body: MeshInstance3D, top_only: bool) -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	if body == null:
+		return found
+	var mesh := body.mesh as BoxMesh
+	var half := Vector3(0.08, 0.08, 0.08)
+	if mesh != null:
+		half = mesh.size * 0.5
+	var y_values: Array[float] = []
+	y_values.append(half.y)
+	if not top_only:
+		y_values.append(-half.y)
+	for y in y_values:
+		for x in [-half.x, half.x]:
+			for z in [-half.z, half.z]:
+				found.append(body.global_transform * Vector3(x, y, z))
+	return found
+
+
+func tunnel_fade_center() -> Vector2:
+	var fallback := tunnel_screen_size() * 0.5
+	if _ribbon_l == null or _ribbon_r == null:
+		return fallback
+	var mid := (_ribbon_attachment(_ribbon_l) + _ribbon_attachment(_ribbon_r)) * 0.5
+	var projected: Variant = _project_screen(mid)
+	if projected == null:
+		return fallback
+	return projected
+
+
+func tunnel_guard_points() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	points.append_array(_box_corners(_ribbon_l, false))
+	points.append_array(_box_corners(_ribbon_r, false))
+	points.append_array(_box_corners(_post_l, true))
+	points.append_array(_box_corners(_post_r, true))
+	points.append_array(_box_corners(_crossbar, false))
+	return points
+
+
+func tunnel_clear_radius() -> float:
+	var center := tunnel_fade_center()
+	var farthest := 0.0
+	for point in tunnel_guard_points():
+		var projected: Variant = _project_screen(point)
+		if projected == null:
+			continue
+		farthest = maxf(farthest, center.distance_to(projected))
+	return farthest + TUNNEL_CLEAR_MARGIN_PX
+
+
+func tunnel_farthest_corner() -> Vector2:
+	var center := tunnel_fade_center()
+	var size := tunnel_screen_size()
+	var corners: Array[Vector2] = [Vector2(0, 0), Vector2(size.x, 0), Vector2(0, size.y), Vector2(size.x, size.y)]
+	var best: Vector2 = corners[0]
+	var best_d := -1.0
+	for corner in corners:
+		var dist := center.distance_to(corner)
+		if dist > best_d:
+			best_d = dist
+			best = corner
+	return best
+
+
+func tunnel_fade_alpha(at: Vector2) -> float:
+	if not tunnel_vision_on():
+		return 0.0
+	var center := tunnel_fade_center()
+	var clear_r := tunnel_clear_radius()
+	var dist := center.distance_to(at)
+	if dist <= clear_r:
+		return 0.0
+	var far := center.distance_to(tunnel_farthest_corner())
+	var span := maxf(far - clear_r, 0.001)
+	return TUNNEL_EDGE_ALPHA * clampf((dist - clear_r) / span, 0.0, 1.0)
 
 
 func _draw_bridge_on() -> bool:
