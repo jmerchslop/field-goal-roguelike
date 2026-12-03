@@ -73,6 +73,12 @@ const FLIGHT_SOAR_TOP_HEIGHT := 16.0
 const FLIGHT_SOAR_TIME_MULT := 1.35
 const FLIGHT_SOAR_EXTRA_SEC_MAX := 1.2
 const FLIGHT_STANDARD_POST_HEIGHT := 6.4
+# Lower bowl is 2.4 yards behind the posts. Stop 0.2 yards in front of it.
+const FLIGHT_FIRST_ROW_PAST := 2.2
+# Upper bowl is 8.4 yards behind the posts. Stop 0.2 yards in front of it.
+const FLIGHT_UPPER_BOWL_PAST := 8.2
+# Stand roof. A soar higher than this at the upper bowl reads as out.
+const FLIGHT_ROOF_YARDS := 14.0
 
 # Ball cam. Visual only. The flight time and the result do not change.
 const END_INPUT_BLOCK_SEC := 0.6

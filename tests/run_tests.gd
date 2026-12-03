@@ -115,6 +115,7 @@ func _run() -> void:
 	_check_amb2b()
 	_check_pt32b()
 	_check_pt35e()
+	_check_pt35f()
 	_check_pt33a()
 	_check_pt33b()
 
@@ -1230,7 +1231,7 @@ func _check_power_flight() -> void:
 	mid_same.stats = walk
 	_lock_power_at(mid_same, 50.0)
 	mid_same.advance(mid_same.flight_duration * 0.7)
-	check(full.ball_forward_yards > mid_same.ball_forward_yards + 15.0, "check 3 at the same point in the flight, P=100 is well past P=50")
+	check(full.ball_forward_yards > mid_same.ball_forward_yards, "check 3 at the same point in the flight, P=100 is still ahead of P=50")
 	var run := RunLogic.new()
 	run.start_with_kicker(Kickers.WALK_ON)
 	run.attempts = 2
@@ -15978,6 +15979,76 @@ func _check_pt35e() -> void:
 	board.logic.flight_elapsed = 0.0
 	board.logic.kick_distance = 75.0
 	check(is_equal_approx(board._ball_cam_orbit_deg(), 90.0) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0), "PT3-5E the orbit, trail, posts, and crowd step are still in")
+	board.free()
+
+
+func _pt35f_flight(distance: float, shown: float, tier: String) -> KickLogic:
+	var kick := KickLogic.new()
+	kick.kick_distance = distance
+	kick.travel_yards = shown
+	kick.shown_travel_yards = shown
+	kick.reached_uprights = true
+	kick.flight_tier = tier
+	kick.result_text = "GOOD"
+	kick.flight_duration = 2.0
+	kick.phase = KickLogic.Phase.FLIGHT
+	kick.flight_elapsed = kick.flight_duration
+	kick._update_ball()
+	return kick
+
+
+func _check_pt35f() -> void:
+	var standard := _pt35f_flight(35.0, 43.0, "STANDARD")
+	var standard_h := KickLogic.drawn_arc_height(standard.ball_forward_yards, 35.0, 43.0, true, "STANDARD")
+	check(near(standard.ball_forward_yards, 37.2) and near(standard_h, 4.64, 0.02) and standard_h > 0.0 and standard_h <= 5.66 and near(standard.shown_travel_yards, 43.0), "PT3-5F margin 8 ends in the lower deck and keeps the true carry")
+	var low_h := KickLogic.drawn_arc_height(37.2, 35.0, 40.0, true, "STANDARD")
+	var high_h := KickLogic.drawn_arc_height(37.2, 35.0, 47.0, true, "STANDARD")
+	check(near(low_h, 3.58, 0.02) and near(high_h, 5.23, 0.02) and low_h > 0.0 and high_h <= 5.66, "PT3-5F margin 5 and margin 12 end inside the lower deck")
+	var soar := _pt35f_flight(35.0, 65.0, "SOARS")
+	var soar_h := KickLogic.drawn_arc_height(soar.ball_forward_yards, 35.0, 65.0, true, "SOARS")
+	check(near(soar.ball_forward_yards, 43.2) and near(soar.shown_travel_yards, 65.0) and near(soar_h, 13.8, 0.15) and soar_h > 9.0 and soar_h <= 14.0 and not soar.soar_above_roof(), "PT3-5F a 35 yard soar ends in the upper deck and stays visible")
+	var far := _pt35f_flight(50.0, 80.0, "SOARS")
+	var far_h := KickLogic.drawn_arc_height(far.ball_forward_yards, 50.0, 80.0, true, "SOARS")
+	check(near(far.ball_forward_yards, 58.2) and near(far_h, 14.6, 0.15) and far_h > 14.0 and far.soar_above_roof(), "PT3-5F a 50 yard soar ends above the roof")
+	var mid := _pt35f_flight(35.0, 65.0, "SOARS")
+	mid.flight_elapsed = 1.0
+	mid._update_ball()
+	var halfway: float = mid.ball_forward_yards
+	mid.flight_elapsed = 2.0
+	mid._update_ball()
+	check(near(halfway, 21.6) and near(mid.ball_forward_yards, 43.2) and not near(halfway, 32.5), "PT3-5F mid-flight is halfway to the bowl, not halfway to 30 yards past")
+	var barely := _pt35f_flight(35.0, 39.0, "BARELY")
+	check(near(barely.ball_forward_yards, 39.0), "PT3-5F BARELY is still drawn 4 yards past the posts")
+	var short := KickLogic.new()
+	short.kick_distance = 35.0
+	short.travel_yards = 20.0
+	short.shown_travel_yards = 20.0
+	short.reached_uprights = false
+	short.flight_tier = ""
+	short.result_text = "SHORT"
+	short.flight_duration = KickLogic.flight_time_seconds(20.0)
+	short.phase = KickLogic.Phase.FLIGHT
+	short.flight_elapsed = short.flight_duration
+	short._update_ball()
+	check(short.result_text == "SHORT" and near(short.ball_forward_yards, 20.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(short.flight_duration, KickLogic.flight_time_seconds(20.0)), "PT3-5F a short kick still lands at its real carry")
+	var standard_time := KickLogic.flight_look(8.0, 35.0, 43.0, KickLogic.flight_time_seconds(43.0), true)
+	var soar_time := KickLogic.flight_look(20.0, 35.0, 55.0, KickLogic.flight_time_seconds(55.0), true)
+	var t12 := KickLogic.flight_time_seconds(47.0)
+	check(near(float(standard_time["duration"]), KickLogic.flight_time_seconds(43.0)) and near(float(soar_time["duration"]), minf(KickConstants.FLIGHT_SOAR_TIME_MULT * t12, t12 + KickConstants.FLIGHT_SOAR_EXTRA_SEC_MAX)), "PT3-5F STANDARD and SOARS flight times are unchanged")
+	var made := _rs1_lock(Kickers.WALK_ON, 35.0, 100.0, 0.0)
+	var carry := made.travel_yards
+	var text := made.result_text
+	made.flight_elapsed = made.flight_duration
+	made._update_ball()
+	check(made.result_text == text and made.result_text == "GOOD" and near(made.travel_yards, carry), "PT3-5F the bowl stop does not change the result or the true carry")
+	var hud := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	check(hud.find("minf(limit, logic.kick_distance)") >= 0, "PT3-5F the visor preview still crops at the posts")
+	var field = load("res://scripts/main.gd")
+	var board = field.new()
+	board.logic.flight_duration = 2.0
+	board.logic.flight_elapsed = 0.0
+	board.logic.kick_distance = 75.0
+	check(is_equal_approx(board._ball_cam_orbit_deg(), 90.0) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0), "PT3-5F the orbit, trail, posts, crowd, and short landing are still in")
 	board.free()
 
 

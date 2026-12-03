@@ -990,11 +990,29 @@ func _lock_accuracy(value: float) -> void:
 	flight_elapsed = 0.0
 
 
+func drawn_end_forward() -> float:
+	if flight_tier == "STANDARD":
+		return kick_distance + KickConstants.FLIGHT_FIRST_ROW_PAST
+	if flight_tier == "SOARS":
+		return kick_distance + KickConstants.FLIGHT_UPPER_BOWL_PAST
+	return shown_travel_yards
+
+
+func soar_above_roof() -> bool:
+	if flight_tier != "SOARS":
+		return false
+	var shown := shown_travel_yards
+	if shown <= 0.001:
+		shown = travel_yards
+	var stop := kick_distance + KickConstants.FLIGHT_UPPER_BOWL_PAST
+	return drawn_arc_height(stop, kick_distance, shown, true, "SOARS") > KickConstants.FLIGHT_ROOF_YARDS
+
+
 func _update_ball() -> void:
 	var t := 0.0
 	if flight_duration > 0.0 and (phase == Phase.FLIGHT or phase == Phase.RESULT):
 		t = clampf(flight_elapsed / flight_duration, 0.0, 1.0)
-	ball_forward_yards = t * shown_travel_yards
+	ball_forward_yards = t * drawn_end_forward()
 	ball_lateral_yards = path_lateral(start_lateral_yards, ball_forward_yards, final_angle_degrees, kick_distance, drift_yards)
 	# The arc grows the ball on the way up and shrinks it on the way down.
 	ball_height = sin(t * PI)

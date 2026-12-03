@@ -5103,7 +5103,7 @@ func _pose_ball() -> void:
 	_shadow.scale = Vector3(shadow_scale, 1.0, shadow_scale * oval)
 	if _shadow_mat != null:
 		_shadow_mat.albedo_color.a = shadow_alpha * _ball.modulate.a
-	if logic.flight_tier == "SOARS" and logic.result_text == "GOOD" and logic.phase == KickLogic.Phase.RESULT:
+	if _soar_out() and logic.phase == KickLogic.Phase.RESULT:
 		_ball.visible = false
 		_shadow.visible = false
 		if _ball_edge != null:
@@ -5113,9 +5113,13 @@ func _pose_ball() -> void:
 		_shadow.visible = true
 
 
+func _soar_out() -> bool:
+	return logic.flight_tier == "SOARS" and logic.result_text == "GOOD" and logic.soar_above_roof()
+
+
 func _fade_soaring_ball() -> void:
-	# _apply_ball_sprite already restored a full alpha. Fade only the last 15% of a soar.
-	if logic.flight_tier != "SOARS" or logic.result_text != "GOOD":
+	# _apply_ball_sprite already restored a full alpha. Fade only a soar that clears the roof.
+	if not _soar_out():
 		return
 	if logic.phase != KickLogic.Phase.FLIGHT and logic.phase != KickLogic.Phase.RESULT:
 		return
