@@ -153,6 +153,7 @@ func _finish_live() -> void:
 	_check_amb2b_live()
 	_check_pt32a()
 	_check_pt33c()
+	_check_pt33d()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15549,6 +15550,78 @@ func _check_pt33c() -> void:
 	check(game.help_open and game.help_page == 0 and game.paused, "PT3-3C pause HOW TO PLAY still opens the book")
 	game._pause_input(_key_event(KEY_ESCAPE))
 	check(not game.help_open and game.paused and game.pause_index == 1 and game.front.screen == FrontEnd.Screen.PLAY, "PT3-3C closing the pause book returns to HOW TO PLAY")
+	game.free()
+
+
+func _check_pt33d() -> void:
+	var inner_body := ""
+	for entry in HowToPlay.entries("rings"):
+		if str(entry["name"]) == "INNER RING":
+			inner_body = str(entry["body"])
+	check(inner_body.find("glowing green zone") >= 0 and inner_body.find("cyan ring") < 0, "PT3-3D How to Play calls the inner ring a glowing green zone")
+	var logic_src := FileAccess.get_file_as_string("res://scripts/KickLogic.gd")
+	var start := logic_src.find("func note_inner_ring")
+	var finish := logic_src.find("\nstatic func ", start)
+	var body := logic_src.substr(start, finish - start)
+	check(body.find("height") < 0 and body.find("absf(rel - inner_ring_x)") >= 0, "PT3-3D note_inner_ring has no height term")
+	var ball := KickLogic.new()
+	ball.inner_ring_armed = true
+	ball.inner_ring_x = 2.08
+	ball.inner_ring_radius = 0.50
+	ball.result_text = "GOOD"
+	ball.offset_yards = 2.08
+	ball.note_inner_ring(0.0)
+	var hit := ball.inner_ring_hit
+	ball.offset_yards = 2.59
+	ball.note_inner_ring(0.0)
+	check(hit and not ball.inner_ring_hit, "PT3-3D a left-right hit still counts and a left-right miss does not")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.practicing = false
+	game.logic.phase = KickLogic.Phase.AIMING
+	game._place_inner_ring()
+	var fill_mesh: QuadMesh = game._inner_zone_fill.mesh
+	var edge_mesh: QuadMesh = game._inner_zone_left.mesh
+	var height: float = float(game.INNER_ZONE_TOP) - float(game.INNER_ZONE_BOTTOM)
+	check(game._inner_ring != null and not game._inner_ring.visible and game._inner_zone.visible, "PT3-3D aiming hides the cyan hoop and shows the green zone")
+	check(near(fill_mesh.size.x, 2.0 * KickConstants.INNER_RING_RADIUS) and near(edge_mesh.size.x, game.INNER_ZONE_EDGE), "PT3-3D the zone width is twice the 0.50 radius")
+	check(near(game._inner_zone.position.y - height * 0.5, game.INNER_ZONE_BOTTOM) and near(game._inner_zone.position.y + height * 0.5, game.INNER_ZONE_TOP), "PT3-3D the zone runs from 3.45 to 13.33")
+	var place: Dictionary = game.run.inner_ring_place(game.run.post_half_gap())
+	var expected_x: float = float(game.run.post_shift_yards()) + float(place["x_rel"])
+	check(near(game._inner_zone.position.x, expected_x), "PT3-3D the zone center matches slide plus post shift plus x_rel")
+	game.force_weather(RunLogic.MOVING)
+	game._twist_armed = true
+	game._twist_time = 1.0
+	game.logic.phase = KickLogic.Phase.AIMING
+	game._place_inner_ring()
+	var moved: Dictionary = game.run.inner_ring_place(game.run.post_half_gap())
+	var slid: float = RunLogic.post_slide(1.0) + float(game.run.post_shift_yards()) + float(moved["x_rel"])
+	check(near(game._inner_zone.position.x, slid), "PT3-3D the zone follows Moving Posts")
+	game.force_weather(RunLogic.CLEAR)
+	game.run.special_kicks[game.run.kick_number] = SpecialKicks.ON_FIRE
+	game.logic.phase = KickLogic.Phase.AIMING
+	game._place_inner_ring()
+	var fire_mesh: QuadMesh = game._inner_zone_fill.mesh
+	check(near(fire_mesh.size.x, 2.0 * game.logic.inner_ring_radius) and game.logic.inner_ring_radius > KickConstants.INNER_RING_RADIUS, "PT3-3D ON FIRE widens the zone with the radius")
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.practicing = true
+	game._place_inner_ring()
+	check(not game._inner_zone.visible and not game._inner_ring.visible, "PT3-3D Practice Swing hides the zone")
+	game.run.practicing = false
+	game.run.kick_number = 7
+	game.logic.phase = KickLogic.Phase.AIMING
+	game._place_ring()
+	var coin_path := ""
+	if game._ring != null and game._ring.texture != null:
+		coin_path = str(game._ring.texture.resource_path)
+	check(game._ring.visible and coin_path.ends_with("bonus-coin.png"), "PT3-3D the Bonus Ring is still the gold hoop")
 	game.free()
 
 

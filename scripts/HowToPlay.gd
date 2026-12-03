@@ -86,7 +86,7 @@ static func entries(id: String) -> Array:
 	if id == "rings":
 		return [
 			_entry("BONUS RING", "Kick 7 (Endless 17, 47, 77, 97). A gold ring hangs outside an upright. Go wide through it: it counts as a miss, but you get a bonus gear pick.", "bonus_coin"),
-			_entry("INNER RING", "A small cyan ring just inside an upright. Make the kick through it to double your ring Mult, up to x{ring_cap}, and get $2. A miss resets it.", "inner_coin"),
+			_entry("INNER RING", "A glowing green zone just inside an upright. Make the kick through it to double your ring Mult, up to x{ring_cap}, and get $2. A miss resets it.", "inner_coin"),
 			_entry("ON FIRE", "Make {fire_heat} in a row and a later kick goes ON FIRE. The inner ring grows and pays $2 more.", "on_fire"),
 		]
 	if id == "bonuses":

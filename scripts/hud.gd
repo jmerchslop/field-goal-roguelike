@@ -335,6 +335,26 @@ func _draw_help_wind() -> void:
 		y += 24.0
 
 
+func _draw_help_zone(box: Rect2, fire: bool) -> void:
+	var band_w := 22.0
+	if fire:
+		band_w *= KickConstants.FIRE_RING_SCALE
+	var band_h := maxf(24.0, box.size.y - 20.0)
+	var band := Rect2(box.position.x + (box.size.x - band_w) * 0.5, box.position.y + 10.0, band_w, band_h)
+	var color := Color(1.0, 0.55, 0.1) if fire else Color(0.30, 1.00, 0.40)
+	var fill := color
+	fill.a = 0.28
+	draw_rect(band, fill)
+	var edge := color
+	edge.a = 0.75
+	var edge_w := maxf(2.0, band_w * 0.14)
+	draw_rect(Rect2(band.position, Vector2(edge_w, band.size.y)), edge)
+	draw_rect(Rect2(Vector2(band.end.x - edge_w, band.position.y), Vector2(edge_w, band.size.y)), edge)
+	if fire:
+		var tag_w := BitmapFonts.measure_px("ui", "ON FIRE", 12)
+		_pg("ON FIRE", Vector2(box.position.x + (box.size.x - float(tag_w)) * 0.5, box.position.y + 2.0), 12, color)
+
+
 func _draw_help_entries(page_id: String) -> void:
 	var intro := HowToPlay.fill_numbers(HowToPlay.intro(page_id))
 	var font := ThemeDB.fallback_font
@@ -406,22 +426,15 @@ func _draw_help_picture(kind: String, box: Rect2) -> void:
 		_draw_help_post(mid + Vector2(9, 0), 0.36, ghost)
 		_draw_double_arrow(Vector2(box.position.x + 16.0, box.end.y - 12.0), Vector2(box.end.x - 16.0, box.end.y - 12.0), Color(0.93, 0.91, 0.84))
 		return
-	if kind == "bonus_coin" or kind == "inner_coin" or kind == "on_fire":
+	if kind == "bonus_coin":
 		var coin := _icon("res://art/field/bonus-coin.png")
 		var side := 88.0
-		var tint := Color.WHITE
-		if kind == "inner_coin":
-			side = 64.0
-			tint = KickConstants.INNER_RING_COLOR
-		elif kind == "on_fire":
-			side = 64.0 * KickConstants.FIRE_RING_SCALE
-			tint = KickConstants.INNER_RING_COLOR
 		var coin_rect := Rect2(box.position + (box.size - Vector2(side, side)) * 0.5, Vector2(side, side))
 		if coin != null:
-			_draw_fit(coin, coin_rect, tint)
-		if kind == "on_fire":
-			var tag_w := BitmapFonts.measure_px("ui", "ON FIRE", 12)
-			_pg("ON FIRE", Vector2(box.position.x + (box.size.x - float(tag_w)) * 0.5, box.position.y + 2.0), 12, Color(1.0, 0.55, 0.1))
+			_draw_fit(coin, coin_rect, Color.WHITE)
+		return
+	if kind == "inner_coin" or kind == "on_fire":
+		_draw_help_zone(box, kind == "on_fire")
 		return
 	if kind == "choice":
 		var labels := ["S", "L", "B"]

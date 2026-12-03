@@ -91,6 +91,12 @@ var _floods: Node3D
 var _ring: Sprite3D
 var _ring_pop := -1.0
 var _inner_ring: Sprite3D
+var _inner_zone: Node3D
+var _inner_zone_fill: MeshInstance3D
+var _inner_zone_left: MeshInstance3D
+var _inner_zone_right: MeshInstance3D
+var _inner_zone_fill_mat: StandardMaterial3D
+var _inner_zone_edge_mat: StandardMaterial3D
 var _inner_pop := -1.0
 var glare_time := 0.0
 var offer_hover := -1
@@ -179,6 +185,13 @@ const RING_PATH := "res://art/field/bonus-coin.png"
 const RING_PIXEL := 3.0 / 713.0
 const RING_CENTER_Y := 5.33
 const RING_POP_SEC := 0.25
+const INNER_ZONE_BOTTOM := 3.45
+const INNER_ZONE_TOP := 13.33
+const INNER_ZONE_EDGE := 0.06
+const INNER_ZONE_GREEN := Color(0.30, 1.00, 0.40)
+const INNER_ZONE_FILL_ALPHA := 0.28
+const INNER_ZONE_EDGE_ALPHA := 0.75
+const INNER_ZONE_FIRE := Color(1.0, 0.55, 0.1)
 const GRASS_TILE_YARDS := 12.0
 const GRASS_PATH := "res://art/field/grass-tile.png"
 const SKY_CLEAR_PATH := "res://art/field/sky-clear.png"
@@ -3412,6 +3425,69 @@ func _build_ring() -> void:
 	cyan.vertex_color_use_as_albedo = true
 	_inner_ring.material_override = cyan
 	_world.add_child(_inner_ring)
+	_build_inner_zone()
+
+
+func _zone_material(color: Color, alpha: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mat.billboard_keep_scale = true
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(color.r, color.g, color.b, alpha)
+	mat.emission_enabled = true
+	mat.emission = Color(color.r, color.g, color.b)
+	mat.emission_energy_multiplier = 1.4
+	return mat
+
+
+func _zone_quad(node_name: String, mat: StandardMaterial3D) -> MeshInstance3D:
+	var mesh := QuadMesh.new()
+	mesh.orientation = PlaneMesh.FACE_Z
+	mesh.size = Vector2(1.0, INNER_ZONE_TOP - INNER_ZONE_BOTTOM)
+	var body := MeshInstance3D.new()
+	body.name = node_name
+	body.mesh = mesh
+	body.material_override = mat
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return body
+
+
+func _build_inner_zone() -> void:
+	_inner_zone = Node3D.new()
+	_inner_zone.name = "InnerZone"
+	_inner_zone.visible = false
+	_inner_zone_fill_mat = _zone_material(INNER_ZONE_GREEN, INNER_ZONE_FILL_ALPHA)
+	_inner_zone_edge_mat = _zone_material(INNER_ZONE_GREEN, INNER_ZONE_EDGE_ALPHA)
+	_inner_zone_fill = _zone_quad("InnerZoneFill", _inner_zone_fill_mat)
+	_inner_zone_left = _zone_quad("InnerZoneLeft", _inner_zone_edge_mat)
+	_inner_zone_right = _zone_quad("InnerZoneRight", _inner_zone_edge_mat)
+	_inner_zone.add_child(_inner_zone_fill)
+	_inner_zone.add_child(_inner_zone_left)
+	_inner_zone.add_child(_inner_zone_right)
+	_world.add_child(_inner_zone)
+
+
+func _paint_inner_zone(color: Color, fill_alpha: float, edge_alpha: float) -> void:
+	_inner_zone_fill_mat.albedo_color = Color(color.r, color.g, color.b, fill_alpha)
+	_inner_zone_fill_mat.emission = Color(color.r, color.g, color.b)
+	_inner_zone_edge_mat.albedo_color = Color(color.r, color.g, color.b, edge_alpha)
+	_inner_zone_edge_mat.emission = Color(color.r, color.g, color.b)
+
+
+func _size_inner_zone(radius: float) -> void:
+	var height := INNER_ZONE_TOP - INNER_ZONE_BOTTOM
+	var width := 2.0 * radius
+	var fill_mesh := _inner_zone_fill.mesh as QuadMesh
+	var left_mesh := _inner_zone_left.mesh as QuadMesh
+	var right_mesh := _inner_zone_right.mesh as QuadMesh
+	fill_mesh.size = Vector2(width, height)
+	left_mesh.size = Vector2(INNER_ZONE_EDGE, height)
+	right_mesh.size = Vector2(INNER_ZONE_EDGE, height)
+	_inner_zone_left.position = Vector3(-width * 0.5, 0.0, 0.0)
+	_inner_zone_right.position = Vector3(width * 0.5, 0.0, 0.0)
 
 
 func _place_ring() -> void:
@@ -3450,10 +3526,11 @@ func _inner_ring_phase() -> bool:
 
 
 func _place_inner_ring() -> void:
-	if _inner_ring == null:
-		return
 	if not _inner_ring_phase():
-		_inner_ring.visible = false
+		if _inner_ring != null:
+			_inner_ring.visible = false
+		if _inner_zone != null:
+			_inner_zone.visible = false
 		logic.inner_ring_armed = false
 		return
 	var slide := RunLogic.post_slide(_twist_time) if _posts_sliding() else 0.0
@@ -3463,24 +3540,36 @@ func _place_inner_ring() -> void:
 	logic.inner_ring_armed = true
 	logic.inner_ring_x = x_rel
 	logic.inner_ring_radius = radius
-	_inner_ring.pixel_size = RING_PIXEL * (2.0 * radius / 3.0)
-	_inner_ring.position = Vector3(slide + float(run.post_shift_yards()) + x_rel, RING_CENTER_Y, 0.0)
+	if _inner_ring != null:
+		_inner_ring.visible = false
+	if _inner_zone == null:
+		return
 	if logic.phase == KickLogic.Phase.AIMING:
 		_inner_pop = -1.0
-		_inner_ring.scale = Vector3.ONE
-	if _inner_pop < 0.0:
-		if run.on_fire():
-			var pulse := 0.875 + 0.125 * sin(float(Time.get_ticks_msec()) * 0.004)
-			_inner_ring.modulate = Color(1.0, 0.55, 0.1, pulse)
-		else:
-			_inner_ring.modulate = KickConstants.INNER_RING_COLOR
+		_inner_zone.scale = Vector3.ONE
 	var arrived := logic.reached_uprights and logic.ball_forward_yards + 0.05 >= logic.kick_distance
 	if logic.inner_ring_hit and arrived and _inner_pop < 0.0 and logic.phase == KickLogic.Phase.RESULT:
 		_inner_pop = 0.0
 	if _inner_pop >= RING_POP_SEC:
-		_inner_ring.visible = false
+		_inner_zone.visible = false
 		return
-	_inner_ring.visible = true
+	var center_y := (INNER_ZONE_BOTTOM + INNER_ZONE_TOP) * 0.5
+	_inner_zone.position = Vector3(slide + float(run.post_shift_yards()) + x_rel, center_y, 0.12)
+	_size_inner_zone(radius)
+	var color := INNER_ZONE_GREEN
+	var pulse := 1.0
+	if _inner_pop < 0.0 and run.on_fire():
+		color = INNER_ZONE_FIRE
+		pulse = 0.875 + 0.125 * sin(float(Time.get_ticks_msec()) * 0.004)
+	elif _inner_pop < 0.0:
+		color = INNER_ZONE_GREEN
+	elif run.on_fire():
+		color = INNER_ZONE_FIRE
+	var fade := 1.0
+	if _inner_pop >= 0.0:
+		fade = clampf(1.0 - _inner_pop / RING_POP_SEC, 0.0, 1.0)
+	_paint_inner_zone(color, INNER_ZONE_FILL_ALPHA * pulse * fade, INNER_ZONE_EDGE_ALPHA * pulse * fade)
+	_inner_zone.visible = true
 
 
 func lights_roof_y() -> float:
@@ -3907,7 +3996,9 @@ func _pool_mesh(half_x: float, half_z: float) -> ArrayMesh:
 
 func _tick_ring(delta: float) -> void:
 	_tick_one_ring(_ring, delta, false)
-	_tick_one_ring(_inner_ring, delta, true)
+	if _inner_pop < 0.0 or _inner_pop >= RING_POP_SEC:
+		return
+	_inner_pop += delta
 
 
 func _tick_one_ring(sprite: Sprite3D, delta: float, inner: bool) -> void:
