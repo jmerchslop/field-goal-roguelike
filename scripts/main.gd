@@ -4109,7 +4109,7 @@ func _place_ribbons() -> void:
 		lean += sin(_ribbon_time * 2.4) * 3.0
 	var blow: Vector3 = info["blow"]
 	var rig := camera_rig(logic.kick_distance, logic.start_lateral_yards)
-	var pole := float(rig["pole"])
+	var pole := live_post_pole()
 	# True ribbons are 4 by 42 inches. Past a normal kick that width is a pixel,
 	# so they thicken with the posts and stay a streamer on the upright.
 	var width := maxf(0.42, pole * 0.9)
@@ -4151,10 +4151,33 @@ func _pole(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
 	return body
 
 
+func _shown_camera() -> Dictionary:
+	_update_cam_weight()
+	var rig := camera_rig(logic.kick_distance, logic.start_lateral_yards)
+	var chase := _ball_cam_pose()
+	if _cam_hold_on and logic.phase == KickLogic.Phase.RESULT:
+		chase = _cam_hold
+	var rig_pos: Vector3 = rig["position"]
+	var chase_pos: Vector3 = chase["position"]
+	var at := rig_pos.lerp(chase_pos, cam_w)
+	var fov := lerpf(float(rig["fov"]), float(chase["fov"]), cam_w)
+	return {"z": at.z, "fov": fov}
+
+
+func live_post_pole() -> float:
+	if logic.kick_distance <= 75.0:
+		return 0.16
+	var shown := _shown_camera()
+	var dist_to_posts := absf(float(shown["z"]))
+	var fov := float(shown["fov"])
+	var h_fov := 2.0 * atan(tan(deg_to_rad(fov) * 0.5) * KickConstants.WINDOW_WIDTH / KickConstants.WINDOW_HEIGHT)
+	var pole := maxf(0.16, 4.0 * h_fov * dist_to_posts / KickConstants.WINDOW_WIDTH)
+	return minf(pole, KickConstants.POST_SEPARATION_YARDS * 0.28)
+
+
 func _fit_posts(width: float) -> void:
 	var half := width * 0.5
-	var rig := camera_rig(logic.kick_distance, logic.start_lateral_yards)
-	var thick := float(rig["pole"])
+	var thick := live_post_pole()
 	if _post_l != null:
 		_post_l.position.x = -half
 		var mesh := _post_l.mesh as BoxMesh

@@ -157,6 +157,7 @@ func _finish_live() -> void:
 	_check_pt33e()
 	_check_pt35a()
 	_check_pt35b()
+	_check_pt35c()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15802,6 +15803,78 @@ func _check_pt35b() -> void:
 	game.run.awaiting_offer = true
 	game.tick_trail(game.TRAIL_FADE_SEC)
 	check(game.trail_alpha() <= 0.02, "PT3-5B the offer fade still clears the trail over 0.55 seconds")
+	game.free()
+
+
+func _pt35c_upright(game) -> float:
+	var mesh: BoxMesh = game._post_l.mesh as BoxMesh
+	return mesh.size.x
+
+
+func _check_pt35c() -> void:
+	var options: GameSettings = get_root().get_node("Settings")
+	var kept_cam := bool(options.ball_cam)
+	options.ball_cam = true
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.practicing = false
+	game.logic.practice_swing = false
+	game.too_weak_age = -1.0
+	game.logic.kick_distance = 75.0
+	game.logic.phase = KickLogic.Phase.AIMING
+	game.cam_started = false
+	game._fit_posts(game.run.post_width())
+	var short_kick: float = _pt35c_upright(game)
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.logic.flight_duration = 4.0
+	game.logic.flight_elapsed = 4.0
+	game.logic.ball_forward_yards = 75.0
+	game.cam_started = true
+	game.cam_skipped = false
+	game._fit_posts(game.run.post_width())
+	check(near(short_kick, 0.16) and near(_pt35c_upright(game), 0.16), "PT3-5C a 75 yard kick stays 0.16 on the kicking view and the ball cam")
+	game.logic.kick_distance = 200.0
+	game.logic.phase = KickLogic.Phase.AIMING
+	game.cam_started = false
+	game._place_camera()
+	game._fit_posts(game.run.post_width())
+	game._place_ribbons()
+	var rig: Dictionary = game.camera_rig(200.0, game.logic.start_lateral_yards)
+	var kicking: float = float(rig["pole"])
+	var ribbon: BoxMesh = game._ribbon_l.mesh as BoxMesh
+	var bar: BoxMesh = game._crossbar.mesh as BoxMesh
+	check(near(_pt35c_upright(game), kicking) and kicking > 0.16, "PT3-5C a long kicking view keeps today's pole")
+	check(near(bar.size.z, kicking) and near(bar.size.y, maxf(0.16, kicking * 0.45)) and near(ribbon.size.x, maxf(0.42, kicking * 0.9)) and near(ribbon.size.y, maxf(1.17, kicking * 2.4)) and near(ribbon.size.z, maxf(0.06, kicking * 0.22)), "PT3-5C the crossbar and ribbons use the kicking thickness")
+	var gap: float = game._post_r.position.x - game._post_l.position.x
+	check(near(gap, game.run.post_width()), "PT3-5C the gap between the uprights is unchanged")
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.logic.flight_duration = 6.0
+	game.logic.flight_elapsed = 6.0
+	game.logic.ball_forward_yards = 200.0
+	game.cam_started = true
+	game.cam_skipped = false
+	game._place_camera()
+	game._fit_posts(game.run.post_width())
+	game._place_ribbons()
+	check(near(game._camera.position.z, 7.0, 0.15) and near(_pt35c_upright(game), 0.16), "PT3-5C the ball cam at about 7 yards thins the posts to 0.16")
+	var close_ribbon: BoxMesh = game._ribbon_l.mesh as BoxMesh
+	var close_bar: BoxMesh = game._crossbar.mesh as BoxMesh
+	check(near(close_bar.size.z, 0.16) and near(close_bar.size.y, 0.16) and near(close_ribbon.size.x, 0.42) and near(close_ribbon.size.y, 1.17) and near(close_ribbon.size.z, 0.06), "PT3-5C the crossbar and ribbons slim with the posts")
+	game.logic.ball_forward_yards = 400.0
+	game._place_camera()
+	game._fit_posts(game.run.post_width())
+	check(near(game._camera.position.z, 4.0, 0.05) and near(_pt35c_upright(game), 0.16), "PT3-5C the ball cam stopped at 4 yards keeps the posts at 0.16")
+	game.logic.flight_elapsed = 0.0
+	game.logic.flight_duration = 2.0
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0), "PT3-5C the ball cam still starts on the ball's right")
+	options.ball_cam = kept_cam
 	game.free()
 
 
