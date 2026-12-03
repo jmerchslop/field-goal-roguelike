@@ -162,6 +162,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "pt37a":
+		if not await _capture_pt37a():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8434,6 +8440,54 @@ func _capture_pace3() -> bool:
 	board._finish_resolved_kick()
 	print("PACE3 endless ", board.run.run_mode, " kick ", board.run.kick_number, " live ", board.run.forced_offer_live, " cards ", board.run.offer.size())
 	return await _capture("pace3_endless_k11.png")
+
+
+func _pt37a_arm(mode: String, kick_number: int) -> void:
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.selecting = true
+	board.front.run_mode = mode
+	board.confirm_kicker()
+	board.run.kick_number = kick_number
+	board.run.attempts = 3
+	board.run.kick_resolved = false
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.distance_override = 35.0
+	board.run.set_offer_seed(4)
+	board.run._place_spot()
+	board.load_current_kick()
+	board.too_weak_age = -1.0
+
+
+func _capture_pt37a() -> bool:
+	_pt37a_arm("standard", 6)
+	board.run.resolve_kick("GOOD", 1.0, false)
+	board._finish_resolved_kick()
+	board.refresh_view()
+	if not await _capture("pt3_7a_forced_curse.png"):
+		return false
+	board._choose_card(0)
+	board.refresh_view()
+	if not await _capture("pt3_7a_after_curse_next_kick.png"):
+		return false
+	_pt37a_arm("standard", 6)
+	board.run.give(Loadout.HEAVY)
+	board.run.give(Loadout.STONE)
+	board.run.kick_resolved = false
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.resolve_kick("GOOD", 1.0, false)
+	board._finish_resolved_kick()
+	board.refresh_view()
+	if not await _capture("pt3_7a_zero_curses_normal_offer.png"):
+		return false
+	_pt37a_arm("standard", 6)
+	board.run.rungs[6] = "bomb"
+	board.run.kick_resolved = false
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.run.resolve_kick("GOOD", 0.0, false)
+	board._finish_resolved_kick()
+	board._choose_card(0)
+	board.refresh_view()
+	return await _capture("pt3_7a_bomb_after_curse.png")
 
 
 func _restore_pace2_save(had_file: bool, path: String, backup: PackedByteArray, had_willow: bool) -> void:

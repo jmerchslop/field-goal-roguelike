@@ -470,18 +470,18 @@ func _sync_kick_audio(phase_before: int, forward_before: float) -> void:
 
 
 func _choose_card(index: int) -> void:
+	# Read this before the pick. pick_card clears forced_offer_live.
 	var forced := run.forced_offer_live
 	if not run.pick_card(index):
 		return
 	_cue("offer")
-	if forced:
-		run.roll_offer()
-		_remember_run()
-		refresh_view()
-		return
+	# A forced curse is the only pick on this kick. Do not open a normal offer after it.
 	if run.open_bomb_offer():
 		_remember_run()
 		refresh_view()
+		return
+	if forced:
+		_after_cards()
 		return
 	_after_cards()
 

@@ -156,6 +156,7 @@ func _finish_live() -> void:
 	_check_pt32a()
 	_check_pt37b()
 	_check_pt37c()
+	_check_pt37a()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -16159,6 +16160,7 @@ func _check_pt37b() -> void:
 	check(game._bridge.visible and near(slab.size.y, 16.0) and near(slab.size.z, 0.4) and near(game._bridge.position.z, 1.0) and near(game._bridge.position.x, center_x) and near(paint.albedo_color.r, 0.45) and near(paint.albedo_color.g, 0.43) and near(paint.albedo_color.b, 0.40), "PT3-7B the up slab is a gray 16 yard wall one yard in front of the posts")
 	game._bridge_time = 0.0
 	game.paused = true
+	game.run.awaiting_rung = false
 	game.tick_draw_bridge(0.0, 0.0, 1.2)
 	check(near(game._bridge_time, 0.0), "PT3-7B pause holds the wall clock")
 	game.paused = false
@@ -16328,6 +16330,79 @@ func _check_pt37c() -> void:
 	soar_end.flight_tier = "SOARS"
 	soar_end.shown_travel_yards = 65.0
 	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2) and near(RunLogic.draw_bridge_top(2.0), 16.0), "PT3-7C the flight looks and Draw Bridge are still in")
+	game.free()
+
+
+func _pt37a_make(game, mode: String, kick_number: int) -> void:
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.selecting = true
+	game.front.run_mode = mode
+	game.confirm_kicker()
+	game.run.kick_number = kick_number
+	game.run.attempts = 3
+	game.run.kick_resolved = false
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.run.set_offer_seed(4)
+
+
+func _check_pt37a() -> void:
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0, "PT3-7A the save version stays 1")
+	var kept := RunLogic.new()
+	kept.start_with_kicker(Kickers.WALK_ON)
+	kept.kick_number = 6
+	kept.attempts = 3
+	kept.set_offer_seed(15)
+	kept.resolve_kick("GOOD", 1.0, false)
+	check(kept.open_forced_curse_offer(), "PT3-7A the saved curse panel opens")
+	var saved_ids := _pace3_ids(kept.offer)
+	var resumed := RunLogic.new()
+	resumed.import_resume(kept.export_resume())
+	check(resumed.forced_offer_live and _pace3_ids(resumed.offer) == saved_ids, "PT3-7A a reload keeps the same forced cards")
+	check(not resumed.skip_offer() and not resumed.reroll_offer() and resumed.forced_offer_live, "PT3-7A skip and reroll do nothing on the forced panel")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	_pt37a_make(game, "standard", 6)
+	game.run.resolve_kick("GOOD", 1.0, false)
+	game._finish_resolved_kick()
+	var picked := str(game.run.offer[0].get("id", ""))
+	check(game.run.forced_offer_live and game.run.kick_number == 6 and picked != "", "PT3-7A Standard kick 6 opens the forced curse")
+	game._choose_card(0)
+	check(not game.run.awaiting_offer and not game.run.forced_offer_live and game.run.kick_number == 7 and game.run.has_curse(picked), "PT3-7A picking the curse starts kick 7 with no normal offer")
+	_pt37a_make(game, "endless", 11)
+	game.run.resolve_kick("GOOD", 1.0, false)
+	game._finish_resolved_kick()
+	var endless_pick := str(game.run.offer[0].get("id", ""))
+	game._choose_card(0)
+	check(not game.run.awaiting_offer and not game.run.forced_offer_live and game.run.kick_number == 12 and game.run.has_curse(endless_pick), "PT3-7A picking the Endless curse starts kick 12")
+	_pt37a_make(game, "standard", 6)
+	game.run.give(Loadout.HEAVY)
+	game.run.give(Loadout.STONE)
+	game.run.kick_resolved = false
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.run.resolve_kick("GOOD", 1.0, false)
+	game._finish_resolved_kick()
+	check(not game.run.forced_offer_live and game.run.awaiting_offer and game.run.offer.size() > 0 and game.run.kick_number == 6, "PT3-7A zero legal curses still open the normal offer")
+	_pt37a_make(game, "standard", 6)
+	game.run.rungs[6] = "bomb"
+	game.run.kick_resolved = false
+	game.run.resolve_kick("GOOD", 0.0, false)
+	game._finish_resolved_kick()
+	check(game.run.forced_offer_live and game.run.bomb_bonus_pending, "PT3-7A a bomb make still opens the curse first")
+	game._choose_card(0)
+	var bomb_gear: bool = game.run.offer.size() > 0
+	for card in game.run.offer:
+		if str(card.get("kind", "")) != Loadout.EQUIPMENT:
+			bomb_gear = false
+	check(game.run.bomb_offer_live and game.run.awaiting_offer and not game.run.forced_offer_live and game.run.kick_number == 6 and bomb_gear, "PT3-7A the bomb bonus follows the curse and the normal offer does not")
+	_pt37a_make(game, "standard", 5)
+	game.run.resolve_kick("GOOD", 1.0, false)
+	game._finish_resolved_kick()
+	check(game.run.awaiting_offer and not game.run.forced_offer_live and game.run.kick_number == 5 and game.run.offer.size() > 0, "PT3-7A a make on kick 5 still opens the normal offer")
+	check(RunLogic.DRAW_BRIDGE == "DRAW BRIDGE" and near(RunLogic.draw_bridge_top(2.0), 16.0) and RunLogic.TUNNEL_VISION == "TUNNEL VISION", "PT3-7A Draw Bridge and Tunnel Vision are still in")
 	game.free()
 
 
