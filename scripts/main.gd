@@ -5298,16 +5298,25 @@ func _skip_ball_cam() -> void:
 	refresh_view()
 
 
+func _ball_cam_orbit_deg() -> float:
+	var duration := logic.flight_duration
+	var progress := 1.0
+	if duration > 0.0:
+		progress = clampf(logic.flight_elapsed / duration, 0.0, 1.0)
+	return 90.0 * (1.0 - _cam_smooth(progress))
+
+
 func _ball_cam_pose() -> Dictionary:
 	var ball := _ball_position()
-	var spot := logic.start_lateral_yards
 	var post_x := 0.0
 	if _crossbar != null:
 		post_x = _crossbar.position.x
+	var orbit := deg_to_rad(_ball_cam_orbit_deg())
+	var back := KickConstants.CAM_CHASE_BACK
 	var chase_pos := Vector3(
-		lerpf(spot, ball.x, 0.6),
+		ball.x + back * sin(orbit),
 		maxf(ball.y + KickConstants.CAM_CHASE_UP, KickConstants.CAM_CHASE_MIN_Y),
-		maxf(ball.z + KickConstants.CAM_CHASE_BACK, KickConstants.CAM_STOP_BEFORE_POSTS)
+		maxf(ball.z + back * cos(orbit), KickConstants.CAM_STOP_BEFORE_POSTS)
 	)
 	var ahead := Vector3(ball.x, ball.y, ball.z - 6.0)
 	var posts := Vector3(post_x, 3.0, 0.0)

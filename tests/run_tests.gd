@@ -155,6 +155,7 @@ func _finish_live() -> void:
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
+	_check_pt35a()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15668,6 +15669,91 @@ func _check_pt33e() -> void:
 	game.run.practicing = true
 	game._place_ring()
 	check(not game._ring.visible and not game._ring_glow.visible, "PT3-3E Practice Swing hides the hoop and the glow")
+	game.free()
+
+
+func _check_pt35a() -> void:
+	var options: GameSettings = get_root().get_node("Settings")
+	var kept_cam := bool(options.ball_cam)
+	options.ball_cam = true
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.practicing = false
+	game.logic.practice_swing = false
+	game.logic.kick_distance = 35.0
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.logic.flight_duration = 2.0
+	game.logic.flight_elapsed = 0.0
+	game.logic.travel_yards = 35.0
+	game.logic.reached_uprights = false
+	game.logic._update_ball()
+	var ball: Vector3 = game._ball_position()
+	var start: Dictionary = game._ball_cam_pose()
+	var start_at: Vector3 = start["position"]
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and near(start_at.x, ball.x + 7.0) and near(start_at.z, ball.z), "PT3-5A at the start the camera is 7 yards to the ball's right")
+	game.logic.flight_elapsed = 2.0
+	game.logic._update_ball()
+	ball = game._ball_position()
+	var end_pose: Dictionary = game._ball_cam_pose()
+	var end_at: Vector3 = end_pose["position"]
+	var behind_z: float = ball.z + KickConstants.CAM_CHASE_BACK
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 0.0) and near(end_at.x, ball.x) and near(end_at.z, maxf(behind_z, KickConstants.CAM_STOP_BEFORE_POSTS)), "PT3-5A at the end the camera is straight behind the ball")
+	var previous := 90.0
+	var stayed_positive := true
+	var decreased := true
+	var above_posts := true
+	for step in 5:
+		var progress := float(step) / 4.0
+		game.logic.flight_elapsed = 2.0 * progress
+		game.logic._update_ball()
+		var orbit: float = game._ball_cam_orbit_deg()
+		var pose: Dictionary = game._ball_cam_pose()
+		var at: Vector3 = pose["position"]
+		if orbit < -0.001:
+			stayed_positive = false
+		if step > 0 and orbit > previous + 0.001:
+			decreased = false
+		if at.z < KickConstants.CAM_STOP_BEFORE_POSTS - 0.001:
+			above_posts = false
+		previous = orbit
+		var here: Vector3 = game._ball_position()
+		var wanted_y: float = maxf(here.y + KickConstants.CAM_CHASE_UP, KickConstants.CAM_CHASE_MIN_Y)
+		var post_x: float = game._crossbar.position.x
+		var look: Vector3 = Vector3(here.x, here.y, here.z - 6.0).lerp(Vector3(post_x, 3.0, 0.0), 0.35)
+		var got_look: Vector3 = pose["look"]
+		check(near(at.y, wanted_y) and got_look.is_equal_approx(look) and is_equal_approx(float(pose["fov"]), KickConstants.CAM_CHASE_FOV), "PT3-5A height, look, and fov stay on the chase rules at progress %s" % progress)
+	check(stayed_positive and decreased and previous <= 0.001, "PT3-5A the orbit swings from the right to behind and never crosses to the left")
+	check(above_posts, "PT3-5A the camera stays at least 4 yards in front of the posts")
+	game.logic.flight_duration = 0.0
+	game.logic.flight_elapsed = 0.0
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 0.0), "PT3-5A a zero flight duration sits straight behind")
+	game.logic.flight_duration = 2.0
+	game.cam_started = true
+	game.cam_skipped = false
+	game.cam_w = 1.0
+	game._skip_ball_cam()
+	check(game.cam_skipped and is_equal_approx(game.cam_w, 0.0), "PT3-5A skip still clears the ball cam")
+	game.run.practicing = true
+	game.logic.practice_swing = true
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.cam_started = false
+	game._on_kick_launched()
+	check(not game.cam_started, "PT3-5A Practice Swing does not run the ball cam")
+	game.run.practicing = false
+	game.logic.practice_swing = false
+	options.ball_cam = false
+	game.cam_started = false
+	game.logic.phase = KickLogic.Phase.AIMING
+	game._on_kick_launched()
+	check(not game.cam_started, "PT3-5A BALL CAM OFF does not run the ball cam")
+	options.ball_cam = kept_cam
 	game.free()
 
 
