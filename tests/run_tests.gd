@@ -148,6 +148,7 @@ func _finish_live() -> void:
 	_check_amb1_live()
 	_check_amb2a_live()
 	_check_amb2b_live()
+	_check_pt32a()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -7190,6 +7191,10 @@ func _check_boss1() -> void:
 	check(game._shift_weather(KEY_9) == RunLogic.LIGHTS and game._shift_weather(KEY_6) == RunLogic.SQUEEZE, "Shift+9 and Shift+6 still force the old bosses")
 	var attempts := int(game.run.attempts)
 	game.force_weather(RunLogic.CLOCK)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game._special_banner = 2.0
+	game._arm_boss_twist()
 	check(game.logic.phase == KickLogic.Phase.AIMING and game.clock_digit() == 4 and near(game._twist_time, 0.0), "Kick Clock starts at 4 when the kick is ready")
 	game._twist_armed = false
 	game.tick_kick_clock(4.0)
@@ -7199,6 +7204,7 @@ func _check_boss1() -> void:
 	game.tick_kick_clock(2.0)
 	check(near(game._twist_time, 0.0) and game.logic.phase == KickLogic.Phase.AIMING, "the clock does not run on the offer")
 	game.run.awaiting_offer = false
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
 	game.tick_kick_clock(0.4)
 	game.paused = true
 	game.tick_kick_clock(2.0)
@@ -7208,6 +7214,7 @@ func _check_boss1() -> void:
 	game.tick_kick_clock(2.0)
 	check(near(game._twist_time, 0.4), "the clock does not run in a menu")
 	game.front.screen = FrontEnd.Screen.PLAY
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
 	var aim_before := float(game.logic.aim_degrees)
 	game.logic.aim(1.0, 0.25)
 	check(game.logic.aim_degrees > aim_before + 0.1, "aiming still works during the clock")
@@ -7219,10 +7226,16 @@ func _check_boss1() -> void:
 	game.tick_kick_clock(5.0)
 	check(near(game._twist_time, stopped) and game.logic.phase == KickLogic.Phase.POWER, "the clock stays stopped after Space")
 	game.load_current_kick()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game._special_banner = 2.0
 	check(game.clock_digit() == 4 and near(game._twist_time, 0.0) and not game._clock_done, "a retry starts a fresh 4 second clock")
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
 	game.tick_kick_clock(4.0)
 	check(game.logic.phase == KickLogic.Phase.POWER and not game.logic.shanked and game.logic.result_text == "" and game.run.attempts == attempts, "the clock auto-starts the meter at 0 and does not miss or shank")
 	game.load_current_kick()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
 	game.force_weather(RunLogic.MOVING)
 	check(near((game._post_l.position.x + game._post_r.position.x) * 0.5, 0.0), "Moving Posts starts centered")
 	game.refresh_view()
@@ -8449,7 +8462,11 @@ func _check_pk2b_live() -> void:
 	game._arm_boss_twist()
 	check(game.clock_digit() == 4, "the boss clock is one 4 second countdown")
 	game.run.weather = RunLogic.CLEAR
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game._special_banner = 2.0
 	game._arm_boss_twist()
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
 	game.tick_kick_clock(5.0)
 	check(game.logic.phase != KickLogic.Phase.AIMING, "the No Huddle clock auto-starts the meter")
 	game.free()
@@ -8894,6 +8911,8 @@ func _cam_setup(game, aim: float, weather: String) -> void:
 	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
 	game.selecting = true
 	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
 	game.set_wind(0.0, 0.0)
 	game.force_weather(weather)
 	game.logic.set_seed(7)
@@ -11465,12 +11484,14 @@ func _check_ui2_live() -> void:
 	_ui2_until(game, 2.2)
 	check(_ui2_sounds(game) == PackedStringArray(["count5", "count4", "count3"]), "No Huddle at 2.2 is count5, count4, and count3, got %s" % ",".join(_ui2_sounds(game)))
 	_ui2_arm(game, RunLogic.CLOCK)
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
 	game._twist_time = 4.0 - 3.2
 	game._clock_opened = true
 	game.clock_sounds.clear()
 	game.tick_kick_clock(1.5)
 	check(_ui2_sounds(game) == PackedStringArray(["count2"]), "a jump across 3 and 2 plays only count2, got %s" % ",".join(_ui2_sounds(game)))
 	_ui2_arm(game, RunLogic.CLOCK)
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
 	game.tick_kick_clock(0.2)
 	var held_time := float(game._twist_time)
 	var held_sounds := _ui2_sounds(game)
@@ -11937,10 +11958,15 @@ func _check_ui5a_live() -> void:
 	game.run.give(Loadout.NO_HUDDLE)
 	game.logic.phase = KickLogic.Phase.AIMING
 	game.run.phase = RunLogic.Phase.PLAYING
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.awaiting_offer = false
+	game._special_banner = 2.0
 	game.paused = false
 	game.help_open = false
 	game._arm_boss_twist()
 	game._taking_pictures = false
+	game._process(game.CLOCK_READY_DELAY_S)
 	game._process(0.5)
 	check(game._twist_time > 0.2, "the clock runs while the book is closed")
 	game._arm_boss_twist()
@@ -15307,4 +15333,103 @@ func _check_amb2b_live() -> void:
 	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()
+
+
+func _check_pt32a() -> void:
+	check(is_equal_approx(RunLogic.CLOCK_SEC, 4.0) and is_equal_approx(RunLogic.NO_HUDDLE_SEC, 5.0), "PT3-2A CLOCK_SEC stays 4.0 and NO_HUDDLE_SEC stays 5.0")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	check(is_equal_approx(game.CLOCK_READY_DELAY_S, 0.75), "PT3-2A the ready beat is 0.75 seconds")
+	game.force_weather(RunLogic.CLOCK)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = true
+	game.run.awaiting_offer = false
+	game._special_banner = 2.0
+	game._arm_boss_twist()
+	var digit := int(game.clock_digit())
+	game.tick_kick_clock(2.0)
+	check(is_equal_approx(game._twist_time, 0.0) and game.clock_digit() == digit and digit == 4, "PT3-2A LONG OR SAFE holds the kick clock")
+	game.run.awaiting_rung = false
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
+	check(is_equal_approx(game._twist_time, 0.0) and game.clock_digit() == 4, "PT3-2A the clock waits 0.75 seconds after LONG OR SAFE")
+	game.tick_kick_clock(0.25)
+	check(is_equal_approx(game._twist_time, 0.25), "PT3-2A the clock counts after that ready beat")
+	game.force_weather(RunLogic.MOVING)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.awaiting_offer = false
+	game._special_banner = 2.0
+	game._arm_boss_twist()
+	game.tick_moving_posts(0.0, 0.0, 1.0)
+	var open_center: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
+	game._arm_boss_twist()
+	game.run.awaiting_rung = true
+	game.tick_moving_posts(0.0, 0.0, 1.0)
+	var held_center: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
+	check(near(open_center, 3.0) and near(held_center, 0.0) and is_equal_approx(game._twist_time, 0.0), "PT3-2A LONG OR SAFE holds the moving posts")
+	game.run.give(Loadout.NO_HUDDLE)
+	game.force_weather(RunLogic.MOVING)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.awaiting_offer = false
+	game._special_banner = 2.0
+	game._arm_boss_twist()
+	game.tick_moving_posts(0.0, 0.0, game.CLOCK_READY_DELAY_S)
+	var beat_center: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
+	check(near(beat_center, 0.0) and is_equal_approx(game._twist_time, 0.0) and game.clock_digit() == 5, "PT3-2A the ready beat holds the shared post timer")
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
+	game.tick_kick_clock(0.25)
+	game.tick_moving_posts(0.0, 0.0, 0.25)
+	var after_beat: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
+	check(is_equal_approx(game._twist_time, 0.5) and after_beat > 0.2, "PT3-2A the posts slide again once the clock is counting")
+	game.run.awaiting_rung = false
+	game.run.awaiting_offer = true
+	game.force_weather(RunLogic.CLOCK)
+	game.run.special_kicks[game.run.kick_number] = ""
+	game._special_banner = 2.0
+	game.tick_kick_clock(2.0)
+	check(is_equal_approx(game._twist_time, 0.0), "PT3-2A a gear offer still holds the clock")
+	game.run.awaiting_offer = false
+	game.load_current_kick()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game._special_banner = 2.0
+	game._arm_boss_twist()
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
+	check(is_equal_approx(game._twist_time, 0.0) and game.clock_digit() == 4, "PT3-2A the next clock kick waits 0.75 seconds after gear")
+	game.tick_kick_clock(0.25)
+	check(is_equal_approx(game._twist_time, 0.25), "PT3-2A the clock counts after gear")
+	game.run.special_kicks[game.run.kick_number] = SpecialKicks.ON_FIRE
+	game._special_banner = 0.0
+	game._arm_boss_twist()
+	game.run.awaiting_rung = true
+	game.tick_kick_clock(0.5)
+	check(is_equal_approx(game._twist_time, 0.0), "PT3-2A LONG OR SAFE holds the clock under a special banner")
+	game.run.awaiting_rung = false
+	game.tick_kick_clock(1.6)
+	check(is_equal_approx(game._twist_time, 0.0) and game.clock_digit() == 4, "PT3-2A the special banner still holds the clock")
+	game._special_banner = 1.6
+	game.tick_kick_clock(0.25)
+	check(is_equal_approx(game._twist_time, 0.25), "PT3-2A the clock starts when the later hold ends and does not add another 0.75 seconds")
+	game.run.special_kicks[game.run.kick_number] = ""
+	game._special_banner = 2.0
+	game._arm_boss_twist()
+	game.tick_kick_clock(0.25)
+	check(is_equal_approx(game._twist_time, 0.0), "PT3-2A part of the ready beat does not start the clock")
+	game.run.awaiting_offer = true
+	game.tick_kick_clock(2.0)
+	game.run.awaiting_offer = false
+	game.tick_kick_clock(game.CLOCK_READY_DELAY_S)
+	check(is_equal_approx(game._twist_time, 0.0), "PT3-2A closing a gear offer restores the full ready beat")
+	game.run.practicing = true
+	check(game.clock_digit() == 0, "PT3-2A Practice still shows no clock")
+	var practice_time := float(game._twist_time)
+	game.tick_kick_clock(2.0)
+	check(is_equal_approx(game._twist_time, practice_time) and game.logic.phase == KickLogic.Phase.AIMING, "PT3-2A Practice does not run a ready beat")
+	game.free()
 

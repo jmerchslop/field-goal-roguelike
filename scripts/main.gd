@@ -18,9 +18,13 @@ var showing_records := false
 var records_page := 0
 var front := FrontEnd.new()
 var paused := false
+const CLOCK_READY_DELAY_S := 0.75
 var _twist_time := 0.0
 var _twist_armed := false
 var _clock_done := false
+var _clock_ready := 0.0
+var _clock_held := false
+var _clock_holding_beat := false
 var _clock_opened := false
 var _clock_logged := false
 var clock_sounds: Array[String] = []
@@ -1474,7 +1478,7 @@ func _boss_force_key(code: Key) -> String:
 func _twist_blocked() -> bool:
 	if paused or selecting or showing_records:
 		return true
-	if run.awaiting_offer or run.awaiting_shop or run.awaiting_mulligan or run.curse_prompt:
+	if run.awaiting_offer or run.awaiting_shop or run.awaiting_mulligan or run.awaiting_rung or run.curse_prompt:
 		return true
 	if front.screen != FrontEnd.Screen.PLAY:
 		return true
@@ -1490,6 +1494,8 @@ func _arm_boss_twist() -> void:
 	_clock_logged = false
 	clock_sounds = []
 	_posts_judged = false
+	_clock_ready = CLOCK_READY_DELAY_S
+	_clock_held = false
 	var clock := run.clock_seconds() > 0.0 and not run.practicing
 	# Practice used to hold the posts still. TAD 10 keeps the sine through that swing.
 	var moving := run.posts_move() and (not run.practicing or run.tad_active(10))
@@ -1575,15 +1581,38 @@ func _clock_banner_hold() -> bool:
 
 func tick_kick_clock(delta: float) -> void:
 	# TOO WEAK holds whichever clock is up, Kick Clock or No Huddle.
+	_clock_holding_beat = false
 	if too_weak_age >= 0.0:
 		return
-	if _clock_banner_hold():
-		return
-	if _twist_blocked() or run.practicing or not _twist_armed or _clock_done:
+	if run.practicing or not _twist_armed or _clock_done:
 		return
 	var seconds := run.clock_seconds()
 	if seconds <= 0.0 or logic.phase != KickLogic.Phase.AIMING:
 		return
+	# A choice screen freezes the ready beat. Closing one starts it over,
+	# so time spent choosing does not eat the 0.75 s.
+	if _twist_blocked():
+		_clock_held = true
+		return
+	if _clock_held:
+		_clock_ready = CLOCK_READY_DELAY_S
+		_clock_held = false
+	# The banner and the ready beat run together. The clock starts when the
+	# later one ends, so a 1.6 s banner is not followed by another 0.75 s.
+	if _clock_banner_hold():
+		_clock_ready = maxf(0.0, _clock_ready - delta)
+		_clock_holding_beat = true
+		return
+	if _clock_ready > 0.0:
+		_clock_ready -= delta
+		if _clock_ready > 0.0:
+			_clock_holding_beat = true
+			return
+		delta = -_clock_ready
+		_clock_ready = 0.0
+		if delta <= 0.0000001:
+			_clock_holding_beat = true
+			return
 	var prev := seconds - _twist_time
 	if delta + 0.0000001 >= prev:
 		_twist_time = seconds
@@ -1646,6 +1675,10 @@ func tick_moving_posts(before: float, after: float, delta: float) -> void:
 		_apply_post_slide()
 		return
 	if _twist_blocked() or not run.posts_move() or not _twist_armed:
+		return
+	# The posts share _twist_time with the clock. While the ready beat is
+	# holding that clock, leave the posts where they are so the digit stays put.
+	if logic.phase == KickLogic.Phase.AIMING and run.clock_seconds() > 0.0 and (_clock_ready > 0.0 or _clock_holding_beat):
 		return
 	var live := logic.phase == KickLogic.Phase.AIMING or logic.phase == KickLogic.Phase.POWER or logic.phase == KickLogic.Phase.ACCURACY or logic.phase == KickLogic.Phase.FLIGHT or logic.phase == KickLogic.Phase.RESULT
 	if not live:
