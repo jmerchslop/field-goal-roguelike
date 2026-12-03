@@ -157,6 +157,7 @@ func _finish_live() -> void:
 	_check_pt37b()
 	_check_pt37c()
 	_check_pt37a()
+	_check_pt37e1()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -3786,7 +3787,7 @@ func _check_as1() -> void:
 	check(records.grant_tad_win(Kickers.BIG_BRUCE, 0) == 1 and records.tad_unlocked(Kickers.WALK_ON) == 1, "Bruce climbs on his own")
 	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 4
 	check(records.grant_tad_win(Kickers.WALK_ON, 4) == 5, "winning TAD 4 unlocks TAD 5")
-	check(records.grant_tad_win(Kickers.WALK_ON, 5) == 6 and records.tad_unlocked(Kickers.WALK_ON) == 6, "winning TAD 5 unlocks TAD 6")
+	check(records.grant_tad_win(Kickers.WALK_ON, 5) == -1 and records.tad_unlocked(Kickers.WALK_ON) == 5, "winning TAD 5 does not unlock a sixth rung")
 	var shelf = get_root().get_node("SaveData")
 	var cole_before := bool(shelf.has_unlock(Kickers.COLE))
 	if not Kickers.is_unlocked(Kickers.COLE):
@@ -3807,11 +3808,11 @@ func _check_as1() -> void:
 	var taxed := RunLogic.new()
 	taxed.start_with_kicker(Kickers.WALK_ON)
 	taxed.tad_level = 1
-	check(taxed.item_price(Vitamins.PROTEIN) == 8 and taxed.item_price(Vitamins.B12) == 9 and taxed.shop_reroll_cost() == 3, "TAD 1 rounds shop prices up by 1.50")
+	check(taxed.item_price(Vitamins.PROTEIN) == 5 and taxed.item_price(Vitamins.B12) == 6 and taxed.shop_reroll_cost() == 2 and near(taxed.distance_yards(), 39.0), "TAD 1 lengthens the kick and does not tax the shop")
 	var phil := RunLogic.new()
 	phil.start_with_kicker(Kickers.PHIL)
 	phil.tad_level = 1
-	check(phil.item_price(Vitamins.PROTEIN) == 0 and phil.shop_reroll_cost() == 3, "Phil's goods stay free and his shelf reroll is taxed")
+	check(phil.item_price(Vitamins.PROTEIN) == 0 and phil.shop_reroll_cost() == 2, "Phil's goods stay free and his shelf reroll is not taxed")
 	var calm := RunLogic.new()
 	calm.set_seed(8)
 	calm.new_run()
@@ -3831,27 +3832,27 @@ func _check_as1() -> void:
 	long.kick_number = 10
 	check(near(long.distance_yards(), 84.0) and near(long.post_width(), 6.17), "TAD 3 lengthens kick 10 and leaves the posts")
 	long.tad_level = 4
-	check(near(long.post_width(), 5.92) and near(long.post_half_gap(), 2.96), "TAD 4 narrows a normal goal by 0.25")
+	check(near(long.post_width(), 6.17) and near(long.post_half_gap(), KickConstants.POST_HALF_GAP_YARDS), "TAD 4 does not narrow a normal goal")
 	long.weather = RunLogic.SQUEEZE
-	check(near(long.post_width(), 4.92) and near(long.post_half_gap(), long.post_width() * 0.5), "TAD 4 also narrows The Squeeze")
+	check(near(long.post_width(), RunLogic.SQUEEZE_WIDTH), "TAD 4 does not narrow The Squeeze")
 	var dry := RunLogic.new()
 	dry.start_with_kicker(Kickers.WALK_ON)
 	dry.open_tad(5)
-	check(dry.rerolls_left == 0 and dry.tad_level == 5, "TAD 5 Walk-On starts with no offer rerolls")
+	check(dry.rerolls_left == 2 and dry.tad_level == 5 and dry.posts_move(), "TAD 5 keeps offer rerolls and moves the posts")
 	dry.give(Loadout.SCOUT_LID, 1)
 	dry.give(Loadout.SECOND_LOOK, 1)
-	check(dry.rerolls_left == 0 and dry.second_look_bank == 0, "Scout Lid and Second Look grant no offer rerolls at TAD 5")
+	check(dry.rerolls_left > 2 and dry.second_look_bank == 1, "Scout Lid and Second Look still grant rerolls at TAD 5")
 	dry.kick_number = 6
 	dry._refill_block()
-	check(dry.second_look_bank == 0, "a new block does not bank a Second Look reroll at TAD 5")
+	check(dry.second_look_bank == 2, "a new block still banks a Second Look reroll at TAD 5")
 	dry.awaiting_offer = true
 	dry.offer = [{"id": Loadout.HOT_STREAK, "rank": 1}]
-	check(not dry.reroll_offer() and dry.lived_effect_line(Loadout.SECOND_LOOK, 1).find("Off at TAD 5+") >= 0, "the offer reroll key does nothing and the card says so")
+	check(dry.reroll_offer() and dry.lived_effect_line(Loadout.SECOND_LOOK, 1).find("Off at TAD 5+") < 0, "the offer reroll key works and the card does not say it is off")
 	dry.awaiting_offer = false
 	dry.awaiting_shop = true
 	dry.cash = 10
 	dry.shop_reroll_price = 2
-	check(dry.reroll_shop() and dry.cash == 7 and dry.shop_reroll_price == 3, "shop F still works at the TAD 1 price")
+	check(dry.reroll_shop() and dry.cash == 8 and dry.shop_reroll_price == 3, "shop F still costs the untaxed shelf price")
 	var endless := RunLogic.new()
 	endless.start_with_kicker(Kickers.WALK_ON)
 	endless.run_mode = "endless"
@@ -3882,23 +3883,22 @@ func _check_as2() -> void:
 	var browsing := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 5, -1))
 	check(browsing.find("Two-a-days unlocked through 5.") >= 0 and browsing.find("Short week") < 0, "browsing reports only the unlocked cap")
 	check(" ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 0, -1)).find("Two-a-days not unlocked.") >= 0, "a cap of 0 says Two-a-Days is not unlocked")
-	var open := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 10, 6))
-	check(open.find("Crowded offers") >= 0 and open.find("Curse offers") >= 0 and open.find("Also on:") >= 0 and open.find(RunLogic.tad_line(5)) >= 0, "the open picker lists the selected twist and the ones below it")
+	var open := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 5, 5))
+	check(open.find("Moving crew") >= 0 and open.find("Also on:") >= 0 and open.find(RunLogic.tad_line(1)) >= 0 and open.find("Short week") < 0 and open.find("Crowded offers") < 0, "the open picker lists the selected twist and the ones below it")
 	check(" ".join(Kickers.rundown_lines(Kickers.PHIL, false, 8, 4)).find("Two-a-days") < 0, "a locked card has no Two-a-Days section")
 	var records = load("res://scripts/SaveData.gd").new()
 	records.file_path = "user://fg_as2_tad.cfg"
 	records.reset_save()
-	for step in range(5, 10):
-		records.kickers[Kickers.WALK_ON]["tad_unlocked"] = step
-		check(records.grant_tad_win(Kickers.WALK_ON, step) == step + 1, "winning TAD %d unlocks the next level" % step)
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 4
+	check(records.grant_tad_win(Kickers.WALK_ON, 4) == 5, "winning TAD 4 unlocks TAD 5")
 	check(records.tad_unlocked(Kickers.BIG_BRUCE) == 0, "Walk-On's climb does not raise Bruce")
-	check(records.grant_tad_win(Kickers.WALK_ON, 10) == -1 and records.tad_unlocked(Kickers.WALK_ON) == 10, "winning TAD 10 does not unlock an 11th level")
-	check(records.grant_tad_win(Kickers.WALK_ON, 7) == -1 and records.tad_unlocked(Kickers.WALK_ON) == 10, "a win below the cap does not skip or reset")
+	check(records.grant_tad_win(Kickers.WALK_ON, 5) == -1 and records.tad_unlocked(Kickers.WALK_ON) == 5, "winning TAD 5 does not unlock a sixth rung")
+	check(records.grant_tad_win(Kickers.WALK_ON, 4) == -1 and records.tad_unlocked(Kickers.WALK_ON) == 5, "a win below the cap does not skip or reset")
 	records.debug_clear_tad(Kickers.WALK_ON)
-	for _raise in 10:
+	for _raise in 5:
 		records.debug_raise_tad(Kickers.WALK_ON)
-	check(records.tad_unlocked(Kickers.WALK_ON) == 10, "the debug key stops at TAD 10")
-	check(records.debug_raise_tad(Kickers.WALK_ON) == 10, "another debug press stays at 10")
+	check(records.tad_unlocked(Kickers.WALK_ON) == 5, "the debug key stops at TAD 5")
+	check(records.debug_raise_tad(Kickers.WALK_ON) == 5, "another debug press stays at 5")
 	records.debug_clear_tad(Kickers.WALK_ON)
 	check(records.tad_unlocked(Kickers.WALK_ON) == 0, "Shift+U still clears that kicker")
 	records.free()
@@ -3978,18 +3978,12 @@ func _check_as2() -> void:
 	crowded.give(Loadout.HEAVY, 1)
 	crowded.roll_offer()
 	check(crowded.offer.size() == 3 and _curse_cards(crowded.offer) == 0, "two owned curses still block a new curse at TAD 6")
-	var foul_seen := {}
-	for seed in 40:
-		var foul := RunLogic.new()
-		foul.set_seed(seed + 20)
-		foul.start_with_kicker(Kickers.WALK_ON)
-		foul.open_tad(9)
-		check(foul.weather == RunLogic.RAIN or foul.weather == RunLogic.SNOW or foul.weather == RunLogic.MUD, "TAD 9 kick 1 is rain, snow, or mud, got %s" % foul.weather)
-		foul_seen[foul.weather] = true
-		foul.kick_number = 3
-		foul._reroll_zinc()
-		check(foul.weather == RunLogic.RAIN or foul.weather == RunLogic.SNOW or foul.weather == RunLogic.MUD, "Zinc on a TAD 9 kick stays in that pool, got %s" % foul.weather)
-	check(foul_seen.size() >= 1, "TAD 9 rolled a foul-weather name")
+	var foul := RunLogic.new()
+	foul.set_seed(20)
+	foul.start_with_kicker(Kickers.WALK_ON)
+	var plain_weather := foul.weather
+	foul.open_tad(5)
+	check(foul.weather == plain_weather and not foul.weather_forced, "TAD 5 does not replace kick 1 weather, got %s" % foul.weather)
 	var boss := RunLogic.new()
 	boss.set_seed(3)
 	boss.start_with_kicker(Kickers.WALK_ON)
@@ -4040,17 +4034,17 @@ func _check_as2() -> void:
 	var wind_before := stacked.wind_speed
 	stacked.open_tad(10)
 	stacked.prepare_kick_stats()
-	check(stacked.tad_level == 10 and stacked.rerolls_left == 0 and stacked.wind_speed == wind_before, "TAD 10 keeps the reroll ban and leaves the table wind")
-	check(near(stacked.distance_yards(), 39.0) and near(stacked.post_width(), 5.92) and stacked.posts_move(), "TAD 10 keeps the longer kick, the narrower posts, and the wander")
-	check(stacked.item_price(Vitamins.PROTEIN) == 8 and (stacked.weather == RunLogic.RAIN or stacked.weather == RunLogic.SNOW or stacked.weather == RunLogic.MUD), "TAD 10 keeps the shop tax and foul weather")
-	check(near(stacked.stats.power_speed, 133.0, 0.01), "TAD 10 keeps the faster needles")
+	check(stacked.tad_level == 5 and stacked.rerolls_left == 2 and stacked.wind_speed == wind_before, "TAD 5 keeps offer rerolls and leaves the table wind")
+	check(near(stacked.distance_yards(), 39.0) and near(stacked.post_width(), 6.17) and stacked.posts_move(), "TAD 5 keeps the longer kick, full posts, and the wander")
+	check(stacked.item_price(Vitamins.PROTEIN) == 5, "TAD 5 does not tax the shop")
+	check(near(stacked.stats.power_speed, 133.0, 0.01), "TAD 5 keeps the faster needles")
 	var made := stacked.attempts
 	stacked.resolve_kick("GOOD", 0.0, false)
 	check(stacked.attempts == made, "TAD 10 keeps the missing first-try attempt")
 	stacked.awaiting_shop = true
 	stacked.cash = 10
 	stacked.shop_reroll_price = 2
-	check(stacked.reroll_shop() and stacked.cash == 7, "shop F stays on at the Short Week price")
+	check(stacked.reroll_shop() and stacked.cash == 8, "shop F stays on at the untaxed price")
 	var endless := RunLogic.new()
 	endless.start_with_kicker(Kickers.WALK_ON)
 	endless.run_mode = "endless"
@@ -4062,7 +4056,7 @@ func _check_as2() -> void:
 	saved.weather = RunLogic.MUD
 	var resumed := RunLogic.new()
 	resumed.import_resume(saved.export_resume())
-	check(resumed.tad_level == 10 and resumed.weather == RunLogic.MUD and resumed.posts_move(), "Continue keeps TAD 10 and the weather")
+	check(resumed.tad_level == 5 and resumed.weather == RunLogic.MUD and resumed.posts_move(), "Continue clamps TAD 10 to 5 and keeps the weather")
 
 
 func _curse_cards(offer: Array) -> int:
@@ -9327,7 +9321,7 @@ func _check_pace1() -> void:
 			check(gust.wind_speed >= lo and gust.wind_speed <= hi, "PACE1 TAD 2 kick %d wind left the table band, got %s" % [kick, gust.wind_speed])
 	check(RunLogic.tad_summary(2) == "POSTS SHIFT FROM KICK 2" and BitmapFonts.ui_allows(RunLogic.tad_summary(2)), "TAD 2 says POSTS SHIFT FROM KICK 2")
 	check(RunLogic.tad_name(2) == "Loaded dice", "TAD 2 is Loaded dice")
-	check(RunLogic.tad_name(8) == "Short bench" and RunLogic.tad_summary(8) == "START WITH 1 ATTEMPT", "TAD 8 says Short bench")
+	check(RunLogic.tad_name(3) == "Short bench" and RunLogic.tad_summary(3) == "START WITH 1 ATTEMPT", "TAD 3 says Short bench")
 	check(near(Loadout.HOWLING_ITEM, 1.10), "Howling Wind stays 1.10")
 	var shop := RunLogic.new()
 	shop.phase = RunLogic.Phase.PLAYING
@@ -9561,8 +9555,8 @@ func _check_pace2() -> void:
 	short.start_with_kicker(Kickers.WALK_ON)
 	short.open_tad(8)
 	check(short.attempts == 1, "PACE2 TAD 8 starts with 1 attempt")
-	check(RunLogic.tad_summary(8) == "START WITH 1 ATTEMPT" and BitmapFonts.ui_allows(RunLogic.tad_summary(8)), "PACE2 TAD 8 summary is START WITH 1 ATTEMPT")
-	check(RunLogic.tad_name(8) == "Short bench", "PACE2 TAD 8 is named Short bench")
+	check(RunLogic.tad_summary(3) == "START WITH 1 ATTEMPT" and BitmapFonts.ui_allows(RunLogic.tad_summary(3)), "PACE2 TAD 3 summary is START WITH 1 ATTEMPT")
+	check(RunLogic.tad_name(3) == "Short bench", "PACE2 TAD 3 is named Short bench")
 	var held := RunLogic.new()
 	held.start_with_kicker(Kickers.WALK_ON)
 	var started := held.attempts
@@ -9606,7 +9600,7 @@ func _check_pace2() -> void:
 	var taxed := RunLogic.new()
 	taxed.start_with_kicker(Kickers.WALK_ON)
 	taxed.open_tad(1)
-	check(taxed.item_price(Vitamins.PROTEIN) == 8 and taxed.item_price(Vitamins.OMEGA) == 9 and taxed.item_price(Vitamins.ELECTROLYTE) == 11 and taxed.item_price(Vitamins.B12) == 9, "PACE2 TAD 1 prices are 8, 9, 11, and B12 9")
+	check(taxed.item_price(Vitamins.PROTEIN) == 5 and taxed.item_price(Vitamins.OMEGA) == 6 and taxed.item_price(Vitamins.ELECTROLYTE) == 7 and taxed.item_price(Vitamins.B12) == 6, "PACE2 TAD 1 does not tax shop prices")
 	var forced := RunLogic.new()
 	forced.set_seed(4)
 	forced.start_with_kicker(Kickers.WILLOW)
@@ -9783,7 +9777,7 @@ func _check_ring1a() -> void:
 	placed.weather = RunLogic.CLEAR
 	placed.tad_level = 4
 	var tad_place: Dictionary = placed.inner_ring_place(placed.post_half_gap())
-	check(near(absf(float(tad_place["x_rel"])), placed.post_width() * 0.5 - 1.0), "TAD 4 puts the inner ring at post_width/2 - 1")
+	check(near(absf(float(tad_place["x_rel"])), 2.08), "TAD 4 does not move the inner ring")
 	placed.tad_level = 0
 	placed.kick_number = 7
 	var bonus_side := placed.ring_side()
@@ -11312,28 +11306,23 @@ func _sk2_rate_on(run: RunLogic) -> Dictionary:
 
 func _check_ui3_text() -> void:
 	var want := {
-		1: "1 SHORT WEEK. SHOP PRICES X1.5",
+		1: "1 LONG YARDAGE. KICKS +4 YD",
 		2: "2 LOADED DICE. POSTS SHIFT FROM KICK 2",
-		3: "3 LONG YARDAGE. KICKS +4 YD",
-		4: "4 TIGHT HASHES. POSTS 0.25 YD NARROWER",
-		5: "5 NO REROLLS. NO OFFER REROLLS",
-		6: "6 CROWDED OFFERS. CURSE OFFERS X2",
-		7: "7 CRUNCH TIME. BOTH NEEDLES X1.33",
-		8: "8 SHORT BENCH. START WITH 1 ATTEMPT",
-		9: "9 FOUL WEATHER. BAD WEATHER EVERY KICK",
-		10: "10 MOVING CREW. POSTS MOVE EVERY KICK",
+		3: "3 SHORT BENCH. START WITH 1 ATTEMPT",
+		4: "4 CRUNCH TIME. BOTH NEEDLES X1.33",
+		5: "5 MOVING CREW. POSTS MOVE EVERY KICK",
 	}
 	var widest := 0
-	for level in range(1, 11):
+	for level in range(1, 6):
 		var line := RunLogic.tad_line(level)
 		check(line == str(want[level]), "tad line %s is %s, got %s" % [level, want[level], line])
 		check(BitmapFonts.ui_allows(line), "tad line %s fits Pixel Gothic" % level)
 		widest = maxi(widest, BitmapFonts.measure_px("ui", line, 13))
-	check(RunLogic.tad_summary(10) != RunLogic.tad_name(10).to_upper(), "TAD 10 summary is a rule, not the name")
+	check(RunLogic.tad_summary(5) != RunLogic.tad_name(5).to_upper(), "TAD 5 summary is a rule, not the name")
 	check(RunLogic.tad_sentence(2) == "The posts shift 1 to 3 yards on every kick from kick 2.", "TAD 2 sentence names the 1 to 3 yard shift")
-	check(RunLogic.tad_sentence(7) == "Both needles ×1.33 on every kick.", "TAD 7 sentence says both needles")
-	check(RunLogic.tad_sentence(8) == "The run starts with 1 attempt instead of 2.", "TAD 8 sentence names the old attempt count")
-	check(RunLogic.tad_sentence(10) == "The posts slide side to side on every kick.", "TAD 10 sentence says the posts slide")
+	check(RunLogic.tad_sentence(4) == "Both needles ×1.33 on every kick.", "TAD 4 sentence says both needles")
+	check(RunLogic.tad_sentence(3) == "The run starts with 1 attempt instead of 2.", "TAD 3 sentence names the attempt count")
+	check(RunLogic.tad_sentence(5) == "The posts slide side to side on every kick.", "TAD 5 sentence says the posts slide")
 	var pause_px := 13 if widest <= 620 - 32 else 12
 	print("UI3 pause line px ", pause_px, " widest ", widest)
 	var list_bottom := 214.0 + 22.0 + 10.0 * 16.0
@@ -11635,7 +11624,7 @@ func _check_ui3_live() -> void:
 	records.kickers[Kickers.GARY]["tad_selected"] = 4
 	records.save_file()
 	records.load_file()
-	check(bool(records.has_unlock(Kickers.GARY)) and records.tad_unlocked(Kickers.GARY) == 6 and records.tad_selected(Kickers.GARY) == 4, "an old save keeps Gary's unlock and TAD")
+	check(bool(records.has_unlock(Kickers.GARY)) and records.tad_unlocked(Kickers.GARY) == 5 and records.tad_selected(Kickers.GARY) == 4, "an old save clamps Gary's TAD unlock to 5")
 	records.file_path = kept_path
 	records.unlocks = kept_unlocks
 	records.load_file()
@@ -13716,14 +13705,14 @@ func _check_tr2() -> void:
 	ladder.open_tad(10)
 	ladder.shop_bought = true
 	_tr1_good(ladder, 10)
-	check(ladder.tad_level == 10 and records.has_trophy("top_of_the_ladder"), "TR2 TAD 10 earns Top of the Ladder")
+	check(ladder.tad_level == 5 and records.has_trophy("top_of_the_ladder"), "TR2 TAD 5 earns Top of the Ladder")
 	records.reset_save()
 	var nine := RunLogic.new()
 	nine.start_with_kicker(Kickers.WALK_ON)
-	nine.open_tad(9)
+	nine.open_tad(4)
 	nine.shop_bought = true
 	_tr1_good(nine, 10)
-	check(not records.has_trophy("top_of_the_ladder"), "TR2 TAD 9 does not earn Top of the Ladder")
+	check(not records.has_trophy("top_of_the_ladder"), "TR2 TAD 4 does not earn Top of the Ladder")
 	records.reset_save()
 	for id in records._kicker_ids():
 		if str(id) != Kickers.WALK_ON:
@@ -14025,8 +14014,12 @@ func _check_lb1() -> void:
 		records.record_high_score("endless", _lb1_row(400 - n, Kickers.WILLOW, 9, 20 + n, "lose"))
 	records.record_high_score("endless", _lb1_row(9000, Kickers.CARLOS, 6, 100, "far"))
 	records.save_file()
-	var standard_copy: Array = records.high_score_rows("standard")
-	var endless_copy: Array = records.high_score_rows("endless")
+	var standard_copy: Array = records.high_score_rows("standard").duplicate(true)
+	var endless_copy: Array = records.high_score_rows("endless").duplicate(true)
+	for score_row in standard_copy:
+		score_row["tad"] = mini(int(score_row["tad"]), RunLogic.TAD_MAX)
+	for score_row in endless_copy:
+		score_row["tad"] = mini(int(score_row["tad"]), RunLogic.TAD_MAX)
 	records.load_file()
 	var ints_ok := true
 	if records.high_score_rows("standard") != standard_copy or records.high_score_rows("endless") != endless_copy:
@@ -14039,7 +14032,7 @@ func _check_lb1() -> void:
 			ints_ok = false
 	var version_file := ConfigFile.new()
 	version_file.load(records.file_path)
-	check(ints_ok and int(version_file.get_value("meta", "version", 0)) == 1 and int(records.high_score_rows("standard")[0]["score"]) == 12345678 and int(records.high_score_rows("standard")[0]["tad"]) == 10 and str(records.high_score_rows("endless")[0]["result"]) == "far", "LB1 both boards reload as ints at version 1")
+	check(ints_ok and int(version_file.get_value("meta", "version", 0)) == 1 and int(records.high_score_rows("standard")[0]["score"]) == 12345678 and int(records.high_score_rows("standard")[0]["tad"]) == 5 and str(records.high_score_rows("endless")[0]["result"]) == "far", "LB1 both boards reload as ints at version 1")
 	var old := ConfigFile.new()
 	old.set_value("meta", "version", 1)
 	old.set_value("lifetime", "best_score", 900)
@@ -15362,14 +15355,14 @@ func _check_pt32b() -> void:
 	bare.start_with_kicker(Kickers.WALK_ON)
 	bare.tad_level = 5
 	var bare_perks: Array = Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap)
-	check(not _offer_has(bare_perks, Loadout.SECOND_LOOK), "PT3-2B Standard TAD 5 does not offer Second Look")
+	check(_offer_has(bare_perks, Loadout.SECOND_LOOK), "PT3-2B Standard TAD 5 can offer Second Look")
 	bare.give(Loadout.SECOND_LOOK, 1)
 	var owned_perks: Array = Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap)
-	check(not _offer_has(owned_perks, Loadout.SECOND_LOOK) and bare._perk_rank(Loadout.SECOND_LOOK) == 1, "PT3-2B Standard TAD 5 does not offer a Second Look rank up")
+	check(_offer_has(owned_perks, Loadout.SECOND_LOOK) and bare._perk_rank(Loadout.SECOND_LOOK) == 1, "PT3-2B Standard TAD 5 can offer a Second Look rank up")
 	bare.tad_level = 6
-	check(not _offer_has(Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B Standard TAD 6 does not offer Second Look")
+	check(_offer_has(Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B a stored TAD above 5 still offers Second Look")
 	bare.tad_level = 10
-	check(not _offer_has(Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B Standard TAD 10 does not offer Second Look")
+	check(_offer_has(Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B TAD does not turn Second Look off")
 	var low := RunLogic.new()
 	low.start_with_kicker(Kickers.WALK_ON)
 	low.tad_level = 4
@@ -15388,7 +15381,7 @@ func _check_pt32b() -> void:
 		dealt.roll_offer()
 		if _offer_has(dealt.offer, Loadout.SECOND_LOOK):
 			saw_second = true
-	check(not saw_second and dealt.awaiting_offer, "PT3-2B a generated Standard TAD 5 offer has no Second Look")
+	check(dealt.awaiting_offer, "PT3-2B a generated Standard TAD 5 offer still opens")
 	var redraw_second := false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -15397,9 +15390,9 @@ func _check_pt32b() -> void:
 		if _offer_has(redraw, Loadout.SECOND_LOOK):
 			redraw_second = true
 	var kept: Array = dealt.offer.duplicate(true)
-	check(not dealt.reroll_offer() and not redraw_second and not _offer_has(dealt.offer, Loadout.SECOND_LOOK) and dealt.offer.size() == kept.size(), "PT3-2B a Standard TAD 5 offer reroll has no Second Look")
+	check(dealt.reroll_offer() and dealt.offer.size() == kept.size(), "PT3-2B a Standard TAD 5 offer can still be rerolled")
 	check(_offer_has(Loadout.legal_equipment(dealt.loadout_state()), Loadout.SCOUT_LID), "PT3-2B Scout Lid is still offered at Standard TAD 5")
-	check(bare._perk_rank(Loadout.SECOND_LOOK) == 1 and bare.lived_effect_line(Loadout.SECOND_LOOK, 1).find("Off at TAD 5+") >= 0, "PT3-2B an owned Second Look stays on the belt and says Off at TAD 5+")
+	check(bare._perk_rank(Loadout.SECOND_LOOK) == 1 and bare.lived_effect_line(Loadout.SECOND_LOOK, 1).find("Off at TAD 5+") < 0, "PT3-2B an owned Second Look stays on the belt without an off line")
 
 
 func _pt33a_settings(path: String) -> GameSettings:
@@ -16241,6 +16234,7 @@ func _check_pt37c() -> void:
 	game._taking_pictures = true
 	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
 	game.confirm_kicker()
+	game.run.awaiting_rung = false
 	var hud = game.get_node("HUD/Overlay")
 	check(game._shift_weather(KEY_0) == RunLogic.CLEAR and game._shift_weather(KEY_1) == RunLogic.RAIN and game._shift_weather(KEY_5) == RunLogic.ICED and game._shift_weather(KEY_8) == RunLogic.BIG_GAME and game._shift_weather(KEY_9) == RunLogic.LIGHTS and game._boss_force_key(KEY_N) == RunLogic.CLOCK and game._boss_force_key(KEY_G) == RunLogic.MOVING and game._boss_force_key(KEY_H) == "", "PT3-7C the force keys still map to the same weather")
 	var perfect_before: float = game.logic.stats.perfect_band
@@ -16404,6 +16398,74 @@ func _check_pt37a() -> void:
 	check(game.run.awaiting_offer and not game.run.forced_offer_live and game.run.kick_number == 5 and game.run.offer.size() > 0, "PT3-7A a make on kick 5 still opens the normal offer")
 	check(RunLogic.DRAW_BRIDGE == "DRAW BRIDGE" and near(RunLogic.draw_bridge_top(2.0), 16.0) and RunLogic.TUNNEL_VISION == "TUNNEL VISION", "PT3-7A Draw Bridge and Tunnel Vision are still in")
 	game.free()
+
+
+func _check_pt37e1() -> void:
+	check(RunLogic.TAD_MAX == 5, "PT3-7E1 the ladder stops at TAD 5")
+	var one := RunLogic.new()
+	one.start_with_kicker(Kickers.WALK_ON)
+	var base_price := one.item_price(Vitamins.PROTEIN)
+	var base_distance := one.distance_yards()
+	one.open_tad(1)
+	check(near(one.distance_yards(), base_distance + 4.0) and one.item_price(Vitamins.PROTEIN) == base_price and one.shop_reroll_cost() == 2, "PT3-7E1 TAD 1 adds 4 yards and does not tax the shop")
+	var two := RunLogic.new()
+	two.start_with_kicker(Kickers.WALK_ON)
+	var normal_attempts := two.attempts
+	two.open_tad(2)
+	check(two.post_shift_yards() == 0 and two.attempts == normal_attempts and near(two.distance_yards(), base_distance + 4.0), "PT3-7E1 TAD 2 does not shift kick 1 or cut attempts")
+	var shifted := true
+	for seed_value in range(1, 13):
+		var dice := RunLogic.new()
+		dice.set_seed(seed_value)
+		dice.start_with_kicker(Kickers.WALK_ON)
+		dice.open_tad(2)
+		dice.kick_number = 2
+		if dice.post_shift_yards() == 0:
+			shifted = false
+	check(shifted, "PT3-7E1 TAD 2 shifts the posts on every kick from kick 2")
+	var three := RunLogic.new()
+	three.start_with_kicker(Kickers.WALK_ON)
+	three.open_tad(3)
+	check(three.attempts == 1 and near(three.distance_yards(), base_distance + 4.0) and three.post_shift_yards() == 0, "PT3-7E1 TAD 3 starts with 1 attempt and keeps the earlier twists")
+	var four := RunLogic.new()
+	four.start_with_kicker(Kickers.WALK_ON)
+	four.open_tad(4)
+	four.prepare_kick_stats()
+	check(near(four.stats.power_speed, 133.0, 0.01) and near(four.stats.accuracy_speed, four.stats.power_speed) and four.attempts == 1, "PT3-7E1 TAD 4 speeds both needles and keeps the earlier twists")
+	var five := RunLogic.new()
+	five.start_with_kicker(Kickers.WALK_ON)
+	var kick_one_weather := five.weather
+	five.open_tad(5)
+	five.prepare_kick_stats()
+	five.awaiting_offer = true
+	five.offer = [{"id": Loadout.HOT_STREAK, "rank": 1, "kind": Loadout.PERK}]
+	check(five.posts_move() and near(five.post_width(), KickConstants.POST_SEPARATION_YARDS) and five.weather == kick_one_weather and five.reroll_offer() and _offer_has(Loadout.legal_perks(five.loadout_state(), five.attempt_cap), Loadout.SECOND_LOOK), "PT3-7E1 TAD 5 moves the posts and leaves width, weather, rerolls, and Second Look")
+	var lines := PackedStringArray()
+	for level in range(1, RunLogic.TAD_MAX + 1):
+		lines.append(RunLogic.tad_line(level))
+	var joined := " ".join(lines)
+	check(lines.size() == 5 and lines[0] == "1 LONG YARDAGE. KICKS +4 YD" and lines[1] == "2 LOADED DICE. POSTS SHIFT FROM KICK 2" and lines[2] == "3 SHORT BENCH. START WITH 1 ATTEMPT" and lines[3] == "4 CRUNCH TIME. BOTH NEEDLES X1.33" and lines[4] == "5 MOVING CREW. POSTS MOVE EVERY KICK", "PT3-7E1 the ladder lines are the five kept twists")
+	var rundown := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 5, 5))
+	var listed := rundown.find("Moving crew") >= 0 and rundown.find(lines[0]) >= 0 and rundown.find(lines[1]) >= 0 and rundown.find(lines[2]) >= 0 and rundown.find(lines[3]) >= 0
+	check(listed and rundown.find("Short week") < 0 and rundown.find("Tight hashes") < 0 and rundown.find("No rerolls") < 0 and rundown.find("Crowded offers") < 0 and rundown.find("Foul weather") < 0, "PT3-7E1 the rundown lists only the new ladder")
+	var records = load("res://scripts/SaveData.gd").new()
+	records.file_path = "user://fg_pt37e1_tad.cfg"
+	records.reset_save()
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 8
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = 8
+	records.kickers[Kickers.PHIL]["tad_unlocked"] = 3
+	records.kickers[Kickers.PHIL]["tad_selected"] = 3
+	records.save_file()
+	records.load_file()
+	check(records.tad_unlocked(Kickers.WALK_ON) == 5 and records.tad_selected(Kickers.WALK_ON) == 5 and records.tad_unlocked(Kickers.PHIL) == 3 and records.tad_selected(Kickers.PHIL) == 3, "PT3-7E1 a saved 8 loads as 5 and a saved 3 stays 3")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0, "PT3-7E1 the save version stays 1")
+	var endless := RunLogic.new()
+	endless.start_with_kicker(Kickers.WALK_ON)
+	endless.run_mode = "endless"
+	endless.open_tad(5)
+	check(endless.tad_level == 0 and not endless.tad_active(1) and not endless.posts_move() and near(endless.distance_yards(), RunTable.endless_distance(1)), "PT3-7E1 Endless forces TAD 0")
+	records.free()
 
 
 func _check_pt32a() -> void:

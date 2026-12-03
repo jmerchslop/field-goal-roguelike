@@ -1531,7 +1531,7 @@ func _arm_boss_twist() -> void:
 	_clock_held = false
 	var clock := run.clock_seconds() > 0.0 and not run.practicing
 	# Practice used to hold the posts still. TAD 10 keeps the sine through that swing.
-	var moving := run.posts_move() and (not run.practicing or run.tad_active(10))
+	var moving := run.posts_move() and (not run.practicing or run.tad_active(5))
 	_twist_armed = (clock or moving) and logic.phase == KickLogic.Phase.AIMING
 	_apply_post_slide()
 
@@ -1851,7 +1851,7 @@ func _note_wall(before: float, after: float, delta: float) -> void:
 	_bridge_judged = true
 	_bridge_hold = at
 	var slide := 0.0
-	if run.posts_move() and not (run.practicing and not run.tad_active(10)):
+	if run.posts_move() and not (run.practicing and not run.tad_active(5)):
 		slide = RunLogic.post_slide(_twist_time + delta * frac)
 	if logic.hits_draw_bridge(at, slide):
 		if logic.apply_wall_hit():
@@ -1881,7 +1881,7 @@ func _pose_bridge() -> void:
 
 
 func tick_moving_posts(before: float, after: float, delta: float) -> void:
-	if run.practicing and not run.tad_active(10):
+	if run.practicing and not run.tad_active(5):
 		_apply_post_slide()
 		return
 	if _twist_blocked() or not run.posts_move() or not _twist_armed:
@@ -1931,7 +1931,7 @@ func score_posts_now() -> void:
 func _posts_sliding() -> bool:
 	if not run.posts_move() or not _twist_armed:
 		return false
-	if run.practicing and not run.tad_active(10):
+	if run.practicing and not run.tad_active(5):
 		return false
 	return logic.phase == KickLogic.Phase.AIMING or logic.phase == KickLogic.Phase.POWER or logic.phase == KickLogic.Phase.ACCURACY or logic.phase == KickLogic.Phase.FLIGHT
 

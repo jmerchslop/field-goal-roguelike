@@ -890,8 +890,6 @@ func _draw_kicker_plate(logic: KickLogic, run: RunLogic) -> void:
 	var warn := BroadcastHud.max_warning(required, max_range)
 	var kit := BroadcastHud.kit_text(run.kicker_id)
 	var ball := BroadcastHud.ball_text(run.kicker_id)
-	if run.tad_active(5) and run.kicker_id == Kickers.WALK_ON:
-		kit = "OFF AT TAD 5+"
 	var kit_lines := _pg_wrap(kit, 250, 12)
 	var ball_lines := _pg_wrap(ball, 250, 12)
 	var body := 18 + 16 + 14 * kit_lines.size() + 14 * ball_lines.size()
@@ -1050,10 +1048,8 @@ static func belt_active_marks(active: Dictionary) -> PackedStringArray:
 	return marks
 
 
-func kicker_plate_rect(kicker_id: String, tad5: bool = false) -> Rect2:
+func kicker_plate_rect(kicker_id: String, _tad5: bool = false) -> Rect2:
 	var kit := BroadcastHud.kit_text(kicker_id)
-	if tad5 and kicker_id == Kickers.WALK_ON:
-		kit = "OFF AT TAD 5+"
 	var ball := BroadcastHud.ball_text(kicker_id)
 	var kit_lines := _pg_wrap(kit, 250, 12)
 	var ball_lines := _pg_wrap(ball, 250, 12)

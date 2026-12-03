@@ -36,7 +36,7 @@ const SUDDEN_DEATH_MULT := 5.0
 const NO_HUDDLE_SEC := 5.0
 const POST_SWING := 3.0
 const POST_PERIOD := 4.0
-const TAD_MAX := 10
+const TAD_MAX := 5
 const HOUSE_CALL_MAKES := 3
 const HALFWAY_KICK := 50
 const LUCKY_BALL_FULL_STACKS := 6
@@ -371,7 +371,7 @@ func _base_yards() -> float:
 	if run_mode == "endless":
 		return RunTable.endless_distance(kick_number)
 	var yards := float(RunTable.row(kick_number)["distance"])
-	if tad_active(3):
+	if tad_active(1):
 		yards += 4.0
 	return yards
 
@@ -391,15 +391,9 @@ func tad_active(level: int) -> bool:
 
 func open_tad(level: int) -> void:
 	tad_level = 0 if run_mode == "endless" else clampi(level, 0, TAD_MAX)
-	if tad_active(5):
-		rerolls_left = 0
-	if tad_active(8) and kick_number <= 1:
+	if tad_active(3) and kick_number <= 1:
 		attempts = mini(attempts, 1)
 	_add_tad_wind()
-	# Kick 1's weather was rolled before the ladder was applied. Foul weather has to roll again.
-	if tad_active(9):
-		weather_forced = false
-		_roll_weather()
 
 
 func too_weak_flavor() -> String:
@@ -514,8 +508,8 @@ func _belt_count(id: String) -> int:
 
 
 func posts_move() -> bool:
-	# TAD 10 reuses the MOVING POSTS sine. A kick that already rolled that boss uses it once.
-	return tad_active(10) or weather == MOVING
+	# TAD 5 reuses the MOVING POSTS sine. A kick that already rolled that boss uses it once.
+	return tad_active(5) or weather == MOVING
 
 
 func set_heat_for_test(value: int) -> void:
@@ -632,14 +626,11 @@ func _roll_post_shift() -> int:
 
 
 func _curse_weight() -> int:
-	return 2 if tad_active(6) else 1
+	return 1
 
 
 func lived_effect_line(id: String, rank: int) -> String:
-	var line := Loadout.lived_line(id, rank, loadout_state())
-	if tad_active(5) and (id == Loadout.SCOUT_LID or id == Loadout.SECOND_LOOK):
-		return line + " Off at TAD 5+."
-	return line
+	return Loadout.lived_line(id, rank, loadout_state())
 
 
 func vitamin_line(id: String) -> String:
@@ -653,24 +644,14 @@ func gm_live() -> bool:
 static func tad_summary(level: int) -> String:
 	match clampi(level, 0, TAD_MAX):
 		1:
-			return "SHOP PRICES X1.5"
+			return "KICKS +4 YD"
 		2:
 			return "POSTS SHIFT FROM KICK 2"
 		3:
-			return "KICKS +4 YD"
-		4:
-			return "POSTS 0.25 YD NARROWER"
-		5:
-			return "NO OFFER REROLLS"
-		6:
-			return "CURSE OFFERS X2"
-		7:
-			return "BOTH NEEDLES X1.33"
-		8:
 			return "START WITH 1 ATTEMPT"
-		9:
-			return "BAD WEATHER EVERY KICK"
-		10:
+		4:
+			return "BOTH NEEDLES X1.33"
+		5:
 			return "POSTS MOVE EVERY KICK"
 		_:
 			return "STANDARD"
@@ -683,24 +664,14 @@ static func tad_line(level: int) -> String:
 static func tad_name(level: int) -> String:
 	match clampi(level, 0, TAD_MAX):
 		1:
-			return "Short week"
+			return "Long yardage"
 		2:
 			return "Loaded dice"
 		3:
-			return "Long yardage"
-		4:
-			return "Tight hashes"
-		5:
-			return "No rerolls"
-		6:
-			return "Crowded offers"
-		7:
-			return "Crunch time"
-		8:
 			return "Short bench"
-		9:
-			return "Foul weather"
-		10:
+		4:
+			return "Crunch time"
+		5:
 			return "Moving crew"
 		_:
 			return "Standard"
@@ -709,33 +680,21 @@ static func tad_name(level: int) -> String:
 static func tad_sentence(level: int) -> String:
 	match clampi(level, 0, TAD_MAX):
 		1:
-			return "Shop prices are 1.50 times, rounded up."
+			return "Kicks are 4 yards longer."
 		2:
 			return "The posts shift 1 to 3 yards on every kick from kick 2."
 		3:
-			return "Kicks are 4 yards longer."
-		4:
-			return "The posts are 0.25 yards narrower."
-		5:
-			return "Offer rerolls are off. The shop shelf reroll stays."
-		6:
-			return "Curse offers ×2. Still at most one curse."
-		7:
-			return "Both needles ×1.33 on every kick."
-		8:
 			return "The run starts with 1 attempt instead of 2."
-		9:
-			return "Every kick is rain, snow, or mud."
-		10:
+		4:
+			return "Both needles ×1.33 on every kick."
+		5:
 			return "The posts slide side to side on every kick."
 		_:
 			return "Standard rules."
 
 
 func _tad_price(amount: int) -> int:
-	if not tad_active(1) or amount <= 0:
-		return amount
-	return int((amount * 3 + 1) / 2)
+	return amount
 
 
 func is_boss() -> bool:
@@ -979,20 +938,15 @@ func has_mud() -> bool:
 
 
 func post_half_gap() -> float:
-	if tad_active(4):
-		return post_width() * 0.5
 	if weather == SQUEEZE or has_curse(Loadout.NARROW):
 		return SQUEEZE_HALF
 	return KickConstants.POST_HALF_GAP_YARDS
 
 
 func post_width() -> float:
-	var width := KickConstants.POST_SEPARATION_YARDS
 	if weather == SQUEEZE or has_curse(Loadout.NARROW):
-		width = SQUEEZE_WIDTH
-	if tad_active(4):
-		width -= 0.25
-	return width
+		return SQUEEZE_WIDTH
+	return KickConstants.POST_SEPARATION_YARDS
 
 
 func needle_fades() -> bool:
@@ -1521,13 +1475,11 @@ func _gm_second_ok(slot: String, id: String) -> bool:
 
 
 func free_reroll_ready() -> bool:
-	if tad_active(5):
-		return false
 	return awaiting_offer and not awaiting_shop and second_look_bank > 0 and stats.second_look
 
 
 func reroll_offer() -> bool:
-	if forced_offer_live or tad_active(5) or not awaiting_offer or awaiting_shop:
+	if forced_offer_live or not awaiting_offer or awaiting_shop:
 		return false
 	# The banked free reroll is spent before Walk-On or Scout Lid charges.
 	if second_look_bank > 0 and stats.second_look:
@@ -1560,7 +1512,7 @@ func reroll_offer() -> bool:
 
 func final_distance() -> float:
 	var yards := float(RunTable.row(RunTable.count())["distance"])
-	if tad_active(3):
+	if tad_active(1):
 		yards += 4.0
 	return yards
 
@@ -2345,7 +2297,7 @@ func give(id: String, rank: int = 1) -> void:
 	elif attempts > attempt_cap:
 		attempts = attempt_cap
 	var reroll_gain := stats.rerolls_per_run - reroll_before
-	if reroll_gain > 0 and not tad_active(5):
+	if reroll_gain > 0:
 		rerolls_left += reroll_gain
 	var doink_gain := stats.doink_per_quarter - doink_before
 	if doink_gain > 0:
@@ -2353,7 +2305,7 @@ func give(id: String, rank: int = 1) -> void:
 	var practice_gain := stats.practice_per_quarter - practice_before
 	if practice_gain > 0:
 		practice_left += practice_gain
-	if id == Loadout.SECOND_LOOK and previous_bench == 0 and not tad_active(5):
+	if id == Loadout.SECOND_LOOK and previous_bench == 0:
 		second_look_bank += 1
 	if id == Loadout.DEEP_BENCH and not has_curse(Loadout.SUDDEN_DEATH):
 		if previous_bench < 3 and rank >= 3 and attempts < attempt_cap:
@@ -2443,14 +2395,14 @@ func _walk_on_clutch() -> bool:
 func _finish_needles() -> void:
 	# Each needle is floored on its own at 0.40. Walk-On clutch joins both slows
 	# before that floor. Stone Toe, UNDER THE LIGHTS, TAD 7, and Training Camp
-	# multiply after the floor and stop at the speed-up ceiling.
+	# multiply after the floor and stop at the speed-up ceiling. TAD 4 is the 1.33.
 	# Rain is capped against that product in the kick omega. Ball speed is outside the cap.
 	var base := KickConstants.POWER_RISE_PER_SEC
 	var clutch := 0.90 if _walk_on_clutch() else 1.0
 	var stone := 1.20 if has_curse(Loadout.STONE) else 1.0
 	var lights := LIGHTS_NEEDLE if lights_active() else 1.0
 	# Practice Swing uses these same speeds. Lights stay off during practice.
-	var crunch := 1.33 if tad_active(7) else 1.0
+	var crunch := 1.33 if tad_active(4) else 1.0
 	var camp := 1.30 if has_curse(Loadout.TRAINING_CAMP) and camp_makes < 3 else 1.0
 	var speedup := minf(stone * lights * crunch * camp, MeterGauge.NEEDLE_SPEEDUP_CEILING)
 	stats.needle_speedup = speedup
@@ -2500,7 +2452,7 @@ func is_block_start(kick: int = -1) -> bool:
 
 func _refill_block() -> void:
 	# Two Standard halves, and an Endless block every 10 kicks. Unused charges carry.
-	if is_block_start() and _perk_rank(Loadout.SECOND_LOOK) > 0 and not tad_active(5):
+	if is_block_start() and _perk_rank(Loadout.SECOND_LOOK) > 0:
 		second_look_bank += 1
 	if is_block_start():
 		mulligans_left = 0
@@ -3384,10 +3336,6 @@ func _roll_weather() -> void:
 		weather = str(standard_bosses.get(kick_number, ""))
 		return
 	# One condition string. A boss name already fills it, so foul weather does not stack on top.
-	if tad_active(9):
-		var foul: Array[String] = [RAIN, SNOW, MUD]
-		weather = foul[_weather_rng.randi() % foul.size()]
-		return
 	var template := RunTable.table_kick(run_mode, kick_number)
 	weather = roll_weather_name(template, _previous_weather, _older_weather, _weather_rng, run_mode == "endless")
 

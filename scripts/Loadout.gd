@@ -910,10 +910,8 @@ static func legal_equipment(state: Dictionary) -> Array:
 	return cards
 
 
-static func _second_look_off(state: Dictionary) -> bool:
-	if str(state.get("run_mode", "standard")) == "endless":
-		return false
-	return int(state.get("tad_level", 0)) >= 5
+static func _second_look_off(_state: Dictionary) -> bool:
+	return false
 
 
 static func legal_perks(state: Dictionary, attempt_cap: int) -> Array:
@@ -928,7 +926,6 @@ static func legal_perks(state: Dictionary, attempt_cap: int) -> Array:
 			continue
 		if id == TEAM_DOCTOR and curses.has(ALL_NATURAL):
 			continue
-		# Standard TAD 5 turns offer rerolls off, so Second Look is not a card.
 		if id == SECOND_LOOK and _second_look_off(state):
 			continue
 		if have == 0:

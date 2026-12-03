@@ -112,7 +112,6 @@ static func every_line() -> PackedStringArray:
 		if level >= 1:
 			lines.append(RunLogic.tad_line(level))
 	lines.append("TAD 1 UNLOCKED")
-	lines.append("OFF AT TAD 5+")
 	for id in order():
 		lines.append(card_name(id))
 		for kit in kit_lines(id):

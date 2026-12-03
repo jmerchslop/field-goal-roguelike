@@ -168,6 +168,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "pt37e1":
+		if not await _capture_pt37e1():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8488,6 +8494,44 @@ func _capture_pt37a() -> bool:
 	board._choose_card(0)
 	board.refresh_view()
 	return await _capture("pt3_7a_bomb_after_curse.png")
+
+
+func _capture_pt37e1() -> bool:
+	SaveData.kickers[Kickers.WALK_ON]["tad_unlocked"] = 5
+	SaveData.kickers[Kickers.WALK_ON]["tad_selected"] = 5
+	board.front.run_mode = "standard"
+	board.open_select()
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.tad_picker_slot = Kickers.slot_for(Kickers.WALK_ON)
+	board.refresh_view()
+	if not await _capture("pt3_7e1_picker_five.png"):
+		return false
+	board.tad_picker_slot = -1
+	board.selecting = false
+	board.front.screen = FrontEnd.Screen.PLAY
+	board.run.start_with_kicker(Kickers.WALK_ON)
+	board.run.run_mode = "standard"
+	board.run.open_tad(1)
+	board.run.distance_override = -1.0
+	board.load_current_kick()
+	board.tad_card_done = false
+	board.tad_card_age = 1.0
+	board.tad_card_fade = -1.0
+	board.run.awaiting_rung = false
+	board.refresh_view()
+	if not await _capture("pt3_7e1_tad1_long_yardage.png"):
+		return false
+	board.run.open_tad(5)
+	board.load_current_kick()
+	board.tad_card_done = false
+	board.tad_card_age = 1.0
+	board.tad_card_fade = -1.0
+	board.run.awaiting_rung = false
+	board._twist_time = 1.0
+	board._twist_armed = true
+	board._apply_post_slide()
+	board.refresh_view()
+	return await _capture("pt3_7e1_tad5_moving_crew.png")
 
 
 func _restore_pace2_save(had_file: bool, path: String, backup: PackedByteArray, had_willow: bool) -> void:
