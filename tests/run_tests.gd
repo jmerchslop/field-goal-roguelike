@@ -154,6 +154,7 @@ func _finish_live() -> void:
 	_check_amb2a_live()
 	_check_amb2b_live()
 	_check_pt32a()
+	_check_pt37b()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -16050,6 +16051,153 @@ func _check_pt35f() -> void:
 	board.logic.kick_distance = 75.0
 	check(is_equal_approx(board._ball_cam_orbit_deg(), 90.0) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0), "PT3-5F the orbit, trail, posts, crowd, and short landing are still in")
 	board.free()
+
+
+func _pt37b_make() -> KickLogic:
+	var kick := KickLogic.new()
+	kick.kick_distance = 35.0
+	kick.travel_yards = 50.0
+	kick.shown_travel_yards = 50.0
+	kick.reached_uprights = true
+	kick.flight_tier = "STANDARD"
+	kick.post_half_gap = KickConstants.POST_HALF_GAP_YARDS
+	kick.post_center = 0.0
+	kick.final_angle_degrees = 0.0
+	kick.flight_duration = 2.0
+	kick.phase = KickLogic.Phase.FLIGHT
+	return kick
+
+
+func _check_pt37b() -> void:
+	var down := RunLogic.DRAW_BRIDGE_DOWN_SEC
+	var rise := RunLogic.DRAW_BRIDGE_RISE_SEC
+	var up := RunLogic.DRAW_BRIDGE_UP_SEC
+	var fall := RunLogic.DRAW_BRIDGE_FALL_SEC
+	check(near(down + rise + up + fall + down, RunLogic.DRAW_BRIDGE_CYCLE_SEC), "PT3-7B the wall dwell adds up to 4 seconds")
+	check(near(RunLogic.draw_bridge_top(0.0), 0.0) and near(RunLogic.draw_bridge_top(down), 0.0), "PT3-7B the wall starts down and is still down at 1.10 seconds")
+	check(near(RunLogic.draw_bridge_top(down + 0.10), 8.0, 0.05) and near(RunLogic.draw_bridge_top(down + rise), 16.0) and near(RunLogic.draw_bridge_top(down + rise + up), 16.0), "PT3-7B the wall rises to 16 and stays up through 2.70 seconds")
+	check(near(RunLogic.draw_bridge_top(down + rise + up + 0.10), 8.0, 0.05) and near(RunLogic.draw_bridge_top(down + rise + up + fall), 0.0) and near(RunLogic.draw_bridge_top(RunLogic.DRAW_BRIDGE_CYCLE_SEC), 0.0) and near(RunLogic.draw_bridge_top(RunLogic.DRAW_BRIDGE_CYCLE_SEC), RunLogic.draw_bridge_top(0.0)), "PT3-7B the wall falls back down and the cycle repeats")
+	var blocked := _pt37b_make()
+	var ball_h := blocked.height_at_wall()
+	blocked.result_text = "GOOD"
+	check(blocked.hits_draw_bridge(2.0, 0.0) and RunLogic.draw_bridge_top(2.0) >= ball_h, "PT3-7B a ball into a tall wall is a hit")
+	blocked.apply_wall_hit()
+	check(blocked.result_text == "WALL" and blocked.flight_tier == "STANDARD" and near(blocked.drawn_end_forward(), 37.2), "PT3-7B a wall hit is WALL and the flight look stays")
+	var cleared := _pt37b_make()
+	cleared.result_text = "GOOD"
+	check(not cleared.hits_draw_bridge(0.0, 0.0) and RunLogic.draw_bridge_top(0.0) < cleared.height_at_wall() and cleared.result_text == "GOOD", "PT3-7B a ball over a low wall is not WALL")
+	var wide := _pt37b_make()
+	wide.final_angle_degrees = rad_to_deg(atan(8.0 / wide.wall_plane_forward()))
+	wide.result_text = "WIDE RIGHT"
+	check(absf(wide.lateral_at_wall()) > wide.wall_half_width() and not wide.hits_draw_bridge(2.0, 0.0) and wide.result_text == "WIDE RIGHT", "PT3-7B a ball outside the wall width is not WALL")
+	var short := KickLogic.new()
+	short.kick_distance = 35.0
+	short.travel_yards = 20.0
+	short.shown_travel_yards = 20.0
+	short.reached_uprights = false
+	short.flight_tier = ""
+	short.result_text = "SHORT"
+	check(short.drawn_end_forward() < short.wall_plane_forward() and not short.hits_draw_bridge(2.0, 0.0) and short.result_text == "SHORT", "PT3-7B a kick that stops before the wall stays SHORT")
+	var scorer := RunLogic.new()
+	scorer.start_with_kicker(Kickers.WALK_ON)
+	var score_before := scorer.score
+	scorer.resolve_kick("WALL", 0.0, false, false)
+	check(scorer.score == score_before and not scorer.last_result_made and not Kickers.is_make_result(false, "WALL"), "PT3-7B WALL is not a make and adds no score")
+	var lucky := _pt37b_make()
+	lucky.luck = 100
+	lucky.insurance_ready = true
+	lucky._apply_arrival({"text": "DOINK", "bank": false}, 0.0, lucky.post_half_gap)
+	check(lucky.result_text == "GOOD" and lucky.lucky_save, "PT3-7B the setup doink was a lucky save")
+	lucky.apply_wall_hit()
+	check(lucky.result_text == "WALL" and not lucky.lucky_save, "PT3-7B Lucky does not change WALL to GOOD")
+	var capped := _pt37b_make()
+	capped.luck = 0
+	capped.insurance_ready = true
+	capped._apply_arrival({"text": "DOINK", "bank": false}, 0.0, capped.post_half_gap)
+	var payer := RunLogic.new()
+	payer.start_with_kicker(Kickers.WALK_ON)
+	payer.insurance_left = 1
+	payer.consume_insurance()
+	var give_back := capped.apply_wall_hit()
+	if give_back:
+		payer.refund_insurance()
+	check(capped.result_text == "WALL" and capped.insured == false and give_back and payer.insurance_left == 1, "PT3-7B Doink Cap does not change WALL to GOOD and the charge comes back")
+	check(not RunLogic.endless_boss_names().has(RunLogic.DRAW_BRIDGE), "PT3-7B DRAW BRIDGE is not an endless boss")
+	var saw_bridge := false
+	for seed_value in range(1, 48):
+		var rolled := RunLogic.new()
+		rolled.set_seed(seed_value)
+		rolled.start_with_kicker(Kickers.WALK_ON)
+		if str(rolled.standard_bosses.get(5, "")) == RunLogic.DRAW_BRIDGE or str(rolled.standard_bosses.get(10, "")) == RunLogic.DRAW_BRIDGE:
+			saw_bridge = true
+	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
+	var roll_at := rules.find("func _roll_standard_bosses")
+	var roll_end := rules.find("func _boss_keys_current")
+	var roll_body := rules.substr(roll_at, roll_end - roll_at)
+	check(not saw_bridge and roll_body.find("DRAW BRIDGE") < 0, "PT3-7B DRAW BRIDGE is not in the Standard boss pools")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	var records_script = load("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("DRAW BRIDGE") < 0 and records_script.boss_flag_key(RunLogic.DRAW_BRIDGE) == "", "PT3-7B there is no new save key and the save version stays 1")
+	check(KickSfx.crowd_pick("WALL", false, false, false) == "groan" and KickSfx.crowd_pick("DOINK", false, false, false) == "ooh" and ResultStamp.shakes("WALL") and ResultStamp.words(false, "WALL", false, false, false, false)[0] == "WALL", "PT3-7B WALL groans and shakes, and a doink still oohs")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	check(game._shift_weather(KEY_0) == RunLogic.CLEAR and game._shift_weather(KEY_1) == RunLogic.RAIN and game._shift_weather(KEY_5) == RunLogic.ICED and game._shift_weather(KEY_8) == RunLogic.BIG_GAME and game._shift_weather(KEY_9) == RunLogic.LIGHTS and game._boss_force_key(KEY_N) == RunLogic.CLOCK and game._boss_force_key(KEY_G) == RunLogic.MOVING and game._boss_force_key(KEY_B) == "", "PT3-7B the force keys still map to the same weather")
+	game.force_weather(RunLogic.DRAW_BRIDGE)
+	game._pose_bridge()
+	check(game._bridge != null and game._bridge.name == "DrawBridge" and not game._bridge.visible and near(game._bridge_time, 0.0), "PT3-7B the slab starts fully down in front of the posts")
+	game._bridge_time = 2.0
+	game._pose_bridge()
+	var slab := game._bridge.mesh as BoxMesh
+	var paint := game._bridge.material_override as StandardMaterial3D
+	var center_x: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
+	check(game._bridge.visible and near(slab.size.y, 16.0) and near(slab.size.z, 0.4) and near(game._bridge.position.z, 1.0) and near(game._bridge.position.x, center_x) and near(paint.albedo_color.r, 0.45) and near(paint.albedo_color.g, 0.43) and near(paint.albedo_color.b, 0.40), "PT3-7B the up slab is a gray 16 yard wall one yard in front of the posts")
+	game._bridge_time = 0.0
+	game.paused = true
+	game.tick_draw_bridge(0.0, 0.0, 1.2)
+	check(near(game._bridge_time, 0.0), "PT3-7B pause holds the wall clock")
+	game.paused = false
+	game._clock_ready = game.CLOCK_READY_DELAY_S
+	game._clock_holding_beat = true
+	game.tick_draw_bridge(0.0, 0.0, 1.2)
+	check(near(game._bridge_time, 1.2) and near(RunLogic.draw_bridge_top(game._bridge_time), 8.0, 0.05), "PT3-7B the ready beat does not hold the wall")
+	game.logic.phase = KickLogic.Phase.RESULT
+	game.logic.kick_distance = 35.0
+	game.logic.travel_yards = 50.0
+	game.logic.shown_travel_yards = 50.0
+	game.logic.reached_uprights = true
+	game.logic.flight_tier = "STANDARD"
+	game.logic.post_half_gap = KickConstants.POST_HALF_GAP_YARDS
+	game.logic.result_text = "GOOD"
+	game.logic.ball_forward_yards = 40.0
+	game._bridge_time = 2.0
+	game._bridge_judged = false
+	game._bridge_hold = -1.0
+	var ear = game.get_node("/root/Sfx")
+	ear.kick_doink = false
+	game.tick_draw_bridge(0.0, 40.0, 0.5)
+	game._sync_kick_audio(KickLogic.Phase.FLIGHT, 30.0)
+	check(game.logic.result_text == "WALL" and game._bridge_hold >= 0.0 and near(game._bridge_time, game._bridge_hold) and not ear.kick_doink, "PT3-7B the ending frame calls WALL and stays silent")
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.logic.ball_forward_yards = 34.0
+	game.logic.ball_lateral_yards = 0.0
+	game.logic.offset_yards = 0.0
+	game.logic.flight_elapsed = 1.0
+	var spot: Vector3 = game._ball_position()
+	check(spot.z > 1.0, "PT3-7B the bounce stays on the kicker side of the wall")
+	game.logic.flight_duration = 2.0
+	game.logic.flight_elapsed = 0.0
+	game.logic.kick_distance = 75.0
+	var soar_end := KickLogic.new()
+	soar_end.kick_distance = 35.0
+	soar_end.flight_tier = "SOARS"
+	soar_end.shown_travel_yards = 65.0
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2), "PT3-7B the orbit, trail, posts, crowd, short landing, and bowl stops are still in")
+	game.free()
 
 
 func _check_pt32a() -> void:

@@ -29,6 +29,10 @@ var _clock_opened := false
 var _clock_logged := false
 var clock_sounds: Array[String] = []
 var _posts_judged := false
+var _bridge_time := 0.0
+var _bridge_judged := false
+var _bridge_hold := -1.0
+const DRAW_BRIDGE_COLOR := Color(0.45, 0.43, 0.40)
 var pause_index := 0
 var _checkpoint: Dictionary = {}
 var save_note := ""
@@ -84,6 +88,7 @@ var _post_l: MeshInstance3D
 var _goal_stem: MeshInstance3D
 var _post_r: MeshInstance3D
 var _crossbar: MeshInstance3D
+var _bridge: MeshInstance3D
 var _mud: MeshInstance3D
 var _marks: Node3D
 var _stands: Node3D
@@ -1202,13 +1207,15 @@ func _process(delta: float) -> void:
 		if direction != 0.0:
 			logic.aim(direction, delta)
 		tick_kick_clock(delta)
+		var forward_at := logic.ball_forward_yards
 		if _power_press_queued and logic.phase == KickLogic.Phase.POWER and logic.windup_left <= 0.0000001:
 			_power_press_queued = false
 			logic.take_power_press(delta)
+			tick_draw_bridge(forward_at, logic.ball_forward_yards, delta)
 		else:
 			_power_press_queued = false
-			var forward_at := logic.ball_forward_yards
 			logic.advance(kick_delta)
+			tick_draw_bridge(forward_at, logic.ball_forward_yards, kick_delta)
 			tick_moving_posts(forward_at, logic.ball_forward_yards, kick_delta)
 		_sync_kick_audio(phase_before, forward_before)
 		var was_meter := phase_before == KickLogic.Phase.AIMING or phase_before == KickLogic.Phase.POWER or phase_before == KickLogic.Phase.ACCURACY
@@ -1515,6 +1522,9 @@ func _arm_boss_twist() -> void:
 	_clock_logged = false
 	clock_sounds = []
 	_posts_judged = false
+	_bridge_time = 0.0
+	_bridge_judged = false
+	_bridge_hold = -1.0
 	_clock_ready = CLOCK_READY_DELAY_S
 	_clock_held = false
 	var clock := run.clock_seconds() > 0.0 and not run.practicing
@@ -1689,6 +1699,73 @@ func _log_clock(ending: String) -> void:
 	_clock_logged = true
 	var left := run.clock_seconds() - _twist_time
 	print("KICK CLOCK end=%s left=%.2f sounds=%s" % [ending, left, ",".join(clock_sounds)])
+
+
+func _draw_bridge_on() -> bool:
+	return run.weather == RunLogic.DRAW_BRIDGE and not run.practicing and not logic.practice_swing
+
+
+func tick_draw_bridge(before: float, after: float, delta: float) -> void:
+	if not _draw_bridge_on():
+		if _bridge != null:
+			_bridge.visible = false
+		return
+	if _twist_blocked():
+		_pose_bridge()
+		return
+	var phase := logic.phase
+	if phase == KickLogic.Phase.FLIGHT or phase == KickLogic.Phase.RESULT:
+		_note_wall(before, after, delta)
+	if phase == KickLogic.Phase.RESULT:
+		if _bridge_hold >= 0.0:
+			_bridge_time = _bridge_hold
+		_pose_bridge()
+		return
+	if phase == KickLogic.Phase.AIMING or phase == KickLogic.Phase.POWER or phase == KickLogic.Phase.ACCURACY or phase == KickLogic.Phase.FLIGHT:
+		_bridge_time += delta
+	_pose_bridge()
+
+
+func _note_wall(before: float, after: float, delta: float) -> void:
+	if _bridge_judged or logic.practice_swing:
+		return
+	var plane := logic.wall_plane_forward()
+	if logic.kick_distance <= 0.0 or before >= plane or after < plane:
+		return
+	var frac := 0.0
+	if after > before:
+		frac = clampf((plane - before) / (after - before), 0.0, 1.0)
+	var at := _bridge_time + delta * frac
+	_bridge_judged = true
+	_bridge_hold = at
+	var slide := 0.0
+	if run.posts_move() and not (run.practicing and not run.tad_active(10)):
+		slide = RunLogic.post_slide(_twist_time + delta * frac)
+	if logic.hits_draw_bridge(at, slide):
+		if logic.apply_wall_hit():
+			run.refund_insurance()
+
+
+func _pose_bridge() -> void:
+	if _bridge == null:
+		return
+	if not _draw_bridge_on():
+		_bridge.visible = false
+		return
+	var top := RunLogic.draw_bridge_top(_bridge_time)
+	if top <= 0.001:
+		_bridge.visible = false
+		return
+	var half := logic.post_half_gap
+	if half <= 0.0:
+		half = run.post_half_gap()
+	var mesh := _bridge.mesh as BoxMesh
+	mesh.size = Vector3(2.0 * (half + KickConstants.DOINK_BAND_YARDS), top, RunLogic.DRAW_BRIDGE_DEPTH)
+	var center := 0.0
+	if _post_l != null and _post_r != null:
+		center = (_post_l.position.x + _post_r.position.x) * 0.5
+	_bridge.position = Vector3(center, top * 0.5, RunLogic.DRAW_BRIDGE_FRONT_YARDS)
+	_bridge.visible = true
 
 
 func tick_moving_posts(before: float, after: float, delta: float) -> void:
@@ -3433,6 +3510,9 @@ func _build_uprights() -> void:
 	_crossbar = _pole(Vector3(1.0, 0.16, 0.16), Vector3(0, crossbar_y, 0), yellow)
 	_goal_stem = _pole(Vector3(0.2, crossbar_y, 0.2), Vector3(0, crossbar_y * 0.5, 0), yellow)
 	_fit_posts(KickConstants.POST_SEPARATION_YARDS)
+	_bridge = _pole(Vector3(1.0, 1.0, RunLogic.DRAW_BRIDGE_DEPTH), Vector3(0.0, -1.0, RunLogic.DRAW_BRIDGE_FRONT_YARDS), DRAW_BRIDGE_COLOR)
+	_bridge.name = "DrawBridge"
+	_bridge.visible = false
 	_build_ribbons()
 	_build_ring()
 
@@ -4410,6 +4490,7 @@ func _place_world() -> void:
 		_mud.position = tee + Vector3(0.0, MUD_PATCH_Y, 0.0)
 	_fit_posts(run.post_width())
 	_apply_post_slide()
+	_pose_bridge()
 	_place_ribbons()
 	_place_ring()
 	_place_inner_ring()
@@ -4650,6 +4731,16 @@ func _ball_position() -> Vector3:
 		lateral = lerpf(logic.offset_yards, logic.post_center, bounce)
 		height = sin(bounce * PI) * 1.6
 		forward = logic.kick_distance
+	elif logic.result_text == "WALL" and (logic.phase == KickLogic.Phase.FLIGHT or logic.phase == KickLogic.Phase.RESULT):
+		# Same hop as a doink, measured from the wall instead of the posts.
+		var wall_at := logic.kick_distance - RunLogic.DRAW_BRIDGE_FRONT_YARDS
+		var start_bounce := wall_at - 4.0
+		if forward >= start_bounce:
+			var along := clampf((minf(forward, wall_at) - start_bounce) / 4.0, 0.0, 1.0)
+			forward = minf(forward, wall_at) - along * 4.5
+			var side := -1.0 if logic.offset_yards < 0.0 else 1.0
+			lateral += side * along * 2.2
+			height = _arc_height(forward) * (1.0 - along) + sin(along * PI) * 2.4
 	elif logic.result_text == "DOINK" and (logic.phase == KickLogic.Phase.FLIGHT or logic.phase == KickLogic.Phase.RESULT):
 		# The hop is off the post, even when the ball still had range past it.
 		var posts := logic.kick_distance
@@ -4955,10 +5046,14 @@ func _sync_ball_edge() -> void:
 func _note_ball_doink() -> void:
 	if _ball_doinked or not ball_in_flight():
 		return
-	var hit := logic.result_text == "DOINK" or logic.bank_shot
+	var wall_hit := logic.result_text == "WALL"
+	var hit := logic.result_text == "DOINK" or logic.bank_shot or wall_hit
 	if not hit:
 		return
-	if logic.ball_forward_yards >= logic.kick_distance - 4.0 or logic.phase == KickLogic.Phase.RESULT:
+	var mark := logic.kick_distance - 4.0
+	if wall_hit:
+		mark = logic.kick_distance - RunLogic.DRAW_BRIDGE_FRONT_YARDS - 4.0
+	if logic.ball_forward_yards >= mark or logic.phase == KickLogic.Phase.RESULT:
 		_ball_doinked = true
 		_ball_doink_time = logic.flight_elapsed
 

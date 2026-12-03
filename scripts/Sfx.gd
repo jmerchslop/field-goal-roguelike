@@ -273,7 +273,7 @@ static func crowd_pick(result: String, shanked: bool, bank: bool, practice: bool
 		return "cheer"
 	if result == "DOINK":
 		return "ooh"
-	if result == "SHORT" or result.begins_with("WIDE"):
+	if result == "SHORT" or result == "WALL" or result.begins_with("WIDE"):
 		return "groan"
 	return ""
 

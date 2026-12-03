@@ -559,6 +559,9 @@ static func classify(max_range_yards: float, distance_yards: float, offset: floa
 # A doink stays a doink. Farm Strength does not turn it into a make.
 func score_at_posts(center: float, half: float) -> void:
 	# center and half come from the upright nodes at the goal-line crossing.
+	# A wall hit is already the miss. The posts do not get another say.
+	if result_text == "WALL":
+		return
 	if not reached_uprights:
 		return
 	var judged := judge(max_range, kick_distance, offset_yards - center, stats.ball_type, half)
@@ -988,6 +991,48 @@ func _lock_accuracy(value: float) -> void:
 	_assign_flight_look()
 	phase = Phase.FLIGHT
 	flight_elapsed = 0.0
+
+
+func wall_plane_forward() -> float:
+	return kick_distance - RunLogic.DRAW_BRIDGE_FRONT_YARDS
+
+
+func wall_half_width() -> float:
+	return post_half_gap + KickConstants.DOINK_BAND_YARDS
+
+
+func lateral_at_wall() -> float:
+	return path_lateral(start_lateral_yards, wall_plane_forward(), final_angle_degrees, kick_distance, drift_yards)
+
+
+func height_at_wall() -> float:
+	var shown := shown_travel_yards
+	if shown <= 0.001:
+		shown = travel_yards
+	return drawn_arc_height(wall_plane_forward(), kick_distance, shown, reached_uprights, flight_tier)
+
+
+func hits_draw_bridge(clock_seconds: float, post_slide: float) -> bool:
+	if practice_swing:
+		return false
+	var plane := wall_plane_forward()
+	if drawn_end_forward() < plane:
+		return false
+	var center := post_center + post_slide
+	if absf(lateral_at_wall() - center) > wall_half_width():
+		return false
+	return RunLogic.draw_bridge_top(clock_seconds) >= height_at_wall()
+
+
+func apply_wall_hit() -> bool:
+	# True when Doink Cap had already turned this kick into GOOD.
+	var give_back := insured
+	result_text = "WALL"
+	bank_shot = false
+	lucky_save = false
+	insured = false
+	inner_ring_hit = false
+	return give_back
 
 
 func drawn_end_forward() -> float:

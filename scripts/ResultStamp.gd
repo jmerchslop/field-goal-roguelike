@@ -57,4 +57,4 @@ static func accuracy_line(shanked: bool, perfect: bool, error: float, perfect_ba
 
 
 static func shakes(word: String) -> bool:
-	return word == "DOINK" or word == "SHANK"
+	return word == "DOINK" or word == "SHANK" or word == "WALL"

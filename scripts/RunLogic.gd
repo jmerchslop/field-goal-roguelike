@@ -20,6 +20,16 @@ const BIG_GAME := "BIG GAME"
 const LIGHTS := "UNDER THE LIGHTS"
 const CLOCK := "KICK CLOCK"
 const MOVING := "MOVING POSTS"
+const DRAW_BRIDGE := "DRAW BRIDGE"
+const DRAW_BRIDGE_FRONT_YARDS := 1.0
+const DRAW_BRIDGE_HEIGHT := 16.0
+const DRAW_BRIDGE_DEPTH := 0.4
+const DRAW_BRIDGE_CYCLE_SEC := 4.0
+# Fully down, a quick rise, fully up, a quick fall, fully down again. Sum is one cycle.
+const DRAW_BRIDGE_DOWN_SEC := 1.10
+const DRAW_BRIDGE_RISE_SEC := 0.20
+const DRAW_BRIDGE_UP_SEC := 1.40
+const DRAW_BRIDGE_FALL_SEC := 0.20
 const CLOCK_SEC := 4.0
 const SUDDEN_DEATH_MULT := 5.0
 const NO_HUDDLE_SEC := 5.0
@@ -1407,6 +1417,14 @@ func consume_insurance() -> void:
 		return
 	insurance_left -= 1
 	_insurance_spent = true
+
+
+func refund_insurance() -> void:
+	# A wall hit undoes a Doink Cap that already turned a post doink into GOOD.
+	if not _insurance_spent:
+		return
+	insurance_left += 1
+	_insurance_spent = false
 
 
 func roll_offer() -> void:
@@ -3307,6 +3325,24 @@ static func endless_boss_names() -> Array[String]:
 static func post_slide(seconds: float) -> float:
 	# Phase is 0 when the kick becomes ready. One full swing takes 4 seconds.
 	return POST_SWING * sin(TAU * seconds / POST_PERIOD)
+
+
+static func draw_bridge_top(seconds: float) -> float:
+	# Dwell, not a sine. Down, rise, up, fall, down. The top is yards above the field.
+	var t := fposmod(seconds, DRAW_BRIDGE_CYCLE_SEC)
+	var rise_at := DRAW_BRIDGE_DOWN_SEC
+	var up_at := rise_at + DRAW_BRIDGE_RISE_SEC
+	var fall_at := up_at + DRAW_BRIDGE_UP_SEC
+	var down_at := fall_at + DRAW_BRIDGE_FALL_SEC
+	if t <= rise_at:
+		return 0.0
+	if t < up_at:
+		return DRAW_BRIDGE_HEIGHT * (t - rise_at) / DRAW_BRIDGE_RISE_SEC
+	if t <= fall_at:
+		return DRAW_BRIDGE_HEIGHT
+	if t < down_at:
+		return DRAW_BRIDGE_HEIGHT * (1.0 - (t - fall_at) / DRAW_BRIDGE_FALL_SEC)
+	return 0.0
 
 
 func lights_active() -> bool:
