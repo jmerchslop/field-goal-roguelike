@@ -159,6 +159,7 @@ func _finish_live() -> void:
 	_check_pt37a()
 	_check_pt37e1()
 	_check_pt37e2()
+	_check_pt37f()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -1568,7 +1569,7 @@ func _check_weather_and_bosses() -> void:
 		rolled.set_seed(seed_value)
 		rolled.new_run()
 		var boss := str(rolled.standard_bosses[10])
-		check(RunLogic.endless_boss_names().has(boss), "kick 10 rolled outside the boss pool")
+		check(boss == RunLogic.BIG_GAME or boss == RunLogic.MOVING or boss == RunLogic.DRAW_BRIDGE, "kick 10 rolled outside the boss pool, got %s" % boss)
 		rolled.kick_number = 5
 		check(rolled.next_boss_line() == "Next boss: " + rolled._boss_label(boss), "the kick 5 preview drifted from kick 10")
 		rolled.kick_number = 10
@@ -4026,7 +4027,7 @@ func _check_as2() -> void:
 		final.tad_level = 10
 		var name := str(final.standard_bosses[10])
 		finals[name] = true
-		check(name == RunLogic.BIG_GAME or name == RunLogic.MOVING, "kick 10 is Big Game or Moving Posts, got %s" % name)
+		check(name == RunLogic.BIG_GAME or name == RunLogic.MOVING or name == RunLogic.DRAW_BRIDGE, "kick 10 is a final boss, got %s" % name)
 		check(final.posts_move(), "TAD 10 moves the posts on kick 10 either way")
 	print("AS2 kick 10 names ", finals.keys())
 	var stacked := RunLogic.new()
@@ -4703,8 +4704,8 @@ func _check_pk1() -> void:
 
 
 func _check_boss2() -> void:
-	var early: Array[String] = [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.LIGHTS, RunLogic.CLOCK]
-	var finals: Array[String] = [RunLogic.BIG_GAME, RunLogic.MOVING]
+	var early: Array[String] = [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.LIGHTS, RunLogic.CLOCK, RunLogic.TUNNEL_VISION]
+	var finals: Array[String] = [RunLogic.BIG_GAME, RunLogic.MOVING, RunLogic.DRAW_BRIDGE]
 	var seen_early := {}
 	var seen_final := {}
 	for sample in 20:
@@ -4747,7 +4748,7 @@ func _check_boss2() -> void:
 		check(seen_early.has(name), "200 Standard runs never rolled early boss %s" % name)
 	for name in finals:
 		check(seen_final.has(name), "200 Standard runs never rolled final %s" % name)
-	check(final_big > 60 and final_big < 140, "kick 10 is a 50/50, Big Game showed %s times in 200" % final_big)
+	check(final_big > 35 and final_big < 110, "kick 10 Big Game showed %s times in 200" % final_big)
 	var saved := RunLogic.new()
 	saved.set_seed(42)
 	saved.new_run()
@@ -9245,8 +9246,8 @@ func _check_pace1() -> void:
 		check((str(row["conditions"]) == "boss") == boss, "PACE1 kick %d boss flag" % n)
 		check(RunLogic.is_standard_boss_slot(n) == boss, "PACE1 boss slot %d" % n)
 	check(not RunLogic.is_standard_boss_slot(4) and not RunLogic.is_standard_boss_slot(9) and not RunLogic.is_standard_boss_slot(11), "PACE1 has no extra boss slots")
-	var early: Array[String] = [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.LIGHTS, RunLogic.CLOCK]
-	var finals: Array[String] = [RunLogic.BIG_GAME, RunLogic.MOVING]
+	var early: Array[String] = [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.LIGHTS, RunLogic.CLOCK, RunLogic.TUNNEL_VISION]
+	var finals: Array[String] = [RunLogic.BIG_GAME, RunLogic.MOVING, RunLogic.DRAW_BRIDGE]
 	var saw_early := {}
 	var saw_final := {}
 	var big_game := 0
@@ -9271,7 +9272,7 @@ func _check_pace1() -> void:
 		check(saw_early.has(name), "PACE1 200 seeds missed early boss %s" % name)
 	for name in finals:
 		check(saw_final.has(name), "PACE1 200 seeds missed final %s" % name)
-	check(big_game > 60 and big_game < 140, "PACE1 kick 10 Big Game count is %s" % big_game)
+	check(big_game > 35 and big_game < 110, "PACE1 kick 10 Big Game count is %s" % big_game)
 	for kick in [1, 2, 3]:
 		var clear_rng := RandomNumberGenerator.new()
 		clear_rng.seed = kick
@@ -12026,6 +12027,10 @@ func _ui5b_boss_token(token: String) -> String:
 			return RunLogic.BIG_GAME
 		"MOVING":
 			return RunLogic.MOVING
+		"TUNNEL_VISION":
+			return RunLogic.TUNNEL_VISION
+		"DRAW_BRIDGE":
+			return RunLogic.DRAW_BRIDGE
 	return ""
 
 
@@ -12057,7 +12062,7 @@ func _check_ui5b() -> void:
 	var page10: Array = []
 	for entry in HowToPlay.entries("bosses10"):
 		page10.append(str(entry["id"]))
-	check(late_line.find("BIG_GAME") >= 0 and late_line.find("MOVING") >= 0 and page10 == [RunLogic.BIG_GAME, RunLogic.MOVING], "page 4 is the kick 10 boss pool, line %s page %s" % [late_line, str(page10)])
+	check(page10 == [RunLogic.BIG_GAME, RunLogic.MOVING, RunLogic.DRAW_BRIDGE] and late_line.find("finals") >= 0 and roll.find("DRAW_BRIDGE") >= 0 and roll.find("TUNNEL_VISION") >= 0, "page 4 is the kick 10 boss pool, page %s" % str(page10))
 	var seen := {}
 	for name in [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.BIG_GAME, RunLogic.LIGHTS, RunLogic.CLOCK, RunLogic.MOVING]:
 		seen[name] = 0
@@ -16133,13 +16138,9 @@ func _check_pt37b() -> void:
 		var rolled := RunLogic.new()
 		rolled.set_seed(seed_value)
 		rolled.start_with_kicker(Kickers.WALK_ON)
-		if str(rolled.standard_bosses.get(5, "")) == RunLogic.DRAW_BRIDGE or str(rolled.standard_bosses.get(10, "")) == RunLogic.DRAW_BRIDGE:
+		if str(rolled.standard_bosses.get(5, "")) == RunLogic.DRAW_BRIDGE:
 			saw_bridge = true
-	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
-	var roll_at := rules.find("func _roll_standard_bosses")
-	var roll_end := rules.find("func _boss_keys_current")
-	var roll_body := rules.substr(roll_at, roll_end - roll_at)
-	check(not saw_bridge and roll_body.find("DRAW BRIDGE") < 0, "PT3-7B DRAW BRIDGE is not in the Standard boss pools")
+	check(not saw_bridge, "PT3-7B DRAW BRIDGE is not a kick 5 boss in this sample")
 	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
 	var records_script = load("res://scripts/SaveData.gd")
 	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("DRAW BRIDGE") < 0 and records_script.boss_flag_key(RunLogic.DRAW_BRIDGE) == "", "PT3-7B there is no new save key and the save version stays 1")
@@ -16222,13 +16223,9 @@ func _check_pt37c() -> void:
 		var rolled := RunLogic.new()
 		rolled.set_seed(seed_value)
 		rolled.start_with_kicker(Kickers.WALK_ON)
-		if str(rolled.standard_bosses.get(5, "")) == RunLogic.TUNNEL_VISION or str(rolled.standard_bosses.get(10, "")) == RunLogic.TUNNEL_VISION:
+		if str(rolled.standard_bosses.get(10, "")) == RunLogic.TUNNEL_VISION:
 			saw_tunnel = true
-	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
-	var roll_at := rules.find("func _roll_standard_bosses")
-	var roll_end := rules.find("func _boss_keys_current")
-	var roll_body := rules.substr(roll_at, roll_end - roll_at)
-	check(not saw_tunnel and not RunLogic.endless_boss_names().has(RunLogic.TUNNEL_VISION) and roll_body.find("TUNNEL VISION") < 0, "PT3-7C TUNNEL VISION is not in a boss pool")
+	check(not saw_tunnel and not RunLogic.endless_boss_names().has(RunLogic.TUNNEL_VISION), "PT3-7C TUNNEL VISION is not an endless boss and not a kick 10 boss")
 	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
 	var records_script = load("res://scripts/SaveData.gd")
 	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("TUNNEL VISION") < 0 and records_script.boss_flag_key(RunLogic.TUNNEL_VISION) == "", "PT3-7C there is no new save key and the save version stays 1")
@@ -16477,6 +16474,112 @@ func _check_pt37e1() -> void:
 	endless.open_tad(5)
 	check(endless.tad_level == 0 and not endless.tad_active(1) and not endless.posts_move() and near(endless.distance_yards(), RunTable.endless_distance(1)), "PT3-7E1 Endless forces TAD 0")
 	records.free()
+
+
+func _check_pt37f() -> void:
+	var early: Array[String] = [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.LIGHTS, RunLogic.CLOCK, RunLogic.TUNNEL_VISION]
+	var finals: Array[String] = [RunLogic.BIG_GAME, RunLogic.MOVING, RunLogic.DRAW_BRIDGE]
+	check(early.size() == 6 and finals.size() == 3, "PT3-7F the kick 5 pool is 6 names and the kick 10 pool is 3")
+	var saw5: Dictionary = {}
+	var saw10: Dictionary = {}
+	var kick5_bridge := false
+	var kick10_tunnel := false
+	for sample in 200:
+		var run := RunLogic.new()
+		run.set_seed(9000 + sample)
+		run.new_run()
+		var first := str(run.standard_bosses[5])
+		var last := str(run.standard_bosses[10])
+		saw5[first] = true
+		saw10[last] = true
+		if first == RunLogic.DRAW_BRIDGE:
+			kick5_bridge = true
+		if last == RunLogic.TUNNEL_VISION:
+			kick10_tunnel = true
+		check(early.has(first), "PT3-7F kick 5 rolled %s" % first)
+		check(finals.has(last), "PT3-7F kick 10 rolled %s" % last)
+	for name in early:
+		check(saw5.has(name), "PT3-7F 200 seeds missed kick 5 boss %s" % name)
+	for name in finals:
+		check(saw10.has(name), "PT3-7F 200 seeds missed kick 10 boss %s" % name)
+	check(not kick5_bridge and not kick10_tunnel, "PT3-7F Draw Bridge stays off kick 5 and Tunnel Vision stays off kick 10")
+	var endless: Array[String] = RunLogic.endless_boss_names()
+	check(endless.size() == 7 and endless == [RunLogic.ICED, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.BIG_GAME, RunLogic.LIGHTS, RunLogic.CLOCK, RunLogic.MOVING], "PT3-7F the endless pool stays the old seven")
+	var tour := RunLogic.new()
+	tour.run_mode = "endless"
+	tour.set_seed(3)
+	for kick in [10, 20, 30, 40, 50, 60, 70, 80, 90]:
+		var picked := tour._endless_boss(kick)
+		check(endless.has(picked), "PT3-7F endless kick %d stayed in the old pool, got %s" % [kick, picked])
+	check(tour._endless_boss(100) == RunLogic.BIG_GAME and tour._endless_boss(RunTable.ENDLESS_KICKS) == RunLogic.BIG_GAME, "PT3-7F endless kick 100 is Big Game")
+	var saved := RunLogic.new()
+	saved.start_with_kicker(Kickers.WALK_ON)
+	saved.standard_bosses[5] = RunLogic.MONSOON
+	saved.standard_bosses[10] = RunLogic.BIG_GAME
+	saved.kick10_boss = RunLogic.BIG_GAME
+	var big_payload: Dictionary = saved.export_resume()
+	var big_back := RunLogic.new()
+	big_back.import_resume(big_payload)
+	check(str(big_back.standard_bosses[5]) == RunLogic.MONSOON and str(big_back.standard_bosses[10]) == RunLogic.BIG_GAME and big_back.kick10_boss == RunLogic.BIG_GAME, "PT3-7F a saved Big Game kick 10 stays")
+	saved.standard_bosses[5] = RunLogic.ICED
+	saved.standard_bosses[10] = RunLogic.MOVING
+	saved.kick10_boss = RunLogic.MOVING
+	var moving_payload: Dictionary = saved.export_resume()
+	var moving_back := RunLogic.new()
+	moving_back.import_resume(moving_payload)
+	check(str(moving_back.standard_bosses[5]) == RunLogic.ICED and str(moving_back.standard_bosses[10]) == RunLogic.MOVING and moving_back.kick10_boss == RunLogic.MOVING, "PT3-7F a saved Moving Posts kick 10 stays")
+	var records_script = load("res://scripts/SaveData.gd")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(records_script.BOSS_FLAG_KEYS.size() == 7 and records_script.boss_flag_key(RunLogic.DRAW_BRIDGE) == "" and records_script.boss_flag_key(RunLogic.TUNNEL_VISION) == "", "PT3-7F Boss Rush stays the seven flags")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("DRAW BRIDGE") < 0 and save_src.find("TUNNEL VISION") < 0, "PT3-7F there is no new save key and the save version stays 1")
+	var shop := RunLogic.new()
+	shop.start_with_kicker(Kickers.WALK_ON)
+	shop.kick_number = 5
+	shop.standard_bosses[10] = RunLogic.DRAW_BRIDGE
+	check(shop.next_boss_line() == "Next boss: Draw Bridge" and shop._boss_label(RunLogic.TUNNEL_VISION) == "Tunnel Vision" and shop._boss_label(RunLogic.LIGHTS) == "UNDER THE LIGHTS", "PT3-7F the shop labels are Draw Bridge and Tunnel Vision")
+	shop.standard_bosses[10] = RunLogic.TUNNEL_VISION
+	check(shop.next_boss_line() == "Next boss: Tunnel Vision", "PT3-7F Tunnel Vision reads in title case on the shop line")
+	var page5: Array = []
+	var tunnel_body := ""
+	var tunnel_picture := ""
+	for entry in HowToPlay.entries("bosses5"):
+		page5.append(str(entry["id"]))
+		check(BitmapFonts.ui_allows(str(entry["name"])), "PT3-7F %s is glyph safe" % str(entry["name"]))
+		if str(entry["id"]) == RunLogic.TUNNEL_VISION:
+			tunnel_body = str(entry["body"])
+			tunnel_picture = str(entry["picture"])
+	var rows5: Array = HowToPlay.row_counts("bosses5")
+	check(page5.size() == 6 and page5.has(RunLogic.TUNNEL_VISION) and rows5.size() == 2 and int(rows5[0]) == 3 and int(rows5[1]) == 3, "PT3-7F How to Play kick 5 lists Tunnel Vision in two rows of three")
+	var page10: Array = []
+	var bridge_body := ""
+	var bridge_picture := ""
+	for entry in HowToPlay.entries("bosses10"):
+		page10.append(str(entry["id"]))
+		check(BitmapFonts.ui_allows(str(entry["name"])), "PT3-7F %s is glyph safe" % str(entry["name"]))
+		if str(entry["id"]) == RunLogic.DRAW_BRIDGE:
+			bridge_body = str(entry["body"])
+			bridge_picture = str(entry["picture"])
+	var rows10: Array = HowToPlay.row_counts("bosses10")
+	check(page10 == [RunLogic.BIG_GAME, RunLogic.MOVING, RunLogic.DRAW_BRIDGE] and rows10.size() == 1 and int(rows10[0]) == 3, "PT3-7F How to Play kick 10 lists Draw Bridge")
+	check(tunnel_body == "The wind text and the Wind Visor path are hidden. Read the red ribbons on the posts. The edges of the screen fade dark." and tunnel_picture == "tunnel", "PT3-7F the Tunnel Vision page matches")
+	check(bridge_body == "A wall slides up and down in front of the posts. Time the ball to reach the wall while it is down. A ball that hits the wall is a miss called WALL." and bridge_picture == "draw_bridge", "PT3-7F the Draw Bridge page matches")
+	var intro := HowToPlay.intro("bosses10")
+	check(intro == "Kick 10 is Big Game, Moving Posts, or Draw Bridge. In Endless, bosses keep coming and kick 100 is always Big Game.", "PT3-7F the kick 10 intro names Draw Bridge")
+	var hud_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	check(hud_src.find("kind == \"tunnel\"") >= 0 and hud_src.find("kind == \"draw_bridge\"") >= 0, "PT3-7F the How to Play pictures are code drawings")
+	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
+	var roll_at := rules.find("func _roll_standard_bosses")
+	var roll_end := rules.find("func _boss_keys_current")
+	var roll_body := rules.substr(roll_at, roll_end - roll_at)
+	check(roll_body.find("standard_bosses[5]") < roll_body.find("standard_bosses[10]") and roll_body.find("randf()") < 0, "PT3-7F kick 5 is rolled first and the coin flip is gone")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var force_at := main_src.find("func _boss_force_key")
+	var force_end := main_src.find("\nfunc ", force_at + 8)
+	var force_body := main_src.substr(force_at, force_end - force_at)
+	var shift_at := main_src.find("func _shift_weather")
+	var shift_end := main_src.find("\nfunc ", shift_at + 8)
+	var shift_body := main_src.substr(shift_at, shift_end - shift_at)
+	check(force_body.find("DRAW") < 0 and force_body.find("TUNNEL") < 0 and shift_body.find("DRAW") < 0 and shift_body.find("TUNNEL") < 0, "PT3-7F there is no new debug key")
 
 
 func _check_pt37e2() -> void:

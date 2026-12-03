@@ -1589,6 +1589,10 @@ func _boss_label(name: String) -> String:
 		return "Kick Clock"
 	if name == MOVING:
 		return "Moving Posts"
+	if name == DRAW_BRIDGE:
+		return "Draw Bridge"
+	if name == TUNNEL_VISION:
+		return "Tunnel Vision"
 	return name
 
 
@@ -3303,13 +3307,14 @@ func lights_active() -> bool:
 
 
 func _roll_standard_bosses() -> void:
-	# Kick 5 takes one of the early five. Kick 10 is Big Game or Moving Posts.
-	# _kick10_rng does not move the weather sequence.
+	# Kick 5 is one of six regular bosses. Kick 10 is one of three finals.
+	# Kick 5 is rolled first. _kick10_rng does not move the weather sequence.
 	standard_bosses = {}
-	var early: Array[String] = [ICED, SQUEEZE, MONSOON, LIGHTS, CLOCK]
+	var early: Array[String] = [ICED, SQUEEZE, MONSOON, LIGHTS, CLOCK, TUNNEL_VISION]
 	var index := _kick10_rng.randi_range(0, early.size() - 1)
 	standard_bosses[5] = early[index]
-	standard_bosses[10] = BIG_GAME if _kick10_rng.randf() < 0.5 else MOVING
+	var finals: Array[String] = [BIG_GAME, MOVING, DRAW_BRIDGE]
+	standard_bosses[10] = finals[_kick10_rng.randi_range(0, finals.size() - 1)]
 	kick10_boss = str(standard_bosses[10])
 
 

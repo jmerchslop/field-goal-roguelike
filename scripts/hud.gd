@@ -427,6 +427,19 @@ func _draw_help_picture(kind: String, box: Rect2) -> void:
 		_draw_help_post(mid + Vector2(9, 0), 0.36, ghost)
 		_draw_double_arrow(Vector2(box.position.x + 16.0, box.end.y - 12.0), Vector2(box.end.x - 16.0, box.end.y - 12.0), Color(0.93, 0.91, 0.84))
 		return
+	if kind == "tunnel":
+		_draw_help_post(box.get_center() + Vector2(0, 4), 0.34, Color(0.98, 0.85, 0.2))
+		var shade := Color(0, 0, 0, 0.62)
+		var edge := 12.0
+		draw_rect(Rect2(box.position, Vector2(box.size.x, edge)), shade)
+		draw_rect(Rect2(Vector2(box.position.x, box.end.y - edge), Vector2(box.size.x, edge)), shade)
+		draw_rect(Rect2(box.position, Vector2(edge, box.size.y)), shade)
+		draw_rect(Rect2(Vector2(box.end.x - edge, box.position.y), Vector2(edge, box.size.y)), shade)
+		return
+	if kind == "draw_bridge":
+		_draw_help_post(box.get_center() + Vector2(10, 4), 0.32, Color(0.98, 0.85, 0.2))
+		draw_rect(Rect2(box.position.x + 16.0, box.position.y + 18.0, 22.0, box.size.y - 30.0), Color(0.45, 0.43, 0.40))
+		return
 	if kind == "bonus_coin":
 		var coin := _icon("res://art/field/bonus-coin.png")
 		var side := 88.0

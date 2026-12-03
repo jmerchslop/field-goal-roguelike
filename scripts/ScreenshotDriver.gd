@@ -180,6 +180,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "pt37f":
+		if not await _capture_pt37f():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8555,6 +8561,26 @@ func _capture_pt37e2() -> bool:
 	board.select_flip_to_back = true
 	board.refresh_view()
 	return await _capture("pt3_7e2_back_default_go.png")
+
+
+func _capture_pt37f() -> bool:
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.selecting = true
+	board.front.run_mode = "standard"
+	board.confirm_kicker()
+	board.run.open_tad(0)
+	board.load_current_kick()
+	board.logic.phase = KickLogic.Phase.AIMING
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.paused = true
+	board._open_help()
+	board.help_page = 2
+	board.refresh_view()
+	if not await _capture("pt3_7f_howto_kick5.png"):
+		return false
+	board.help_page = 3
+	board.refresh_view()
+	return await _capture("pt3_7f_howto_kick10.png")
 
 
 func _restore_pace2_save(had_file: bool, path: String, backup: PackedByteArray, had_willow: bool) -> void:

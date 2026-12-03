@@ -55,7 +55,7 @@ static func intro(id: String) -> String:
 	if id == "bosses5":
 		return "Kick 5 is a boss kick. It's one of these. A made boss kick scores x{boss_mult} and pays $2 extra."
 	if id == "bosses10":
-		return "Kick 10 is Big Game or Moving Posts. In Endless, bosses keep coming and kick 100 is always Big Game."
+		return "Kick 10 is Big Game, Moving Posts, or Draw Bridge. In Endless, bosses keep coming and kick 100 is always Big Game."
 	if id == "rings":
 		return "Rings hang on the posts. Thread one for a bonus."
 	if id == "bonuses":
@@ -77,11 +77,13 @@ static func entries(id: String) -> Array:
 			_entry(RunLogic.MONSOON, "Rain and mud at once. Rain makes both needles {rain_pct}% faster. Mud makes the power needle shake as it climbs.", "monsoon"),
 			_entry(RunLogic.LIGHTS, "A night kick under the floodlights. Both needles run {lights_pct}% faster.", "lights"),
 			_entry(RunLogic.CLOCK, "{clock} seconds to start your kick. It counts down {count_list}. At 0 the buzzer sounds and the meter starts without you.", "clock"),
+			_entry(RunLogic.TUNNEL_VISION, "The wind text and the Wind Visor path are hidden. Read the red ribbons on the posts. The edges of the screen fade dark.", "tunnel"),
 		]
 	if id == "bosses10":
 		return [
 			_entry(RunLogic.BIG_GAME, "Meter upgrades off. Your needles go back to your kicker's normal speed and accuracy. Gear help on the meter doesn't count.", "big_game"),
 			_entry(RunLogic.MOVING, "The posts slide {swing} yards side to side every {period} seconds. Time the kick for where they'll be.", "moving"),
+			_entry(RunLogic.DRAW_BRIDGE, "A wall slides up and down in front of the posts. Time the ball to reach the wall while it is down. A ball that hits the wall is a miss called WALL.", "draw_bridge"),
 		]
 	if id == "rings":
 		return [
@@ -100,9 +102,9 @@ static func entries(id: String) -> Array:
 
 static func row_counts(id: String) -> Array:
 	if id == "bosses5":
-		return [3, 2]
+		return [3, 3]
 	if id == "bosses10":
-		return [2]
+		return [3]
 	if id == "rings" or id == "bonuses":
 		return [3]
 	return []
