@@ -114,6 +114,7 @@ func _run() -> void:
 	_check_amb2a()
 	_check_amb2b()
 	_check_pt32b()
+	_check_pt35e()
 	_check_pt33a()
 	_check_pt33b()
 
@@ -15952,6 +15953,32 @@ func _check_pt35d() -> void:
 	game.logic.flight_elapsed = 0.0
 	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0), "PT3-5D the orbit and the 8 yard trail are still in")
 	game.free()
+
+
+func _check_pt35e() -> void:
+	var peak := KickConstants.FLIGHT_STANDARD_POST_HEIGHT
+	check(near(KickLogic.drawn_arc_height(0.0, 35.0, 20.0, false, ""), 0.0) and near(KickLogic.drawn_arc_height(10.0, 35.0, 20.0, false, ""), peak) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0), "PT3-5E a 20 yard trip on a 35 yard kick rises to 6.4 and lands")
+	var landed := KickLogic.flight_visual_point(20.0, 1.5, 35.0, 20.0, false)
+	check(near(landed.y, 0.22) and near(landed.x, 1.5) and landed.z > 0.0, "PT3-5E the visor preview lands on the ground short of the posts")
+	check(KickLogic.drawn_arc_height(35.0, 35.0, 39.0, true, "BARELY") > 3.33 and KickLogic.drawn_arc_height(35.0, 35.0, 45.0, true, "STANDARD") > 3.33 and KickLogic.drawn_arc_height(35.0, 35.0, 65.0, true, "SOARS") > 3.33, "PT3-5E BARELY, STANDARD, and SOARS stay over the crossbar")
+	var barely := KickLogic.flight_look(4.0, 35.0, 39.0, 2.0, true)
+	var soars := KickLogic.flight_look(20.0, 35.0, 55.0, 2.0, true)
+	check(str(barely["tier"]) == "BARELY" and near(float(barely["shown"]), 39.0) and str(soars["tier"]) == "SOARS" and near(float(soars["shown"]), 65.0), "PT3-5E BARELY is still 4 yards past and SOARS is still 30 yards past")
+	var short := _rs1_lock(Kickers.WALK_ON, 35.0, 20.0, 0.0)
+	var carry := short.travel_yards
+	check(short.result_text == "SHORT" and not short.reached_uprights and near(carry, short.max_range) and near(short.flight_duration, KickLogic.flight_time_seconds(carry)), "PT3-5E SHORT keeps the true carry, the result text, and the flight time")
+	var run := RunLogic.new()
+	run.start_with_kicker(Kickers.WALK_ON)
+	var score_before := int(run.score)
+	run.resolve_kick("SHORT", 0.0, false)
+	check(run.score == score_before and run.last_result_made == false, "PT3-5E a SHORT kick does not change the score")
+	var field = load("res://scripts/main.gd")
+	var board = field.new()
+	board.logic.flight_duration = 2.0
+	board.logic.flight_elapsed = 0.0
+	board.logic.kick_distance = 75.0
+	check(is_equal_approx(board._ball_cam_orbit_deg(), 90.0) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0), "PT3-5E the orbit, trail, posts, and crowd step are still in")
+	board.free()
 
 
 func _check_pt32a() -> void:

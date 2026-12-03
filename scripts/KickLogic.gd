@@ -524,6 +524,9 @@ static func flight_look(margin: float, kick_distance: float, travel: float, dura
 static func drawn_arc_height(forward: float, kick_distance: float, shown_travel: float, reached: bool, tier: String) -> float:
 	var travel := maxf(shown_travel, 0.001)
 	var dist := maxf(kick_distance, 0.001)
+	if not reached:
+		var u := clampf(forward / travel, 0.0, 1.0)
+		return sin(PI * u) * KickConstants.FLIGHT_STANDARD_POST_HEIGHT
 	if tier == "SOARS":
 		return sin(clampf(forward / travel, 0.0, 1.0) * PI * 0.5) * KickConstants.FLIGHT_SOAR_TOP_HEIGHT
 	var post_h := KickConstants.FLIGHT_STANDARD_POST_HEIGHT
@@ -1089,7 +1092,10 @@ static func flight_visual_point(forward: float, lateral: float, kick_distance: f
 	var trip := maxf(travel, 0.001)
 	var peak := real if reached else trip
 	var height := 0.0
-	if forward <= peak:
+	if not reached:
+		var u := clampf(forward / trip, 0.0, 1.0)
+		height = sin(PI * u) * KickConstants.FLIGHT_STANDARD_POST_HEIGHT
+	elif forward <= peak:
 		height = sin(clampf(forward / maxf(peak, 0.001), 0.0, 1.0) * PI * 0.5) * KickConstants.FLIGHT_STANDARD_POST_HEIGHT
 	else:
 		var rest := maxf(trip - peak, 0.001)
