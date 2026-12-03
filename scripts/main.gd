@@ -89,6 +89,7 @@ var _marks: Node3D
 var _stands: Node3D
 var _floods: Node3D
 var _ring: Sprite3D
+var _ring_glow: Sprite3D
 var _ring_pop := -1.0
 var _inner_ring: Sprite3D
 var _inner_zone: Node3D
@@ -185,6 +186,11 @@ const RING_PATH := "res://art/field/bonus-coin.png"
 const RING_PIXEL := 3.0 / 713.0
 const RING_CENTER_Y := 5.33
 const RING_POP_SEC := 0.25
+const BONUS_RING_GLOW_SCALE := 1.16
+const BONUS_RING_GLOW_COLOR := Color(1.0, 0.90, 0.40)
+const BONUS_RING_GLOW_ALPHA_MIN := 0.30
+const BONUS_RING_GLOW_ALPHA_MAX := 0.60
+const BONUS_RING_GLOW_PERIOD := 1.2
 const INNER_ZONE_BOTTOM := 3.45
 const INNER_ZONE_TOP := 13.33
 const INNER_ZONE_EDGE := 0.06
@@ -3408,6 +3414,22 @@ func _build_ring() -> void:
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paint.albedo_texture = tex
 	_ring.material_override = paint
+	_ring.render_priority = 1
+	_ring_glow = Sprite3D.new()
+	_ring_glow.name = "BonusRingGlow"
+	_ring_glow.texture = tex
+	_ring_glow.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_ring_glow.transparent = true
+	_ring_glow.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_ring_glow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_ring_glow.pixel_size = RING_PIXEL
+	_ring_glow.centered = true
+	_ring_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring_glow.render_priority = 0
+	_ring_glow.scale = Vector3(BONUS_RING_GLOW_SCALE, BONUS_RING_GLOW_SCALE, 1.0)
+	_ring_glow.visible = false
+	_ring_glow.material_override = paint.duplicate()
+	_world.add_child(_ring_glow)
 	_world.add_child(_ring)
 	_inner_ring = Sprite3D.new()
 	_inner_ring.name = "InnerRing"
@@ -3490,6 +3512,28 @@ func _size_inner_zone(radius: float) -> void:
 	_inner_zone_right.position = Vector3(width * 0.5, 0.0, 0.0)
 
 
+func bonus_glow_alpha(msec: float) -> float:
+	var wave := 0.5 + 0.5 * sin(msec * 0.001 * TAU / BONUS_RING_GLOW_PERIOD)
+	return lerpf(BONUS_RING_GLOW_ALPHA_MIN, BONUS_RING_GLOW_ALPHA_MAX, wave)
+
+
+func _sync_bonus_glow() -> void:
+	if _ring_glow == null or _ring == null:
+		return
+	_ring_glow.visible = _ring.visible
+	if not _ring.visible:
+		return
+	_ring_glow.position = _ring.position
+	var pulse := bonus_glow_alpha(float(Time.get_ticks_msec()))
+	var fade := 1.0
+	var grown := 1.0
+	if _ring_pop >= 0.0:
+		grown = _ring.scale.x
+		fade = _ring.modulate.a
+	_ring_glow.scale = Vector3(grown * BONUS_RING_GLOW_SCALE, grown * BONUS_RING_GLOW_SCALE, 1.0)
+	_ring_glow.modulate = Color(BONUS_RING_GLOW_COLOR.r, BONUS_RING_GLOW_COLOR.g, BONUS_RING_GLOW_COLOR.b, pulse * fade)
+
+
 func _place_ring() -> void:
 	if _ring == null:
 		return
@@ -3500,6 +3544,7 @@ func _place_ring() -> void:
 		if not run.ring_showing():
 			_ring.visible = false
 			logic.ring_active = false
+			_sync_bonus_glow()
 			return
 		var place: Dictionary = run.ring_place(logic.kick_distance, logic.start_lateral_yards, run.post_half_gap(), logic.aim_cap_degrees())
 		logic.ring_active = true
@@ -3508,14 +3553,17 @@ func _place_ring() -> void:
 		var nudge := 4.0 * RING_PIXEL
 		_ring.position = Vector3(logic.ring_center + nudge, RING_CENTER_Y - nudge, 0.0)
 		_ring.visible = true
+		_sync_bonus_glow()
 		return
 	if not logic.ring_active or _ring_pop >= RING_POP_SEC:
 		_ring.visible = false
+		_sync_bonus_glow()
 		return
 	var arrived := logic.reached_uprights and logic.ball_forward_yards + 0.05 >= logic.kick_distance
 	if logic.result_text == "BONUS RING" and arrived and _ring_pop < 0.0:
 		_ring_pop = 0.0
 	_ring.visible = true
+	_sync_bonus_glow()
 
 
 func _inner_ring_phase() -> bool:
@@ -4016,6 +4064,8 @@ func _tick_one_ring(sprite: Sprite3D, delta: float, inner: bool) -> void:
 	sprite.modulate.a = 1.0 - t
 	if t >= 1.0:
 		sprite.visible = false
+	if not inner:
+		_sync_bonus_glow()
 
 
 func _build_ribbons() -> void:

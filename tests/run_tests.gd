@@ -154,6 +154,7 @@ func _finish_live() -> void:
 	_check_pt32a()
 	_check_pt33c()
 	_check_pt33d()
+	_check_pt33e()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15622,6 +15623,51 @@ func _check_pt33d() -> void:
 	if game._ring != null and game._ring.texture != null:
 		coin_path = str(game._ring.texture.resource_path)
 	check(game._ring.visible and coin_path.ends_with("bonus-coin.png"), "PT3-3D the Bonus Ring is still the gold hoop")
+	game.free()
+
+
+func _check_pt33e() -> void:
+	var body := ""
+	for entry in HowToPlay.entries("rings"):
+		if str(entry["name"]) == "BONUS RING":
+			body = str(entry["body"])
+	check(body == "Kick 7 (Endless 17, 47, 77, 97). A gold ring hangs outside an upright. Go wide through it: it counts as a miss, but you get a bonus gear pick.", "PT3-3E the Bonus Ring sentence is unchanged")
+	var run := RunLogic.new()
+	run.start_with_kicker(Kickers.WALK_ON)
+	run.kick_number = 7
+	check(run.collects_at(4.0, 4.0, "WIDE LEFT", true, false) and run.collects_at(5.5, 4.0, "WIDE RIGHT", true, false), "PT3-3E a wide kick within 1.5 yards still collects the Bonus Ring")
+	check(not run.collects_at(5.6, 4.0, "WIDE LEFT", true, false) and not run.collects_at(4.0, 4.0, "GOOD", true, false), "PT3-3E a wide kick outside 1.5 yards or a make does not collect")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.kick_number = 1
+	game.run.practicing = false
+	game.logic.phase = KickLogic.Phase.AIMING
+	game._place_ring()
+	check(not game._ring.visible and game._ring_glow != null and not game._ring_glow.visible, "PT3-3E a normal kick hides the hoop and the glow")
+	game._place_inner_ring()
+	var zone_bottom: float = float(game._inner_zone.position.y) - (float(game.INNER_ZONE_TOP) - float(game.INNER_ZONE_BOTTOM)) * 0.5
+	check(game._inner_zone.visible and not game._inner_ring.visible and near(zone_bottom, float(game.INNER_ZONE_BOTTOM)), "PT3-3E the inner ring zone is unchanged")
+	game.run.kick_number = 7
+	game._place_ring()
+	check(game._ring.visible and game._ring_glow.visible and game._ring_glow.name == "BonusRingGlow", "PT3-3E kick 7 shows the gold hoop and BonusRingGlow")
+	check(game._ring_glow.position.is_equal_approx(game._ring.position), "PT3-3E the glow uses the same position as the hoop")
+	var glow_scale: float = float(game._ring_glow.scale.x)
+	var hoop_scale: float = float(game._ring.scale.x)
+	check(is_equal_approx(glow_scale, hoop_scale * float(game.BONUS_RING_GLOW_SCALE)) and is_equal_approx(float(game.BONUS_RING_GLOW_SCALE), 1.16), "PT3-3E the glow scale is 1.16 times the hoop")
+	var first := float(game._ring_glow.modulate.a)
+	var at_zero: float = float(game.bonus_glow_alpha(0.0))
+	var at_peak: float = float(game.bonus_glow_alpha(300.0))
+	check(first >= 0.30 and first <= 0.60 and at_zero >= 0.30 and at_zero <= 0.60 and at_peak >= 0.30 and at_peak <= 0.60 and not is_equal_approx(at_zero, at_peak), "PT3-3E glow alpha stays between 0.30 and 0.60 and changes over time")
+	game.run.practicing = true
+	game._place_ring()
+	check(not game._ring.visible and not game._ring_glow.visible, "PT3-3E Practice Swing hides the hoop and the glow")
 	game.free()
 
 

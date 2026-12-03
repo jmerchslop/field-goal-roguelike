@@ -430,7 +430,10 @@ func _draw_help_picture(kind: String, box: Rect2) -> void:
 		var coin := _icon("res://art/field/bonus-coin.png")
 		var side := 88.0
 		var coin_rect := Rect2(box.position + (box.size - Vector2(side, side)) * 0.5, Vector2(side, side))
+		var glow_side := side * 1.16
+		var glow_rect := Rect2(box.position + (box.size - Vector2(glow_side, glow_side)) * 0.5, Vector2(glow_side, glow_side))
 		if coin != null:
+			_draw_fit(coin, glow_rect, Color(1.0, 0.90, 0.40, 0.45))
 			_draw_fit(coin, coin_rect, Color.WHITE)
 		return
 	if kind == "inner_coin" or kind == "on_fire":
