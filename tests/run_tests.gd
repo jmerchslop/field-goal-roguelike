@@ -158,6 +158,7 @@ func _finish_live() -> void:
 	_check_pt37c()
 	_check_pt37a()
 	_check_pt37e1()
+	_check_pt37e2()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -6993,7 +6994,10 @@ func _check_as2_live() -> void:
 	body.button_index = MOUSE_BUTTON_LEFT
 	body.position = game._hud.kicker_rects[Kickers.slot_for(Kickers.WALK_ON)].get_center()
 	game._select_input(body)
-	check(not game.selecting and game.run.kicker_id == Kickers.WALK_ON and game.run.tad_level == 1, "a second click on the card starts at the picked level")
+	check(game.selecting and game.select_back_slot == Kickers.slot_for(Kickers.WALK_ON), "a second click on the card flips to the skin side")
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game.press_select_go()
+	check(not game.selecting and game.run.kicker_id == Kickers.WALK_ON and game.run.tad_level == 1, "GO starts at the picked level")
 	game.front.run_mode = "standard"
 	game.open_select()
 	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
@@ -7016,7 +7020,10 @@ func _check_as2_live() -> void:
 	game.tad_picker_slot = -1
 	game.refresh_view()
 	_as2_key(game, KEY_SPACE)
-	check(not game.selecting and game.run.kicker_id == Kickers.BIG_BRUCE and game.run.tad_level == 0, "a TAD 0 kicker starts on Space with no picker")
+	check(game.selecting and game.select_back_slot == Kickers.slot_for(Kickers.BIG_BRUCE) and game.tad_picker_slot < 0, "a TAD 0 kicker flips on Space with no picker")
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game.press_select_go()
+	check(not game.selecting and game.run.kicker_id == Kickers.BIG_BRUCE and game.run.tad_level == 0, "GO starts a TAD 0 kicker")
 	game.front.run_mode = "standard"
 	game.open_select()
 	game.highlight = Kickers.slot_for(Kickers.VEX)
@@ -7027,7 +7034,10 @@ func _check_as2_live() -> void:
 	game.refresh_view()
 	check(game._hud.tad_wheel.size.x < 1.0, "Endless select has no TAD picker")
 	_as2_key(game, KEY_SPACE)
-	check(not game.selecting and game.run.run_mode == "endless" and game.run.tad_level == 0, "Endless starts with no TAD level")
+	check(game.selecting and game.select_back_slot == Kickers.slot_for(Kickers.WALK_ON) and game.tad_picker_slot < 0, "Endless flips and still has no TAD picker")
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game.press_select_go()
+	check(not game.selecting and game.run.run_mode == "endless" and game.run.tad_level == 0, "GO starts Endless with no TAD level")
 	game.free()
 	if had_file:
 		var restored := FileAccess.open(path, FileAccess.WRITE)
@@ -16251,6 +16261,7 @@ func _check_pt37c() -> void:
 	game.force_weather(RunLogic.CLEAR)
 	var plain: Dictionary = game.ribbon_state()
 	game.force_weather(RunLogic.TUNNEL_VISION)
+	game.run.awaiting_rung = false
 	check(not hud.shows_wind_readout() and not hud.shows_wind_detail(game.logic), "PT3-7C the kick panel hides the wind text, the arrow, and the cyan row")
 	check(not hud.shows_laser(game.logic) and reader_before and game.logic.stats.flag_reader == reader_before and near(path_before, 40.0) and near(game.logic.stats.path_percent, path_before) and near(resist_before, 0.2) and near(game.logic.stats.visor_resist, resist_before), "PT3-7C the dotted path is hidden and the visor stats stay")
 	var hidden_extra := int(hud.kick_bug_extra(game.logic, game.run))
@@ -16466,6 +16477,64 @@ func _check_pt37e1() -> void:
 	endless.open_tad(5)
 	check(endless.tad_level == 0 and not endless.tad_active(1) and not endless.posts_move() and near(endless.distance_yards(), RunTable.endless_distance(1)), "PT3-7E1 Endless forces TAD 0")
 	records.free()
+
+
+func _check_pt37e2() -> void:
+	check(BitmapFonts.ui_allows("1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK.") and BitmapFonts.ui_allows("BRACKETS CHANGE TAD. SPACE OR CLICK TO FLIP. ESC BACKS OUT.") and BitmapFonts.ui_allows("GO STARTS THE RUN. ESC FLIPS BACK.") and BitmapFonts.ui_allows("DEFAULT") and BitmapFonts.ui_allows("GO"), "PT3-7E2 the flip footers fit Pixel Gothic")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("skin") < 0, "PT3-7E2 there is no skin save key and the save version stays 1")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	var records = get_root().get_node("SaveData")
+	var kept_unlock := int(records.tad_unlocked(Kickers.WALK_ON))
+	var kept_pick := int(records.tad_selected(Kickers.WALK_ON))
+	var willow_unlock := bool(records.has_unlock(Kickers.WILLOW))
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 5
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = 3
+	game.open_select()
+	game.front.run_mode = "standard"
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	check(game.selecting and game.tad_picker_slot == game.highlight and game.select_back_slot < 0 and game.front.screen == FrontEnd.Screen.SELECT, "PT3-7E2 the first confirm opens the TAD picker and does not start")
+	game._confirm_select()
+	check(game.selecting and game.select_back_slot == game.highlight and game.front.screen == FrontEnd.Screen.SELECT, "PT3-7E2 the next confirm flips the selected card")
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	var kept_highlight: int = game.highlight
+	game._select_input(_key_event(KEY_ESCAPE))
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	check(game.selecting and game.select_back_slot < 0 and game.highlight == kept_highlight and records.tad_selected(Kickers.WALK_ON) == 3, "PT3-7E2 Esc flips back and keeps the kicker and the TAD")
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game.press_select_go()
+	check(not game.selecting and game.run.kicker_id == Kickers.WALK_ON and game.run.tad_level == 3 and game.front.screen == FrontEnd.Screen.PLAY, "PT3-7E2 GO starts the run with the kicker and the selected TAD")
+	game.open_select()
+	game.front.run_mode = "standard"
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 0
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = 0
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	check(game.selecting and game.select_back_slot == game.highlight and game.tad_picker_slot < 0, "PT3-7E2 a kicker with no Two-a-Days flips instead of starting")
+	game.open_select()
+	game.front.run_mode = "endless"
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	check(game.selecting and game.select_back_slot == game.highlight and game.tad_picker_slot < 0, "PT3-7E2 Endless flips and still has no TAD picker")
+	records.unlocks[Kickers.WILLOW] = false
+	game.open_select()
+	game.front.run_mode = "standard"
+	game.highlight = Kickers.slot_for(Kickers.WILLOW)
+	game._confirm_select()
+	check(game.select_back_slot < 0 and game.selecting and not Kickers.is_unlocked(Kickers.WILLOW), "PT3-7E2 a locked kicker does not flip")
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.play_again()
+	check(not game.selecting and game.select_back_slot < 0 and game.run.kicker_id == Kickers.WALK_ON and game.front.screen == FrontEnd.Screen.PLAY, "PT3-7E2 PLAY AGAIN starts without the flip")
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = kept_unlock
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = kept_pick
+	records.unlocks[Kickers.WILLOW] = willow_unlock
+	game.free()
 
 
 func _check_pt32a() -> void:

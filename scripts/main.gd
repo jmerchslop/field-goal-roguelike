@@ -53,6 +53,10 @@ var tad_card_age := -1.0
 var tad_card_fade := -1.0
 var tad_card_done := false
 var tad_picker_slot := -1
+const SELECT_FLIP_SEC := 0.3
+var select_back_slot := -1
+var select_flip_age := -1.0
+var select_flip_to_back := true
 var meter_time := 0.0
 var _pose := "idle"
 var _run_time := 0.0
@@ -542,8 +546,55 @@ func play_again() -> void:
 	_start_run(id, mode)
 
 
+func select_flip_progress() -> float:
+	if select_flip_age < 0.0:
+		return 1.0 if select_back_slot >= 0 else 0.0
+	var along := clampf(select_flip_age / SELECT_FLIP_SEC, 0.0, 1.0)
+	if select_flip_to_back:
+		return along
+	return 1.0 - along
+
+
+func select_back_showing() -> bool:
+	return select_back_slot >= 0 and select_flip_progress() >= 0.5
+
+
+func begin_select_flip(to_back: bool) -> void:
+	if select_flip_age >= 0.0:
+		return
+	if to_back:
+		if highlight < 0:
+			return
+		select_back_slot = highlight
+		select_flip_to_back = true
+	else:
+		if select_back_slot < 0:
+			return
+		select_flip_to_back = false
+	select_flip_age = 0.0
+
+
+func tick_select_flip(delta: float) -> void:
+	if select_flip_age < 0.0:
+		return
+	select_flip_age += delta
+	if select_flip_age < SELECT_FLIP_SEC:
+		return
+	select_flip_age = -1.0
+	if not select_flip_to_back:
+		select_back_slot = -1
+
+
+func press_select_go() -> void:
+	if not select_back_showing() or select_flip_age >= 0.0:
+		return
+	confirm_kicker()
+
+
 func _start_run(id: String, mode: String) -> void:
 	tad_picker_slot = -1
+	select_back_slot = -1
+	select_flip_age = -1.0
 	too_weak_debug = ""
 	too_weak_age = -1.0
 	tad_card_age = -1.0
@@ -577,6 +628,8 @@ func open_select() -> void:
 	showing_records = false
 	end_age = -1.0
 	tad_picker_slot = -1
+	select_back_slot = -1
+	select_flip_age = -1.0
 	front.screen = FrontEnd.Screen.SELECT
 	highlight = Kickers.slot_for(Kickers.WALK_ON)
 	_show_fresh_unlocks()
@@ -591,6 +644,11 @@ func _show_fresh_unlocks() -> void:
 
 
 func _select_input(event: InputEvent) -> void:
+	if select_flip_age >= 0.0:
+		return
+	if select_back_slot >= 0:
+		_select_back_input(event)
+		return
 	if event is InputEventMouseMotion:
 		var moved := event as InputEventMouseMotion
 		var hover: int = _hud.kicker_slot_at(moved.position)
@@ -692,6 +750,25 @@ func _select_input(event: InputEvent) -> void:
 		_confirm_select()
 
 
+func _select_back_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT and _hud.go_hit(mouse.position):
+			press_select_go()
+		return
+	if not event is InputEventKey:
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_ESCAPE or Settings.pressed_event(event, "back"):
+		begin_select_flip(false)
+		refresh_view()
+		return
+	if Settings.pressed_event(event, "confirm"):
+		press_select_go()
+
+
 func _press_select_slot(slot: int) -> void:
 	if highlight != slot:
 		highlight = slot
@@ -709,17 +786,18 @@ func _click_select_card(slot: int) -> void:
 	var id := Kickers.id_for_slot(slot)
 	if id == "" or not Kickers.is_unlocked(id):
 		tad_picker_slot = -1
+		select_back_slot = -1
 		confirm_kicker()
 		return
 	if front.run_mode != "standard" or SaveData.tad_unlocked(id) < 1:
 		tad_picker_slot = -1
 		if previous == slot:
-			confirm_kicker()
-		else:
-			refresh_view()
+			begin_select_flip(true)
+		refresh_view()
 		return
 	if tad_picker_slot == slot and previous == slot:
-		confirm_kicker()
+		begin_select_flip(true)
+		refresh_view()
 		return
 	tad_picker_slot = slot
 	refresh_view()
@@ -729,14 +807,17 @@ func _confirm_select() -> void:
 	var id := Kickers.id_for_slot(highlight)
 	if id == "" or not Kickers.is_unlocked(id):
 		tad_picker_slot = -1
+		select_back_slot = -1
 		confirm_kicker()
 		return
 	if front.run_mode != "standard" or SaveData.tad_unlocked(id) < 1:
 		tad_picker_slot = -1
-		confirm_kicker()
+		begin_select_flip(true)
+		refresh_view()
 		return
 	if tad_picker_slot == highlight:
-		confirm_kicker()
+		begin_select_flip(true)
+		refresh_view()
 		return
 	tad_picker_slot = highlight
 	refresh_view()
@@ -1157,6 +1238,8 @@ func _process(delta: float) -> void:
 	if _taking_pictures:
 		return
 	front.tick(delta)
+	if selecting:
+		tick_select_flip(delta)
 	if front.screen == FrontEnd.Screen.TITLE or front.screen == FrontEnd.Screen.MAIN or front.screen == FrontEnd.Screen.OPTIONS or front.screen == FrontEnd.Screen.RECORDS or selecting:
 		refresh_view()
 		return

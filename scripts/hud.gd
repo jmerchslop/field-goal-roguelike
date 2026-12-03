@@ -1346,7 +1346,10 @@ var _card_busts := {}
 func layout_select_chrome() -> void:
 	kicker_rects = SelectCard.grid_rects()
 	clear_tad_picker()
-	if game == null or game.front == null or game.front.run_mode != "standard":
+	go_rect = Rect2()
+	if game == null or game.select_back_slot >= 0:
+		return
+	if game.front == null or game.front.run_mode != "standard":
 		return
 	var slot := int(game.tad_picker_slot)
 	if slot < 0 or slot != int(game.highlight) or slot >= kicker_rects.size():
@@ -1378,15 +1381,31 @@ func _draw_kicker_select() -> void:
 	var picked := int(game.highlight)
 	for i in kicker_rects.size():
 		var info: Dictionary = Kickers.ALL[i]
-		_draw_playing_card(kicker_rects[i], str(info["id"]), Kickers.is_unlocked(str(info["id"])), i == picked)
-	_draw_tad_picker()
-	_draw_kicker_rundown(picked)
-	var footer := "1 TO 8 HIGHLIGHT. SPACE OR CLICK AGAIN TO START."
-	if game.front != null and game.front.run_mode == "standard":
-		if int(game.tad_picker_slot) >= 0:
-			footer = "BRACKETS CHANGE TAD. SPACE OR CLICK AGAIN TO START. ESC BACKS OUT."
+		var card: Rect2 = kicker_rects[i]
+		var id := str(info["id"])
+		var unlocked := Kickers.is_unlocked(id)
+		if i == int(game.select_back_slot):
+			var progress: float = game.select_flip_progress()
+			var squeeze: float = absf(cos(progress * PI))
+			if squeeze > 0.02:
+				var center := card.get_center()
+				draw_set_transform(center, 0.0, Vector2(squeeze, 1.0))
+				var local := Rect2(card.position - center, card.size)
+				if progress >= 0.5:
+					_draw_skin_card(local, id, card)
+				else:
+					_draw_playing_card(local, id, unlocked, i == picked)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
-			footer = "1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK TAD. CLICK AGAIN TO START."
+			_draw_playing_card(card, id, unlocked, i == picked)
+	if int(game.select_back_slot) < 0:
+		_draw_tad_picker()
+	_draw_kicker_rundown(picked)
+	var footer := "1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK."
+	if game.select_back_showing():
+		footer = "GO STARTS THE RUN. ESC FLIPS BACK."
+	elif game.front != null and game.front.run_mode == "standard" and int(game.tad_picker_slot) >= 0 and int(game.select_back_slot) < 0:
+		footer = "BRACKETS CHANGE TAD. SPACE OR CLICK TO FLIP. ESC BACKS OUT."
 	_pg_centered(footer, 700.0, 13, Color(0.95, 0.92, 0.84))
 
 
@@ -1416,6 +1435,33 @@ func _pg_centered_in(rect: Rect2, text: String, size: int, color: Color, y_offse
 	var width := BitmapFonts.measure_px("ui", text, size)
 	var at := Vector2(rect.position.x + (rect.size.x - float(width)) * 0.5, rect.position.y + y_offset)
 	_pg(text, at, size, color)
+
+
+var go_rect := Rect2()
+
+
+func go_hit(point: Vector2) -> bool:
+	return go_rect.size.x > 1.0 and go_rect.has_point(point)
+
+
+func _draw_skin_card(rect: Rect2, id: String, screen_card: Rect2) -> void:
+	var shadow := rect.position + Vector2(7, 8)
+	_fill_round(Rect2(shadow, rect.size), rect.size.y * (9.0 / 134.0), Color(0.0, 0.0, 0.0, 0.72))
+	var window := _card_slice(rect, SelectCard.WIN_X, SelectCard.WIN_Y, SelectCard.WIN_W, SelectCard.WIN_H)
+	draw_rect(window, Color(0.03, 0.03, 0.035))
+	_draw_card_bust(id, window, true)
+	var frame := _card_frame(Vector2i(int(rect.size.x), int(rect.size.y)))
+	if frame != null:
+		draw_texture_rect(frame, rect, false)
+	var cream := Color(0.95, 0.92, 0.84)
+	var band := _card_slice(rect, 0.1, SelectCard.BAND_Y, 0.8, SelectCard.BAND_H)
+	_pg_block("DEFAULT", band, maxi(8, int(rect.size.y * 0.045)), cream)
+	var button := _card_slice(rect, 0.14, 0.74, 0.72, 0.14)
+	draw_rect(button, Color(0.95, 0.78, 0.28))
+	_pg_block("GO", button, maxi(10, int(rect.size.y * 0.055)), Color(0.08, 0.06, 0.04))
+	if absf(game.select_flip_progress() - 1.0) < 0.001:
+		var local_go := button.position - rect.position
+		go_rect = Rect2(screen_card.position + local_go, button.size)
 
 
 func _draw_playing_card(rect: Rect2, id: String, unlocked: bool, picked: bool) -> void:

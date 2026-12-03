@@ -101,9 +101,11 @@ static func glyph_safe(text: String) -> bool:
 static func every_line() -> PackedStringArray:
 	var lines := PackedStringArray()
 	lines.append("CHOOSE YOUR KICKER")
-	lines.append("1 TO 8 HIGHLIGHT. SPACE OR CLICK AGAIN TO START.")
-	lines.append("1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK TAD. CLICK AGAIN TO START.")
-	lines.append("BRACKETS CHANGE TAD. SPACE OR CLICK AGAIN TO START. ESC BACKS OUT.")
+	lines.append("1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK.")
+	lines.append("BRACKETS CHANGE TAD. SPACE OR CLICK TO FLIP. ESC BACKS OUT.")
+	lines.append("GO STARTS THE RUN. ESC FLIPS BACK.")
+	lines.append("DEFAULT")
+	lines.append("GO")
 	lines.append("TWO A DAYS")
 	lines.append("ALL BELOW ALSO APPLY")
 	for level in range(0, RunLogic.TAD_MAX + 1):

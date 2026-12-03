@@ -174,6 +174,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "pt37e2":
+		if not await _capture_pt37e2():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8532,6 +8538,23 @@ func _capture_pt37e1() -> bool:
 	board._apply_post_slide()
 	board.refresh_view()
 	return await _capture("pt3_7e1_tad5_moving_crew.png")
+
+
+func _capture_pt37e2() -> bool:
+	SaveData.kickers[Kickers.WALK_ON]["tad_unlocked"] = 5
+	SaveData.kickers[Kickers.WALK_ON]["tad_selected"] = 2
+	board.front.run_mode = "standard"
+	board.open_select()
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.tad_picker_slot = Kickers.slot_for(Kickers.WALK_ON)
+	board.refresh_view()
+	if not await _capture("pt3_7e2_front_picker.png"):
+		return false
+	board.select_back_slot = board.highlight
+	board.select_flip_age = -1.0
+	board.select_flip_to_back = true
+	board.refresh_view()
+	return await _capture("pt3_7e2_back_default_go.png")
 
 
 func _restore_pace2_save(had_file: bool, path: String, backup: PackedByteArray, had_willow: bool) -> void:
