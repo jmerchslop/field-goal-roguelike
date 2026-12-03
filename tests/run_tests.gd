@@ -113,6 +113,7 @@ func _run() -> void:
 	_check_amb1()
 	_check_amb2a()
 	_check_amb2b()
+	_check_pt32b()
 
 
 func _finish_live() -> void:
@@ -15333,6 +15334,58 @@ func _check_amb2b_live() -> void:
 	game.free()
 	records.file_path = "user://save.cfg"
 	records.load_file()
+
+
+func _offer_has(cards: Array, id: String) -> bool:
+	for card in cards:
+		if str(card.get("id", "")) == id:
+			return true
+	return false
+
+
+func _check_pt32b() -> void:
+	var bare := RunLogic.new()
+	bare.start_with_kicker(Kickers.WALK_ON)
+	bare.tad_level = 5
+	var bare_perks: Array = Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap)
+	check(not _offer_has(bare_perks, Loadout.SECOND_LOOK), "PT3-2B Standard TAD 5 does not offer Second Look")
+	bare.give(Loadout.SECOND_LOOK, 1)
+	var owned_perks: Array = Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap)
+	check(not _offer_has(owned_perks, Loadout.SECOND_LOOK) and bare._perk_rank(Loadout.SECOND_LOOK) == 1, "PT3-2B Standard TAD 5 does not offer a Second Look rank up")
+	bare.tad_level = 6
+	check(not _offer_has(Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B Standard TAD 6 does not offer Second Look")
+	bare.tad_level = 10
+	check(not _offer_has(Loadout.legal_perks(bare.loadout_state(), bare.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B Standard TAD 10 does not offer Second Look")
+	var low := RunLogic.new()
+	low.start_with_kicker(Kickers.WALK_ON)
+	low.tad_level = 4
+	check(_offer_has(Loadout.legal_perks(low.loadout_state(), low.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B Standard TAD 4 can still offer Second Look")
+	var endless := RunLogic.new()
+	endless.start_with_kicker(Kickers.WALK_ON)
+	endless.run_mode = "endless"
+	endless.tad_level = 10
+	check(_offer_has(Loadout.legal_perks(endless.loadout_state(), endless.attempt_cap), Loadout.SECOND_LOOK), "PT3-2B Endless can still offer Second Look")
+	var dealt := RunLogic.new()
+	dealt.start_with_kicker(Kickers.WALK_ON)
+	dealt.tad_level = 5
+	dealt.set_seed(5)
+	var saw_second := false
+	for _n in 24:
+		dealt.roll_offer()
+		if _offer_has(dealt.offer, Loadout.SECOND_LOOK):
+			saw_second = true
+	check(not saw_second and dealt.awaiting_offer, "PT3-2B a generated Standard TAD 5 offer has no Second Look")
+	var redraw_second := false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for _n in 24:
+		var redraw: Array = Loadout.draw_offer(dealt.loadout_state(), dealt.attempt_cap, rng, dealt.offer, dealt._curse_weight())
+		if _offer_has(redraw, Loadout.SECOND_LOOK):
+			redraw_second = true
+	var kept: Array = dealt.offer.duplicate(true)
+	check(not dealt.reroll_offer() and not redraw_second and not _offer_has(dealt.offer, Loadout.SECOND_LOOK) and dealt.offer.size() == kept.size(), "PT3-2B a Standard TAD 5 offer reroll has no Second Look")
+	check(_offer_has(Loadout.legal_equipment(dealt.loadout_state()), Loadout.SCOUT_LID), "PT3-2B Scout Lid is still offered at Standard TAD 5")
+	check(bare._perk_rank(Loadout.SECOND_LOOK) == 1 and bare.lived_effect_line(Loadout.SECOND_LOOK, 1).find("Off at TAD 5+") >= 0, "PT3-2B an owned Second Look stays on the belt and says Off at TAD 5+")
 
 
 func _check_pt32a() -> void:

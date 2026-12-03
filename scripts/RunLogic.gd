@@ -2375,6 +2375,7 @@ func loadout_state() -> Dictionary:
 		"curses_locked": curses_locked,
 		"banned_curses": banned_curses.duplicate(),
 		"run_mode": run_mode,
+		"tad_level": tad_level,
 		"gm_passes": gm_passes,
 		"gm_second_slots": gm_second_slots.duplicate(),
 		"gm_live": gm_live(),
