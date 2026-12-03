@@ -156,6 +156,7 @@ func _finish_live() -> void:
 	_check_pt33d()
 	_check_pt33e()
 	_check_pt35a()
+	_check_pt35b()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15754,6 +15755,53 @@ func _check_pt35a() -> void:
 	game._on_kick_launched()
 	check(not game.cam_started, "PT3-5A BALL CAM OFF does not run the ball cam")
 	options.ball_cam = kept_cam
+	game.free()
+
+
+func _pt35b_trail_length(game) -> float:
+	var total := 0.0
+	var count := int(game.trail_count())
+	for index in range(1, count):
+		var a: Vector3 = game.trail_point(index - 1)
+		var b: Vector3 = game.trail_point(index)
+		total += a.distance_to(b)
+	return total
+
+
+func _check_pt35b() -> void:
+	var hud := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	check(hud.find("func _draw_laser") >= 0 and hud.find("path_percent") >= 0 and near(KickLogic.path_percent_for_rank(4), 40.0) and near(KickLogic.path_percent_for_rank(6), 70.0), "PT3-5B Wind Visor preview is unchanged")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.load_current_kick()
+	game.lock_shown_flight(100.0)
+	var tee: Vector3 = game._ball_position()
+	game.fly_and_sample(1.0)
+	var length := _pt35b_trail_length(game)
+	var ball: Vector3 = game._ball_position()
+	var oldest: Vector3 = game.trail_point(0)
+	check(length <= game.TRAIL_LENGTH_YARDS + 0.05, "PT3-5B the stored trail is at most 8 yards")
+	check(game.trail_head().distance_to(ball) < 0.6, "PT3-5B the newest trail point stays on the ball")
+	check(length > 7.0 and oldest.distance_to(tee) > 8.0, "PT3-5B the old end is about 8 yards back, not at the tee")
+	var head: Color = game.trail_head_color()
+	var tail: Color = game._trail_vertex_color(0.0)
+	check(near(head.a, 0.96, 0.02) and near(tail.a, 0.0, 0.02), "PT3-5B the tail is bright at the ball and gone at the old end")
+	game.run.special_kicks[game.run.kick_number] = SpecialKicks.ON_FIRE
+	game._rebuild_trail()
+	var fire: Color = game._trail_vertex_color(0.0)
+	check(fire.r > 0.7 and fire.g < 0.25, "PT3-5B ON FIRE still colors the short tail")
+	game.run.special_kicks[game.run.kick_number] = ""
+	game._rebuild_trail()
+	game.run.awaiting_offer = true
+	game.tick_trail(game.TRAIL_FADE_SEC)
+	check(game.trail_alpha() <= 0.02, "PT3-5B the offer fade still clears the trail over 0.55 seconds")
 	game.free()
 
 

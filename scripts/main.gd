@@ -260,6 +260,7 @@ const CONE_MOUTH_YARDS := 0.12
 const CONE_NEAR_HALF := 0.16
 const TRAIL_POINT_CAP := 80
 const TRAIL_FADE_SEC := 0.55
+const TRAIL_LENGTH_YARDS := 8.0
 const TRAIL_WORLD_HALF := 0.028
 const TRAIL_MIN_PIXELS := 3.2
 # Visual only. Jordan can tune these without touching the kick.
@@ -5101,7 +5102,37 @@ func _sample_trail() -> void:
 				_thin_trail()
 		else:
 			_trail_points[_trail_points.size() - 1] = spot
+	_trim_trail()
 	_rebuild_trail()
+
+
+func _trim_trail() -> void:
+	var count := _trail_points.size()
+	if count < 2:
+		return
+	var kept := PackedVector3Array()
+	kept.append(_trail_points[count - 1])
+	var walked := 0.0
+	var index := count - 1
+	while index > 0 and walked < TRAIL_LENGTH_YARDS - 0.0001:
+		var here: Vector3 = _trail_points[index]
+		var older: Vector3 = _trail_points[index - 1]
+		var seg := here.distance_to(older)
+		var remain := TRAIL_LENGTH_YARDS - walked
+		if seg <= remain + 0.0001:
+			kept.append(older)
+			walked += seg
+			index -= 1
+		else:
+			if seg > 0.0001:
+				kept.append(here.lerp(older, remain / seg))
+			break
+	var ordered := PackedVector3Array()
+	var back := kept.size() - 1
+	while back >= 0:
+		ordered.append(kept[back])
+		back -= 1
+	_trail_points = ordered
 
 
 func _thin_trail() -> void:
@@ -5182,7 +5213,7 @@ func _trail_side(span: Vector3) -> Vector3:
 
 
 func _trail_vertex_color(along: float) -> Color:
-	var fade := lerpf(0.62, 0.96, along)
+	var fade := lerpf(0.0, 0.96, along)
 	var color := TRAIL_COLOR
 	if run.on_fire():
 		var mid := Color(1.0, 0.45, 0.05, 1.0)
