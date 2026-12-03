@@ -21,6 +21,8 @@ func _draw() -> void:
 		return
 	if front != null and front.screen == FrontEnd.Screen.OPTIONS:
 		_draw_options(front)
+		if game.help_open:
+			_draw_help_book()
 		return
 	if game.showing_records or (front != null and front.screen == FrontEnd.Screen.RECORDS):
 		_draw_records()
@@ -3500,6 +3502,7 @@ func _draw_options(front: FrontEnd) -> void:
 		var number_screen := MenuLayout.screen_rect(number, window, image)
 		draw_rect(number_screen, panel)
 		_text_in_rect(str(value), number_screen, 18, Color(0.98, 0.84, 0.22))
+	_draw_options_help_button(window, image)
 	for row_index in Settings.ACTION_ROWS.size():
 		var row: Dictionary = Settings.ACTION_ROWS[row_index]
 		var plate := MenuLayout.bind_rect(int(row["column"]), int(row["row"]))
@@ -3561,6 +3564,21 @@ func _menu_label_rect(index: int) -> Rect2:
 	return Rect2(88, 590, 215, 64)
 
 
+func _draw_options_help_button(window: Vector2, image: Vector2) -> void:
+	var box := MenuLayout.screen_rect(MenuLayout.HOW_TO_PLAY_BUTTON, window, image)
+	draw_rect(box, Color(0.16, 0.16, 0.18))
+	var lip := MenuLayout.HOW_TO_PLAY_BUTTON
+	lip.size.y = 3.0
+	draw_rect(MenuLayout.screen_rect(lip, window, image), Color(0.78, 0.79, 0.82))
+	var label := FrontEnd.HOW_TO_PLAY_WORD
+	var size := 16
+	while size > 10 and BitmapFonts.measure_px("ui", label, size) > int(box.size.x) - 16:
+		size -= 1
+	var width := BitmapFonts.measure_px("ui", label, size)
+	var at := Vector2(box.position.x + (box.size.x - float(width)) * 0.5, box.position.y + (box.size.y - float(size)) * 0.5)
+	BitmapFonts.paint_px(self, "ui", label, at, size, Color(1, 1, 1))
+
+
 func _draw_selected_option_plate(front: FrontEnd, window: Vector2, image: Vector2) -> void:
 	# The selected Options plate gets the same white outline and no extra fill.
 	_draw_round_outline(_focus_pixel_rect(front), window, image)
@@ -3585,9 +3603,13 @@ func _focus_pixel_rect(front: FrontEnd) -> Rect2:
 	if index < 4 + Settings.ACTION_ROWS.size():
 		var row: Dictionary = Settings.ACTION_ROWS[index - 4]
 		return MenuLayout.bind_rect(int(row["column"]), int(row["row"]))
-	if index == front.focus_count() - 2:
+	if index == front.focus_index("reset"):
 		return MenuLayout.RESET_BUTTON
-	return MenuLayout.BACK_BUTTON
+	if index == front.focus_index("back"):
+		return MenuLayout.BACK_BUTTON
+	if index == front.focus_index("help"):
+		return MenuLayout.HOW_TO_PLAY_BUTTON
+	return MenuLayout.HOW_TO_PLAY_BUTTON
 
 
 func _text_in_rect(text: String, rect: Rect2, size: int, color: Color) -> void:

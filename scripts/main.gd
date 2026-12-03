@@ -2017,7 +2017,10 @@ func _open_help() -> void:
 
 func _close_help() -> void:
 	help_open = false
-	pause_index = 1
+	if front.screen == FrontEnd.Screen.OPTIONS:
+		front.focus = front.focus_index("help")
+	else:
+		pause_index = 1
 	refresh_view()
 
 
@@ -2118,6 +2121,9 @@ func _return_to_main_menu() -> void:
 
 func _front_input(event: InputEvent) -> bool:
 	var mode := front.screen
+	if mode == FrontEnd.Screen.OPTIONS and help_open:
+		_help_input(event)
+		return true
 	if mode != FrontEnd.Screen.TITLE and mode != FrontEnd.Screen.MAIN and mode != FrontEnd.Screen.OPTIONS and mode != FrontEnd.Screen.RECORDS:
 		return false
 	if mode == FrontEnd.Screen.MAIN and front.gate != "":
@@ -2267,7 +2273,9 @@ func _options_key(event: InputEvent, key: InputEventKey) -> bool:
 		_cue("options")
 	elif Settings.pressed_event(event, "confirm") or key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		var result := front.activate_focus()
-		if result == "rebind" or result == "reset" or result == "back" or result == "toggle":
+		if result == "help":
+			_open_help()
+		if result == "rebind" or result == "reset" or result == "back" or result == "toggle" or result == "help":
 			_cue("options")
 	refresh_view()
 	return true
@@ -2300,6 +2308,9 @@ func _options_click(point: Vector2) -> void:
 	elif kind == "back":
 		front.back_options()
 		_cue("options")
+	elif kind == "help":
+		_open_help()
+		_cue("options")
 
 
 func _drag_slider(point: Vector2) -> void:
@@ -2326,9 +2337,11 @@ func _options_index_at(point: Vector2) -> int:
 		if MenuLayout.contains_norm(MenuLayout.bind_rect(int(row["column"]), int(row["row"])), norm):
 			return 4 + index
 	if MenuLayout.contains_norm(MenuLayout.RESET_BUTTON, norm):
-		return front.focus_count() - 2
+		return front.focus_index("reset")
 	if MenuLayout.contains_norm(MenuLayout.BACK_BUTTON, norm):
-		return front.focus_count() - 1
+		return front.focus_index("back")
+	if MenuLayout.contains_norm(MenuLayout.HOW_TO_PLAY_BUTTON, norm):
+		return front.focus_index("help")
 	return -1
 
 

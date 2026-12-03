@@ -129,7 +129,18 @@ func back_options() -> void:
 
 
 func focus_count() -> int:
-	return 4 + _rows().size() + 2
+	return 4 + _rows().size() + 3
+
+
+func focus_index(kind: String) -> int:
+	var base := 4 + _rows().size()
+	if kind == "reset":
+		return base
+	if kind == "back":
+		return base + 1
+	if kind == "help":
+		return base + 2
+	return -1
 
 
 func focus_kind(index: int) -> String:
@@ -139,9 +150,13 @@ func focus_kind(index: int) -> String:
 		return "toggle"
 	if index < 4 + _rows().size():
 		return "bind"
-	if index == focus_count() - 2:
+	if index == focus_index("reset"):
 		return "reset"
-	return "back"
+	if index == focus_index("back"):
+		return "back"
+	if index == focus_index("help"):
+		return "help"
+	return ""
 
 
 func slider_id(index: int) -> String:
@@ -236,6 +251,8 @@ func activate_focus() -> String:
 	if kind == "back":
 		back_options()
 		return "back"
+	if kind == "help":
+		return "help"
 	return kind
 
 
@@ -247,9 +264,13 @@ func _focus_point(index: int) -> Vector2:
 	if index < 4 + _rows().size():
 		var row: Dictionary = _rows()[index - 4]
 		return MenuLayout.bind_rect(int(row["column"]), int(row["row"])).get_center()
-	if index == focus_count() - 2:
+	if index == focus_index("reset"):
 		return MenuLayout.RESET_BUTTON.get_center()
-	return MenuLayout.BACK_BUTTON.get_center()
+	if index == focus_index("back"):
+		return MenuLayout.BACK_BUTTON.get_center()
+	if index == focus_index("help"):
+		return MenuLayout.HOW_TO_PLAY_BUTTON.get_center()
+	return MenuLayout.HOW_TO_PLAY_BUTTON.get_center()
 
 
 func _records():

@@ -30,6 +30,7 @@ const SLIDER_NUMBERS: Array[Rect2] = [
 const BALL_CAM := Rect2(78, 516, 360, 40)
 const RESET_BUTTON := Rect2(330, 590, 300, 56)
 const BACK_BUTTON := Rect2(650, 590, 300, 56)
+const HOW_TO_PLAY_BUTTON := Rect2(490, 658, 300, 52)
 
 const BIND_LEFT := Rect2(500, 186, 352, 28)
 const BIND_RIGHT := Rect2(868, 186, 340, 28)

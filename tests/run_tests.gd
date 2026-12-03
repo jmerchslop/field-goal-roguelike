@@ -152,6 +152,7 @@ func _finish_live() -> void:
 	_check_amb2a_live()
 	_check_amb2b_live()
 	_check_pt32a()
+	_check_pt33c()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15497,6 +15498,58 @@ func _check_pt33b() -> void:
 	var at_11 := float(gang.stats.range_bonus)
 	check(near(base_range - base_range, 0.0) and near(at_3, base_range + 3.0) and near(at_10, base_range + 10.0) and near(at_11, base_range + 10.0), "PT3-3B Chain Gang still adds 0, 3, 10, and 10 yards to MAX")
 	hud.free()
+
+
+func _check_pt33c() -> void:
+	var button := MenuLayout.HOW_TO_PLAY_BUTTON
+	check(button == Rect2(490, 658, 300, 52), "PT3-3C HOW TO PLAY sits at Rect2(490, 658, 300, 52)")
+	check(not button.intersects(MenuLayout.RESET_BUTTON) and not button.intersects(MenuLayout.BACK_BUTTON), "PT3-3C HOW TO PLAY does not cover Reset or Back")
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	var front: FrontEnd = game.front
+	var reset_at := front.focus_index("reset")
+	var back_at := front.focus_index("back")
+	var help_at := front.focus_index("help")
+	check(front.focus_kind(reset_at) == "reset" and front.focus_kind(back_at) == "back" and front.focus_kind(help_at) == "help", "PT3-3C Reset, Back, and HOW TO PLAY keep their own focus kinds")
+	front.focus = help_at
+	check(game._hud._focus_pixel_rect(front) == button, "PT3-3C the HOW TO PLAY focus uses that rect")
+	front.focus = reset_at
+	check(game._hud._focus_pixel_rect(front) == MenuLayout.RESET_BUTTON, "PT3-3C Reset is still the reset button")
+	front.focus = back_at
+	check(game._hud._focus_pixel_rect(front) == MenuLayout.BACK_BUTTON, "PT3-3C Back is still the back button")
+	front.focus = reset_at
+	front.move_focus(Vector2(0, 1))
+	var from_reset := front.focus_kind(front.focus) == "help"
+	front.focus = back_at
+	front.move_focus(Vector2(0, 1))
+	var from_back := front.focus_kind(front.focus) == "help"
+	front.focus = help_at
+	front.move_focus(Vector2(0, -1))
+	var upward := front.focus_kind(front.focus)
+	check(from_reset and from_back and (upward == "reset" or upward == "back"), "PT3-3C down reaches HOW TO PLAY and up returns to Reset or Back")
+	front.screen = FrontEnd.Screen.OPTIONS
+	front.focus = help_at
+	game.paused = false
+	game.help_open = false
+	game.pause_index = 0
+	game._front_input(_key_event(KEY_SPACE))
+	check(game.help_open and game.help_page == 0 and not game.paused and front.screen == FrontEnd.Screen.OPTIONS, "PT3-3C HOW TO PLAY on Options opens the book on page 1")
+	game._front_input(_key_event(KEY_ESCAPE))
+	check(not game.help_open and front.screen == FrontEnd.Screen.OPTIONS and front.focus == help_at and game.pause_index == 0, "PT3-3C closing the book stays on Options with HOW TO PLAY selected")
+	game._front_input(_key_event(KEY_ESCAPE))
+	check(front.screen == FrontEnd.Screen.MAIN and not game.help_open, "PT3-3C Esc on Options returns to the main menu")
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.paused = true
+	game.pause_index = 1
+	game.help_open = false
+	game._pause_input(_key_event(KEY_SPACE))
+	check(game.help_open and game.help_page == 0 and game.paused, "PT3-3C pause HOW TO PLAY still opens the book")
+	game._pause_input(_key_event(KEY_ESCAPE))
+	check(not game.help_open and game.paused and game.pause_index == 1 and game.front.screen == FrontEnd.Screen.PLAY, "PT3-3C closing the pause book returns to HOW TO PLAY")
+	game.free()
 
 
 func _check_pt32a() -> void:
