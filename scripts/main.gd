@@ -149,6 +149,7 @@ const STAND_X := 27.45
 const STAND_HEIGHT := 14.0
 const STAND_TILE := 28.0
 const STAND_BOWL_Z := -2.4
+const STAND_TIER_STEP := 3.0
 # Lamp underside sits on the 14-yard roof. Empty canvas padding is not steel.
 const LIGHT_SIDE_PIXEL := 14.0 / 569.0
 const LIGHT_END_PIXEL := 14.0 / 370.0
@@ -2892,7 +2893,7 @@ func _frame_sky(rig: Dictionary) -> void:
 	var ahead := look - cam
 	var look_elev := atan2(ahead.y, Vector2(ahead.x, ahead.z).length())
 	var top_elev := look_elev + deg_to_rad(float(rig["fov"])) * 0.5
-	var roof := Vector3(0.0, STAND_HEIGHT, STAND_BOWL_Z) - cam
+	var roof := Vector3(0.0, STAND_HEIGHT, STAND_BOWL_Z - 2.0 * STAND_TIER_STEP) - cam
 	var roof_elev := atan2(roof.y, Vector2(roof.x, roof.z).length())
 	# Pale horizon just above the far stand roof. Deep blue at the top of the frame.
 	var horizon := roof_elev - 0.015
@@ -3225,8 +3226,8 @@ func floodlight_plan(span: float) -> Dictionary:
 		"right_z": right_z,
 		"left_kind": left_kind,
 		"right_kind": right_kind,
-		"end_z": STAND_BOWL_Z - LIGHT_END_BACK,
-		"side_x": STAND_X + LIGHT_SIDE_OUT,
+		"end_z": STAND_BOWL_Z - LIGHT_END_BACK - 2.0 * STAND_TIER_STEP,
+		"side_x": STAND_X + LIGHT_SIDE_OUT + 2.0 * STAND_TIER_STEP,
 		"count": left_z.size() + right_z.size() + 1,
 	}
 
@@ -3301,7 +3302,7 @@ func _layout_stands(span: float) -> void:
 	_stand_mats.clear()
 	var rig := camera_rig(span, 0.0)
 	var near_z: float = float(rig["position"].z) + 18.0
-	var far_z := STAND_BOWL_Z
+	var far_z := STAND_BOWL_Z - 2.0 * STAND_TIER_STEP
 	stand_bounds = {
 		"min_z": far_z,
 		"max_z": near_z,
@@ -3317,22 +3318,55 @@ func _layout_stands(span: float) -> void:
 	_pulse_floodlights()
 
 
+func _stand_tiers() -> Array:
+	var upper_row := 183.0 / 512.0
+	var middle_row := 305.0 / 512.0
+	var upper_y := STAND_HEIGHT * (1.0 - upper_row)
+	var middle_y := STAND_HEIGHT * (1.0 - middle_row)
+	return [
+		{"step": 0.0, "y0": 0.0, "y1": middle_y, "v_top": middle_row, "v_bottom": 1.0},
+		{"step": STAND_TIER_STEP, "y0": middle_y, "y1": upper_y, "v_top": upper_row, "v_bottom": middle_row},
+		{"step": STAND_TIER_STEP * 2.0, "y0": upper_y, "y1": STAND_HEIGHT, "v_top": 0.0, "v_bottom": upper_row},
+	]
+
+
 func _paint_stand(wall: MeshInstance3D, fixed: float, start: float, finish: float, pattern: Array[int], along_z: bool) -> void:
 	var buckets: Array = [[], [], []]
-	var cursor := start
-	var index := 0
-	var span := finish - start
-	if span < 0.0:
-		cursor = finish
-		span = -span
-	var origin := cursor
-	while cursor < origin + span - 0.01:
-		var nxt := minf(cursor + STAND_TILE, origin + span)
-		var piece := nxt - cursor
-		var which: int = pattern[index % pattern.size()]
-		buckets[which].append({"at": cursor, "length": piece, "u": piece / STAND_TILE})
-		cursor = nxt
-		index += 1
+	var near_end := maxf(start, finish)
+	for tier in _stand_tiers():
+		var step: float = float(tier["step"])
+		var seg_start: float
+		var seg_finish: float
+		if along_z:
+			seg_start = STAND_BOWL_Z - step
+			seg_finish = near_end
+		else:
+			var extent := maxf(absf(start), absf(finish)) + step
+			seg_start = -extent
+			seg_finish = extent
+		var cursor := seg_start
+		var index := 0
+		var span := seg_finish - seg_start
+		if span < 0.0:
+			cursor = seg_finish
+			span = -span
+		var origin := cursor
+		while cursor < origin + span - 0.01:
+			var nxt := minf(cursor + STAND_TILE, origin + span)
+			var piece := nxt - cursor
+			var which: int = pattern[index % pattern.size()]
+			buckets[which].append({
+				"at": cursor,
+				"length": piece,
+				"u": piece / STAND_TILE,
+				"step": step,
+				"y0": float(tier["y0"]),
+				"y1": float(tier["y1"]),
+				"v_top": float(tier["v_top"]),
+				"v_bottom": float(tier["v_bottom"]),
+			})
+			cursor = nxt
+			index += 1
 	var mesh := ArrayMesh.new()
 	var surface := 0
 	for variant in 3:
@@ -3345,22 +3379,32 @@ func _paint_stand(wall: MeshInstance3D, fixed: float, start: float, finish: floa
 			var at: float = float(tile["at"])
 			var length: float = float(tile["length"])
 			var u: float = float(tile["u"])
+			var y0: float = float(tile["y0"])
+			var y1: float = float(tile["y1"])
+			var v_top: float = float(tile["v_top"])
+			var v_bottom: float = float(tile["v_bottom"])
+			var step: float = float(tile["step"])
 			if along_z:
 				var inward := 1.0 if fixed < 0.0 else -1.0
-				_add_stand_quad(tool, Vector3(fixed, 0.0, at), Vector3(0, 0, 1), Vector3(inward, 0, 0), length, u)
+				var outward := -1.0 if fixed < 0.0 else 1.0
+				_add_stand_quad(tool, Vector3(fixed + outward * step, 0.0, at), Vector3(0, 0, 1), Vector3(inward, 0, 0), length, u, y0, y1, v_bottom, v_top)
 			else:
-				_add_stand_quad(tool, Vector3(at, 0.0, STAND_BOWL_Z), Vector3(1, 0, 0), Vector3(0, 0, 1), length, u)
+				_add_stand_quad(tool, Vector3(at, 0.0, STAND_BOWL_Z - step), Vector3(1, 0, 0), Vector3(0, 0, 1), length, u, y0, y1, v_bottom, v_top)
 		tool.commit(mesh)
 		mesh.surface_set_material(surface, _stand_material(variant))
 		surface += 1
 	wall.mesh = mesh
 
 
-func _add_stand_quad(tool: SurfaceTool, origin: Vector3, axis: Vector3, normal: Vector3, length: float, u_span: float) -> void:
+func _add_stand_quad(tool: SurfaceTool, origin: Vector3, axis: Vector3, normal: Vector3, length: float, u_span: float, y0: float, y1: float, v_bottom: float, v_top: float) -> void:
 	var end := origin + axis * length
-	var top := Vector3.UP * STAND_HEIGHT
-	var points := [origin, end, end + top, origin + top]
-	var uvs := [Vector2(0, 1), Vector2(u_span, 1), Vector2(u_span, 0), Vector2(0, 0)]
+	var points := [
+		origin + Vector3(0, y0, 0),
+		end + Vector3(0, y0, 0),
+		end + Vector3(0, y1, 0),
+		origin + Vector3(0, y1, 0),
+	]
+	var uvs := [Vector2(0, v_bottom), Vector2(u_span, v_bottom), Vector2(u_span, v_top), Vector2(0, v_top)]
 	for index in [0, 1, 2, 0, 2, 3]:
 		tool.set_normal(normal)
 		tool.set_uv(uvs[index])
@@ -3624,7 +3668,7 @@ func _place_inner_ring() -> void:
 func lights_roof_y() -> float:
 	if _camera == null:
 		return 150.0
-	var roof := Vector3(0.0, STAND_HEIGHT, STAND_BOWL_Z)
+	var roof := Vector3(0.0, STAND_HEIGHT, STAND_BOWL_Z - 2.0 * STAND_TIER_STEP)
 	if _camera.is_position_behind(roof):
 		return 150.0
 	return _camera.unproject_position(roof).y

@@ -113,7 +113,7 @@ static func elevation_deg(cam_pos: Vector3, look: Vector3, fov_deg: float, band:
 	var ahead := look - cam_pos
 	var look_elev := rad_to_deg(atan2(ahead.y, Vector2(ahead.x, ahead.z).length()))
 	var top_elev := look_elev + fov_deg * 0.5
-	var roof := Vector3(0.0, board.STAND_HEIGHT, board.STAND_BOWL_Z) - cam_pos
+	var roof := Vector3(0.0, board.STAND_HEIGHT, board.STAND_BOWL_Z - 2.0 * board.STAND_TIER_STEP) - cam_pos
 	var roof_elev := rad_to_deg(atan2(roof.y, Vector2(roof.x, roof.z).length()))
 	return roof_elev + band * (top_elev - roof_elev)
 

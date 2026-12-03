@@ -158,6 +158,7 @@ func _finish_live() -> void:
 	_check_pt35a()
 	_check_pt35b()
 	_check_pt35c()
+	_check_pt35d()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -15875,6 +15876,81 @@ func _check_pt35c() -> void:
 	game.logic.flight_duration = 2.0
 	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0), "PT3-5C the ball cam still starts on the ball's right")
 	options.ball_cam = kept_cam
+	game.free()
+
+
+func _pt35d_wall(game, node_name: String) -> Dictionary:
+	var wall: MeshInstance3D = game._stands.get_node(node_name)
+	var mesh := wall.mesh as ArrayMesh
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	var ys := PackedFloat32Array()
+	var vs := PackedFloat32Array()
+	for surface in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		for index in verts.size():
+			xs.append(verts[index].x)
+			ys.append(verts[index].y)
+			zs.append(verts[index].z)
+			vs.append(uvs[index].y)
+	return {"x": xs, "y": ys, "z": zs, "v": vs}
+
+
+func _pt35d_has(values: PackedFloat32Array, wanted: float) -> bool:
+	for value in values:
+		if absf(value - wanted) <= 0.02:
+			return true
+	return false
+
+
+func _check_pt35d() -> void:
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game._ensure_field(200.0)
+	var left: Dictionary = _pt35d_wall(game, "Left")
+	var right: Dictionary = _pt35d_wall(game, "Right")
+	var bowl: Dictionary = _pt35d_wall(game, "Bowl")
+	var step: float = game.STAND_TIER_STEP
+	check(_pt35d_has(left["x"], -game.STAND_X) and _pt35d_has(right["x"], game.STAND_X) and _pt35d_has(bowl["z"], game.STAND_BOWL_Z), "PT3-5D the lower deck stays beside the grass")
+	check(_pt35d_has(left["x"], -(game.STAND_X + step)) and _pt35d_has(right["x"], game.STAND_X + step) and _pt35d_has(bowl["z"], game.STAND_BOWL_Z - step), "PT3-5D the middle deck steps 3 yards out")
+	check(_pt35d_has(left["x"], -(game.STAND_X + 2.0 * step)) and _pt35d_has(right["x"], game.STAND_X + 2.0 * step) and _pt35d_has(bowl["z"], game.STAND_BOWL_Z - 2.0 * step), "PT3-5D the upper deck steps 6 yards out")
+	var upper_v := 183.0 / 512.0
+	var middle_v := 305.0 / 512.0
+	var uv_ok := _pt35d_has(left["v"], 0.0) and _pt35d_has(left["v"], upper_v) and _pt35d_has(left["v"], middle_v) and _pt35d_has(left["v"], 1.0)
+	uv_ok = uv_ok and _pt35d_has(bowl["v"], 0.0) and _pt35d_has(bowl["v"], upper_v) and _pt35d_has(bowl["v"], middle_v) and _pt35d_has(bowl["v"], 1.0)
+	check(uv_ok, "PT3-5D each deck uses its image rows")
+	var upper_z: float = game.STAND_BOWL_Z - 2.0 * step
+	var middle_z: float = game.STAND_BOWL_Z - step
+	var upper_x: float = game.STAND_X + 2.0 * step
+	var middle_x: float = game.STAND_X + step
+	check(_pt35d_has(left["z"], upper_z) and _pt35d_has(right["z"], upper_z) and _pt35d_has(bowl["x"], upper_x) and _pt35d_has(bowl["x"], -upper_x), "PT3-5D the upper side walls meet the upper bowl")
+	check(_pt35d_has(left["z"], middle_z) and _pt35d_has(right["z"], middle_z) and _pt35d_has(bowl["x"], middle_x) and _pt35d_has(bowl["x"], -middle_x), "PT3-5D the middle side walls meet the middle bowl")
+	var plan: Dictionary = game.floodlight_plan(200.0)
+	var side_was: float = game.STAND_X + game.LIGHT_SIDE_OUT
+	var end_was: float = game.STAND_BOWL_Z - game.LIGHT_END_BACK
+	check(near(float(plan["side_x"]), side_was + 6.0) and near(float(plan["end_z"]), end_was - 6.0), "PT3-5D the floodlights move back with the outer deck")
+	game._ensure_field(35.0)
+	var size_ok := true
+	for child in game._floods.get_children():
+		var sprite := child as Sprite3D
+		if sprite == null:
+			continue
+		var wanted: float = game.LIGHT_END_PIXEL if sprite.name == "EndBank" else game.LIGHT_SIDE_PIXEL
+		if not is_equal_approx(sprite.pixel_size, wanted):
+			size_ok = false
+	check(size_ok, "PT3-5D the light sprites keep their size")
+	check(game._stands.get_child_count() < 20, "PT3-5D the stands stay under 20 nodes")
+	check(str(game._STAND_LEFT) == "[0, 2, 1]" and str(game._STAND_RIGHT) == "[1, 0, 2]" and str(game._STAND_BOWL) == "[0, 1, 2]", "PT3-5D the A/B/C pattern along each wall is unchanged")
+	game.logic.flight_duration = 2.0
+	game.logic.flight_elapsed = 0.0
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0), "PT3-5D the orbit and the 8 yard trail are still in")
 	game.free()
 
 
