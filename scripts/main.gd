@@ -32,7 +32,9 @@ var _posts_judged := false
 var _bridge_time := 0.0
 var _bridge_judged := false
 var _bridge_hold := -1.0
-const DRAW_BRIDGE_COLOR := Color(0.45, 0.43, 0.40)
+const DRAW_BRIDGE_WALL := "res://art/field/draw_bridge_wall.png"
+const DRAW_BRIDGE_SIDE := Color(113.0 / 255.0, 109.0 / 255.0, 102.0 / 255.0)
+const DRAW_BRIDGE_FIELD_Y := 0.03
 const TUNNEL_CLEAR_MARGIN_PX := 36.0
 const TUNNEL_EDGE_ALPHA := 0.32
 var pause_index := 0
@@ -69,6 +71,7 @@ var _power_press_queued := false
 
 var _world: Node3D
 var _camera: Camera3D
+var _shot_cam_hold := false
 var _ball: Sprite3D
 var _tee: MeshInstance3D
 var _arrow: MeshInstance3D
@@ -1905,7 +1908,7 @@ func tick_draw_bridge(before: float, after: float, delta: float) -> void:
 		if _bridge != null:
 			_bridge.visible = false
 		return
-	if _twist_blocked():
+	if _twist_blocked() or _shot_cam_hold:
 		_pose_bridge()
 		return
 	var phase := logic.phase
@@ -1955,12 +1958,26 @@ func _pose_bridge() -> void:
 	if half <= 0.0:
 		half = run.post_half_gap()
 	var mesh := _bridge.mesh as BoxMesh
-	mesh.size = Vector3(2.0 * (half + KickConstants.DOINK_BAND_YARDS), top, RunLogic.DRAW_BRIDGE_DEPTH)
+	var height := RunLogic.DRAW_BRIDGE_HEIGHT
+	mesh.size = Vector3(2.0 * (half + KickConstants.DOINK_BAND_YARDS), height, RunLogic.DRAW_BRIDGE_DEPTH)
 	var center := 0.0
 	if _post_l != null and _post_r != null:
 		center = (_post_l.position.x + _post_r.position.x) * 0.5
-	_bridge.position = Vector3(center, top * 0.5, RunLogic.DRAW_BRIDGE_FRONT_YARDS)
+	# The painting stays 16 yards tall. Its top sits on draw_bridge_top, so the rest sinks under the field.
+	_bridge.position = Vector3(center, top - height * 0.5, RunLogic.DRAW_BRIDGE_FRONT_YARDS)
 	_bridge.visible = true
+
+
+func _bridge_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back;\nuniform sampler2D wall_tex : source_color, filter_nearest, repeat_disable;\nuniform vec3 side_stone = vec3(0.443137, 0.427451, 0.400000);\nuniform float field_y = 0.03;\nvarying vec3 obj_normal;\nvarying float world_y;\nvoid vertex() {\n\tobj_normal = NORMAL;\n\tworld_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;\n}\nvoid fragment() {\n\tif (world_y < field_y) {\n\t\tdiscard;\n\t}\n\tvec3 n = normalize(obj_normal);\n\tif (abs(n.z) > 0.5) {\n\t\tvec2 uv = UV;\n\t\tif (n.z < 0.0) {\n\t\t\tuv.x = 1.0 - uv.x;\n\t\t}\n\t\tvec4 tex = texture(wall_tex, uv);\n\t\tif (tex.a < 0.5) {\n\t\t\tdiscard;\n\t\t}\n\t\tALBEDO = tex.rgb;\n\t} else {\n\t\tif (n.y > 0.5) {\n\t\t\tvec4 cap = texture(wall_tex, vec2(UV.x, 0.98));\n\t\t\tif (cap.a < 0.5) {\n\t\t\t\tdiscard;\n\t\t\t}\n\t\t}\n\t\tALBEDO = side_stone;\n\t}\n}\n"
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	var tex := load(DRAW_BRIDGE_WALL) as Texture2D
+	mat.set_shader_parameter("wall_tex", tex)
+	mat.set_shader_parameter("side_stone", Vector3(DRAW_BRIDGE_SIDE.r, DRAW_BRIDGE_SIDE.g, DRAW_BRIDGE_SIDE.b))
+	mat.set_shader_parameter("field_y", DRAW_BRIDGE_FIELD_Y)
+	return mat
 
 
 func tick_moving_posts(before: float, after: float, delta: float) -> void:
@@ -3705,8 +3722,9 @@ func _build_uprights() -> void:
 	_crossbar = _pole(Vector3(1.0, 0.16, 0.16), Vector3(0, crossbar_y, 0), yellow)
 	_goal_stem = _pole(Vector3(0.2, crossbar_y, 0.2), Vector3(0, crossbar_y * 0.5, 0), yellow)
 	_fit_posts(KickConstants.POST_SEPARATION_YARDS)
-	_bridge = _pole(Vector3(1.0, 1.0, RunLogic.DRAW_BRIDGE_DEPTH), Vector3(0.0, -1.0, RunLogic.DRAW_BRIDGE_FRONT_YARDS), DRAW_BRIDGE_COLOR)
+	_bridge = _pole(Vector3(1.0, RunLogic.DRAW_BRIDGE_HEIGHT, RunLogic.DRAW_BRIDGE_DEPTH), Vector3(0.0, -1.0, RunLogic.DRAW_BRIDGE_FRONT_YARDS), DRAW_BRIDGE_SIDE)
 	_bridge.name = "DrawBridge"
+	_bridge.material_override = _bridge_material()
 	_bridge.visible = false
 	_build_ribbons()
 	_build_ring()
@@ -5732,10 +5750,11 @@ func _place_camera() -> void:
 	var chase_look: Vector3 = chase["look"]
 	var at := p0.lerp(chase_pos, cam_w)
 	var look := l0.lerp(chase_look, cam_w)
-	_camera.position = at
-	_camera.fov = lerpf(f0, float(chase["fov"]), cam_w)
-	if look.distance_squared_to(at) > 0.0025:
-		_camera.look_at(look, Vector3.UP)
+	if not _shot_cam_hold:
+		_camera.position = at
+		_camera.fov = lerpf(f0, float(chase["fov"]), cam_w)
+		if look.distance_squared_to(at) > 0.0025:
+			_camera.look_at(look, Vector3.UP)
 	_camera.far = maxf(400.0, p0.z + 80.0)
 	_frame_sky(rig)
 	_place_weather()

@@ -16164,9 +16164,18 @@ func _check_pt37b() -> void:
 	game._bridge_time = 2.0
 	game._pose_bridge()
 	var slab := game._bridge.mesh as BoxMesh
-	var paint := game._bridge.material_override as StandardMaterial3D
+	var wall_mat := game._bridge.material_override as ShaderMaterial
+	var wall_tex: Texture2D = null
+	if wall_mat != null:
+		wall_tex = wall_mat.get_shader_parameter("wall_tex") as Texture2D
 	var center_x: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
-	check(game._bridge.visible and near(slab.size.y, 16.0) and near(slab.size.z, 0.4) and near(game._bridge.position.z, 1.0) and near(game._bridge.position.x, center_x) and near(paint.albedo_color.r, 0.45) and near(paint.albedo_color.g, 0.43) and near(paint.albedo_color.b, 0.40), "PT3-7B the up slab is a gray 16 yard wall one yard in front of the posts")
+	var raised_top: float = game._bridge.position.y + slab.size.y * 0.5
+	check(game._bridge.visible and game._bridge.name == "DrawBridge" and near(slab.size.y, 16.0) and near(slab.size.z, 0.4) and near(game._bridge.position.z, 1.0) and near(game._bridge.position.x, center_x) and near(raised_top, 16.0) and wall_tex != null and str(wall_tex.resource_path) == "res://art/field/draw_bridge_wall.png", "PT3-7B the up slab is the castle painting, 16 yards tall, one yard in front of the posts")
+	game._bridge_time = 1.2
+	game._pose_bridge()
+	var mid := game._bridge.mesh as BoxMesh
+	var mid_top: float = game._bridge.position.y + mid.size.y * 0.5
+	check(game._bridge.visible and near(mid.size.y, 16.0) and near(mid_top, RunLogic.draw_bridge_top(game._bridge_time)) and near(RunLogic.draw_bridge_top(1.2), 8.0, 0.05), "PT3-7B a halfway wall does not squash the painting")
 	game._bridge_time = 0.0
 	game.paused = true
 	game.run.awaiting_rung = false

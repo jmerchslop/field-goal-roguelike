@@ -192,6 +192,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "drawbridge":
+		if not await _capture_draw_bridge():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8620,6 +8626,39 @@ func _capture_ten_icons() -> bool:
 		board.refresh_view()
 		if not await _capture(str(shot[1])):
 			return false
+	return true
+
+
+func _capture_draw_bridge() -> bool:
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.selecting = true
+	board.front.run_mode = "standard"
+	board.confirm_kicker()
+	board.load_current_kick()
+	board.logic.phase = KickLogic.Phase.AIMING
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.paused = false
+	board.help_open = false
+	board.run.special_kicks[board.run.kick_number] = ""
+	board.run.awaiting_rung = false
+	board.force_weather(RunLogic.DRAW_BRIDGE)
+	board._shot_cam_hold = true
+	board._camera.fov = 32.0
+	board._camera.position = Vector3(0.0, 5.2, 24.0)
+	board._camera.look_at(Vector3(0.0, 7.0, 0.0), Vector3.UP)
+	var shots: Array = [
+		[0.0, "draw_bridge_down.png"],
+		[1.2, "draw_bridge_halfway.png"],
+		[2.0, "draw_bridge_up.png"],
+	]
+	for shot in shots:
+		board._bridge_time = float(shot[0])
+		board.run.special_kicks[board.run.kick_number] = ""
+		board.run.awaiting_rung = false
+		board._pose_bridge()
+		if not await _capture(str(shot[1])):
+			return false
+	board._shot_cam_hold = false
 	return true
 
 
