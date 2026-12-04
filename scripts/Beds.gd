@@ -380,6 +380,10 @@ func _start_if_ready(player: AudioStreamPlayer, index: int) -> void:
 		return
 	if _field_target[index] <= 0.001 and _field_gain[index] <= 0.001:
 		return
+	# A paused player reports playing == false. play() would restart at 0.
+	if player.stream_paused:
+		player.stream_paused = false
+		return
 	if not player.is_inside_tree() or player.playing:
 		return
 	player.play()

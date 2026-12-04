@@ -122,6 +122,7 @@ func _run() -> void:
 
 func _finish_live() -> void:
 	_check_pause_saves()
+	_check_shop_resume_live()
 	_check_playing_card_live()
 	_check_as2_live()
 	_check_pk2a_live()
@@ -3790,6 +3791,43 @@ func _check_music1() -> void:
 	beds.shop_ready = saved_shop
 	shop_run.awaiting_shop = false
 	beds._apply_screen(shop_board)
+
+
+func _check_shop_resume_live() -> void:
+	# play() is skipped until the field players are inside the tree.
+	var beds = get_root().get_node("Beds")
+	beds.set_field_level(1.0)
+	beds.select_kick(beds._field_kind == "boss")
+	beds.tick_field(1.0)
+	var held_player: AudioStreamPlayer = beds.field_a if beds._field_index == 0 else beds.field_b
+	beds._apply_field(beds.field_a, beds.field_gain_at(0) * beds._music_duck, 0)
+	beds._apply_field(beds.field_b, beds.field_gain_at(1) * beds._music_duck, 1)
+	held_player.play(0.75)
+	var shop_front := FrontEnd.new()
+	shop_front.screen = FrontEnd.Screen.PLAY
+	var shop_run := _ShopMusicRun.new()
+	shop_run._boss = beds._field_kind == "boss"
+	var shop_board := _ShopMusicBoard.new()
+	shop_board.front = shop_front
+	shop_board.run = shop_run
+	shop_run.awaiting_shop = true
+	beds._apply_screen(shop_board)
+	beds.tick_field(1.0)
+	beds._apply_field(beds.field_a, beds.field_gain_at(0) * beds._music_duck, 0)
+	beds._apply_field(beds.field_b, beds.field_gain_at(1) * beds._music_duck, 1)
+	var held_at: float = held_player.get_playback_position()
+	check(held_player.stream_paused and held_at > 0.4, "the shop holds the field loop paused at %s" % held_at)
+	shop_run.awaiting_shop = false
+	beds._apply_screen(shop_board)
+	beds.tick_field(1.0 / 60.0)
+	beds._apply_field(beds.field_a, beds.field_gain_at(0) * beds._music_duck, 0)
+	beds._apply_field(beds.field_b, beds.field_gain_at(1) * beds._music_duck, 1)
+	var resumed_at: float = held_player.get_playback_position()
+	check(not held_player.stream_paused and held_player.playing and resumed_at > 0.4 and absf(resumed_at - held_at) < 0.15, "closing the shop continues the field loop, held %s resumed %s" % [held_at, resumed_at])
+	print("SHOP MUSIC resume held %.3f resumed %.3f" % [held_at, resumed_at])
+	beds.tick_field(1.0)
+	beds._apply_field(beds.field_a, beds.field_gain_at(0) * beds._music_duck, 0)
+	beds._apply_field(beds.field_b, beds.field_gain_at(1) * beds._music_duck, 1)
 
 
 func _check_f3() -> void:
