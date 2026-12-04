@@ -1001,16 +1001,17 @@ func prepare_kick_stats() -> void:
 		stats.range_bonus += bonus
 	if not practicing and stats.rain_dance:
 		var dance := rain_dance_pay(weather, weather == BIG_GAME, vitamin_d_active())
+		var dance_rank := mini(maxi(_perk_rank(Loadout.RAIN_DANCE), 1), 6)
 		if bool(dance["yards"]):
-			var dance_yards := 4.0 * Loadout.hype_on(loadout_state(), Loadout.RAIN_DANCE)
+			var dance_yards := Loadout.rain_dance_yards(dance_rank) * Loadout.hype_on(loadout_state(), Loadout.RAIN_DANCE)
 			stats.range_bonus += _scaled_perk_yards(dance_yards)
 		# Both needles, before the 0.40 floor. Big Game strips this slow.
-		# Hype gap-widens the 0.90. Howling does not touch this slow. Phil does only after Hype.
+		# Hype gap-widens the rank slow. Howling does not touch this slow. Phil does only after Hype.
 		if bool(dance["slow"]):
-			var slow := 0.90
+			var slow := Loadout.rain_dance_slow(dance_rank)
 			var hype := Loadout.hype_on(loadout_state(), Loadout.RAIN_DANCE)
 			if hype > 1.0001:
-				slow = 1.0 - (1.0 - 0.90) * hype
+				slow = 1.0 - (1.0 - slow) * hype
 				slow = Loadout.scale_gap(slow, item_effect_scale())
 			stats.power_speed *= slow
 			stats.accuracy_speed *= slow
@@ -1809,9 +1810,13 @@ static func rain_dance_pay(weather_name: String, big_game: bool, vitamin_d: bool
 
 
 func chain_gang_raw() -> float:
+	var owned := _perk_rank(Loadout.CHAIN_GANG)
+	if owned <= 0:
+		return 0.0
+	var rank := mini(owned, 6)
 	var hype := Loadout.hype_on(loadout_state(), Loadout.CHAIN_GANG)
-	var step := 1.0 * hype
-	var cap := 10.0 * hype
+	var step := Loadout.chain_gang_step(rank) * hype
+	var cap := Loadout.chain_gang_cap(rank) * hype
 	return minf(float(maxi(streak, 0)) * step, cap)
 
 
@@ -2326,7 +2331,7 @@ func give(id: String, rank: int = 1) -> void:
 	if practice_gain > 0:
 		practice_left += practice_gain
 	if id == Loadout.SECOND_LOOK and previous_bench == 0:
-		second_look_bank += 1
+		second_look_bank += Loadout.second_look_count(rank)
 	if id == Loadout.DEEP_BENCH and not has_curse(Loadout.SUDDEN_DEATH):
 		if previous_bench < 3 and rank >= 3 and attempts < attempt_cap:
 			attempts += 1
@@ -2472,8 +2477,9 @@ func is_block_start(kick: int = -1) -> bool:
 
 func _refill_block() -> void:
 	# Two Standard halves, and an Endless block every 10 kicks. Unused charges carry.
-	if is_block_start() and _perk_rank(Loadout.SECOND_LOOK) > 0:
-		second_look_bank += 1
+	var look_rank := _perk_rank(Loadout.SECOND_LOOK)
+	if is_block_start() and look_rank > 0:
+		second_look_bank += Loadout.second_look_count(mini(look_rank, 6))
 	if is_block_start():
 		mulligans_left = 0
 		if stats.doink_carry:

@@ -162,6 +162,7 @@ func _finish_live() -> void:
 	_check_pt37f()
 	_check_pt38a()
 	_check_pt38b()
+	_check_pt38c()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -4519,7 +4520,7 @@ func _check_pk1() -> void:
 		offered[str(card.get("id", ""))] = true
 	for id in [Loadout.RAIN_DANCE, Loadout.SECOND_LOOK, Loadout.CHAIN_GANG]:
 		check(Loadout.PERK_IDS.has(id) and offered.has(id), "%s is a legal perk offer" % id)
-		check(Loadout.effect_line(id, 1) == Loadout.effect_line(id, 6), "%s uses the same card at every rank" % id)
+		check(Loadout.effect_line(id, 1) != Loadout.effect_line(id, 6), "%s card changes with rank" % id)
 		check(Loadout.sprite_path(id) == "", "%s has no new icon and uses the word fallback" % id)
 	var run := RunLogic.new()
 	run.start_with_kicker(Kickers.WALK_ON)
@@ -16476,6 +16477,188 @@ func _check_pt37e1() -> void:
 	endless.open_tad(5)
 	check(endless.tad_level == 0 and not endless.tad_active(1) and not endless.posts_move() and near(endless.distance_yards(), RunTable.endless_distance(1)), "PT3-7E1 Endless forces TAD 0")
 	records.free()
+
+
+func _check_pt38c() -> void:
+	var gang := RunLogic.new()
+	gang.start_with_kicker(Kickers.WALK_ON)
+	gang.give(Loadout.CHAIN_GANG, 1)
+	gang.streak = 3
+	check(near(gang.chain_gang_raw(), 3.0) and near(Loadout.chain_gang_cap(1), 10.0), "PT3-8C Chain Gang I, streak 3, no Hype: +3. Cap 10")
+	gang.give(Loadout.CHAIN_GANG, 2)
+	check(near(gang.chain_gang_raw(), 4.5) and near(Loadout.chain_gang_cap(2), 14.0), "PT3-8C Chain Gang II, streak 3, no Hype: +4.5. Cap 14")
+	gang.give(Loadout.CHAIN_GANG, 3)
+	gang.streak = 20
+	check(near(gang.chain_gang_raw(), 18.0), "PT3-8C Chain Gang III, streak 20, no Hype: +18")
+	var hyped := RunLogic.new()
+	hyped.start_with_kicker(Kickers.WALK_ON)
+	hyped.give(Loadout.HYPE_MAN, 1)
+	hyped.give(Loadout.CHAIN_GANG, 1)
+	hyped.streak = 1
+	check(near(hyped.chain_gang_raw(), 1.5), "PT3-8C Chain Gang I, Hype Man I, streak 1: +1.5")
+	hyped.streak = 20
+	check(near(hyped.chain_gang_raw(), 15.0), "PT3-8C Chain Gang I, Hype Man I, streak 20: +15")
+	hyped.give(Loadout.CHAIN_GANG, 2)
+	hyped.streak = 1
+	check(near(hyped.chain_gang_raw(), 2.25) and near(Loadout.chain_gang_cap(2) * 1.5, 21.0), "PT3-8C Chain Gang II, Hype Man I, streak 1: +2.25. Cap 21")
+	hyped.streak = 20
+	check(near(hyped.chain_gang_raw(), 21.0), "PT3-8C Chain Gang II under Hype Man I caps at +21")
+	var missed := RunLogic.new()
+	missed.start_with_kicker(Kickers.WALK_ON)
+	missed.give(Loadout.CHAIN_GANG, 2)
+	missed.attempts = 3
+	missed.streak = 3
+	missed.kick_resolved = false
+	missed.resolve_kick("SHORT", 0.0, false)
+	check(missed.streak == 0 and near(missed.chain_gang_raw(), 0.0), "PT3-8C a miss resets the streak, so Chain Gang pays 0")
+	var swing := RunLogic.new()
+	swing.start_with_kicker(Kickers.WALK_ON)
+	swing.give(Loadout.CHAIN_GANG, 2)
+	swing.streak = 3
+	swing.practicing = true
+	swing.prepare_kick_stats()
+	var quiet := RunLogic.new()
+	quiet.start_with_kicker(Kickers.WALK_ON)
+	quiet.streak = 3
+	quiet.practicing = true
+	quiet.prepare_kick_stats()
+	check(near(swing.stats.range_bonus, quiet.stats.range_bonus), "PT3-8C a practice swing does not get Chain Gang yards")
+	var bare := RunLogic.new()
+	bare.start_with_kicker(Kickers.WALK_ON)
+	bare.weather = RunLogic.RAIN
+	bare.prepare_kick_stats()
+	var wet1 := RunLogic.new()
+	wet1.start_with_kicker(Kickers.WALK_ON)
+	wet1.give(Loadout.RAIN_DANCE, 1)
+	wet1.weather = RunLogic.RAIN
+	wet1.prepare_kick_stats()
+	check(near(wet1.stats.range_bonus - bare.stats.range_bonus, 4.0) and near(wet1.stats.power_speed / bare.stats.power_speed, 0.90) and near(wet1.stats.accuracy_speed / bare.stats.accuracy_speed, 0.90), "PT3-8C Rain Dance I wet, no Hype: +4 yd and slow ×0.90")
+	var wet2 := RunLogic.new()
+	wet2.start_with_kicker(Kickers.WALK_ON)
+	wet2.give(Loadout.RAIN_DANCE, 2)
+	wet2.weather = RunLogic.RAIN
+	wet2.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus - bare.stats.range_bonus, 6.0) and near(wet2.stats.power_speed / bare.stats.power_speed, 0.88) and near(wet2.stats.accuracy_speed / bare.stats.accuracy_speed, 0.88), "PT3-8C Rain Dance II wet, no Hype: +6 yd and slow ×0.88")
+	var wet3 := RunLogic.new()
+	wet3.start_with_kicker(Kickers.WALK_ON)
+	wet3.give(Loadout.RAIN_DANCE, 3)
+	wet3.weather = RunLogic.RAIN
+	wet3.prepare_kick_stats()
+	check(near(wet3.stats.range_bonus - bare.stats.range_bonus, 8.0) and near(wet3.stats.power_speed / bare.stats.power_speed, 0.86) and near(wet3.stats.accuracy_speed / bare.stats.accuracy_speed, 0.86), "PT3-8C Rain Dance III wet, no Hype: +8 yd and slow ×0.86")
+	var danced := RunLogic.new()
+	danced.start_with_kicker(Kickers.WALK_ON)
+	danced.give(Loadout.HYPE_MAN, 1)
+	danced.give(Loadout.RAIN_DANCE, 3)
+	danced.weather = RunLogic.RAIN
+	danced.prepare_kick_stats()
+	check(near(danced.stats.range_bonus - bare.stats.range_bonus, 12.0) and near(danced.stats.power_speed / bare.stats.power_speed, 0.79) and near(danced.stats.accuracy_speed / bare.stats.accuracy_speed, 0.79), "PT3-8C Rain Dance III wet, Hype Man I: yards +12 before item scale, slow ×0.79 before Phil")
+	wet2.weather = RunLogic.CLEAR
+	wet2.prepare_kick_stats()
+	var clear := RunLogic.new()
+	clear.start_with_kicker(Kickers.WALK_ON)
+	clear.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus, clear.stats.range_bonus) and near(wet2.stats.power_speed, clear.stats.power_speed), "PT3-8C Rain Dance does nothing on clear")
+	wet2.weather = RunLogic.RAIN
+	wet2.belt[0] = Vitamins.VITAMIN_D
+	check(wet2.use_belt(0), "PT3-8C Vitamin D can be used")
+	wet2.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus, clear.stats.range_bonus), "PT3-8C Vitamin D still clears rain")
+	wet2.weather = RunLogic.SNOW
+	wet2.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus, clear.stats.range_bonus), "PT3-8C Vitamin D still clears snow")
+	wet2.weather = RunLogic.MUD
+	wet2.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus, clear.stats.range_bonus), "PT3-8C Vitamin D still clears mud")
+	wet2.weather = RunLogic.MONSOON
+	wet2.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus - clear.stats.range_bonus, 6.0), "PT3-8C Vitamin D does not clear Monsoon")
+	var boss_pay: Dictionary = RunLogic.rain_dance_pay(RunLogic.RAIN, true, false)
+	check(bool(boss_pay["yards"]) and not bool(boss_pay["slow"]), "PT3-8C Big Game still strips the slow and keeps the yards")
+	wet2.weather = RunLogic.RAIN
+	wet2.practicing = true
+	wet2.prepare_kick_stats()
+	check(near(wet2.stats.range_bonus, clear.stats.range_bonus) and near(wet2.stats.power_speed, clear.stats.power_speed), "PT3-8C a practice swing still skips Rain Dance")
+	var look := RunLogic.new()
+	look.start_with_kicker(Kickers.WALK_ON)
+	look.give(Loadout.SECOND_LOOK, 1)
+	check(look.second_look_bank == 1, "PT3-8C Second Look first pickup at rank I banks 1")
+	look.second_look_bank = 0
+	look.kick_number = 1
+	look._refill_block()
+	check(look.second_look_bank == 1, "PT3-8C a block-start refill at rank I adds 1")
+	var look2 := RunLogic.new()
+	look2.start_with_kicker(Kickers.WALK_ON)
+	look2.give(Loadout.SECOND_LOOK, 2)
+	look2.second_look_bank = 0
+	look2.kick_number = 6
+	look2._refill_block()
+	check(look2.second_look_bank == 2, "PT3-8C a block-start refill at rank II adds 2")
+	var look3 := RunLogic.new()
+	look3.start_with_kicker(Kickers.WALK_ON)
+	look3.give(Loadout.SECOND_LOOK, 3)
+	look3.second_look_bank = 0
+	look3.kick_number = 6
+	look3._refill_block()
+	check(look3.second_look_bank == 3, "PT3-8C a block-start refill at rank III adds 3")
+	var ranked := RunLogic.new()
+	ranked.start_with_kicker(Kickers.WALK_ON)
+	ranked.give(Loadout.SECOND_LOOK, 1)
+	ranked.kick_number = 3
+	var bank_before := ranked.second_look_bank
+	ranked.give(Loadout.SECOND_LOOK, 2)
+	check(ranked._perk_rank(Loadout.SECOND_LOOK) == 2 and ranked.second_look_bank == bank_before, "PT3-8C ranking Second Look from I to II does not add to the bank until the next block start")
+	ranked.kick_number = 6
+	ranked._refill_block()
+	check(ranked.second_look_bank == bank_before + 2, "PT3-8C the next Standard block start adds the new rank")
+	var blocks := RunLogic.new()
+	var standard_ok := true
+	for kick in range(1, 11):
+		if blocks.is_block_start(kick) != (kick == 1 or kick == 6):
+			standard_ok = false
+	blocks.run_mode = "endless"
+	var endless_ok := blocks.is_block_start(1) and blocks.is_block_start(11) and blocks.is_block_start(21) and not blocks.is_block_start(6) and not blocks.is_block_start(10)
+	check(standard_ok and endless_ok, "PT3-8C Standard block starts stay kicks 1 and 6. Endless block starts stay every 10")
+	var forced := RunLogic.new()
+	forced.start_with_kicker(Kickers.WALK_ON)
+	forced.give(Loadout.SECOND_LOOK, 2)
+	forced.second_look_bank = 2
+	forced.awaiting_offer = true
+	forced.forced_offer_live = true
+	forced.offer = [{"id": Loadout.SHANKY, "kind": Loadout.CURSE, "slot": Loadout.CURSE, "rank": 1}]
+	check(not forced.reroll_offer() and forced.second_look_bank == 2, "PT3-8C a forced curse offer still cannot be rerolled")
+	var owned := RunLogic.new()
+	owned.start_with_kicker(Kickers.WALK_ON)
+	owned.give(Loadout.CHAIN_GANG, 1)
+	var held := owned.lived_effect_line(Loadout.CHAIN_GANG, 1)
+	var offered := owned.lived_effect_line(Loadout.CHAIN_GANG, 2)
+	check(held.find("+1 yd") >= 0 and held.find("+10 yd") >= 0 and offered.find("+1.5 yd") >= 0 and offered.find("+14 yd") >= 0 and offered.find("Currently at") < 0, "PT3-8C the offer card for a rank-up shows the offered rank's numbers")
+	var hud = load("res://scripts/hud.gd").new()
+	var host := _PT33BBelt.new()
+	host.run = gang
+	hud.game = host
+	gang.streak = 3
+	check(hud.slot_tooltip_body(Loadout.CHAIN_GANG, 3).find("Currently at") >= 0 and offered.find("Currently at") < 0, "PT3-8C the Chain Gang offer card does not say Currently at. The belt tooltip does")
+	hud.free()
+	var look_words: Array[String] = ["One", "Two", "Three", "Four", "Five", "Six"]
+	var look_ok := true
+	for step in 6:
+		var line := Loadout.effect_line(Loadout.SECOND_LOOK, step + 1)
+		var noun := "reroll" if step == 0 else "rerolls"
+		if line != "%s free offer %s every 5 kicks. Unused free rerolls carry over." % [look_words[step], noun]:
+			look_ok = false
+		if line.find("every 5 kicks") < 0:
+			look_ok = false
+	check(look_ok, "PT3-8C the Second Look card still says every 5 kicks")
+	var saved := RunLogic.new()
+	saved.start_with_kicker(Kickers.WALK_ON)
+	saved.give(Loadout.SECOND_LOOK, 2)
+	saved.second_look_bank = 4
+	saved.kick_number = 6
+	var back := RunLogic.new()
+	back.import_resume(saved.export_resume())
+	check(back.second_look_bank == 4 and back._perk_rank(Loadout.SECOND_LOOK) == 2, "PT3-8C a loaded save keeps the bank it saved")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0, "PT3-8C there is no new save key and save.cfg meta/version stays 1")
 
 
 func _check_pt38b() -> void:

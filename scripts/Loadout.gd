@@ -603,11 +603,13 @@ static func effect_line(id: String, rank: int) -> String:
 				return "Boss kicks +2.5 Mult, on top of ×1.5"
 			return "Boss kicks +3.0 Mult, on top of ×1.5"
 		RAIN_DANCE:
-			return "In rain, snow, mud, or Monsoon: +4 yd and both needles ×0.90."
+			return "In rain, snow, mud, or Monsoon: +%s yd and both needles ×%s." % [_trim_number(rain_dance_yards(rank)), _factor_text(rain_dance_slow(rank))]
 		SECOND_LOOK:
-			return "One free offer reroll every 5 kicks. Unused free rerolls carry over."
+			var look_count := second_look_count(rank)
+			var look_word := "reroll" if look_count == 1 else "rerolls"
+			return "%s free offer %s every 5 kicks. Unused free rerolls carry over." % [second_look_word(rank), look_word]
 		CHAIN_GANG:
-			return "Each consecutive make adds +1 yd to how far you can kick on the next kick, up to +10 yd. A miss resets the streak."
+			return "Each consecutive make adds +%s yd to how far you can kick on the next kick, up to +%s yd. A miss resets the streak." % [_trim_number(chain_gang_step(rank)), _trim_number(chain_gang_cap(rank))]
 		HYPE_MAN:
 			return _hype_card(rank, {})
 		GEAR_MANAGER:
@@ -684,6 +686,35 @@ static func hype_on(state: Dictionary, target: String) -> float:
 	if not _hype_scales(target):
 		return 1.0
 	return hype_factor(_perk_rank(state, HYPE_MAN))
+
+
+static func _curve_rank(rank: int) -> int:
+	return clampi(rank, 1, 6)
+
+
+static func chain_gang_step(rank: int) -> float:
+	return 0.5 * float(_curve_rank(rank) + 1)
+
+
+static func chain_gang_cap(rank: int) -> float:
+	return 6.0 + 4.0 * float(_curve_rank(rank))
+
+
+static func rain_dance_yards(rank: int) -> float:
+	return 2.0 + 2.0 * float(_curve_rank(rank))
+
+
+static func rain_dance_slow(rank: int) -> float:
+	return float(92 - 2 * _curve_rank(rank)) / 100.0
+
+
+static func second_look_count(rank: int) -> int:
+	return _curve_rank(rank)
+
+
+static func second_look_word(rank: int) -> String:
+	var words: Array[String] = ["One", "Two", "Three", "Four", "Five", "Six"]
+	return words[_curve_rank(rank) - 1]
 
 
 static func hot_streak_step(rank: int) -> float:
@@ -810,10 +841,10 @@ static func lived_line(id: String, rank: int, state: Dictionary) -> String:
 	if id == TWO_MINUTE:
 		return "Boss kicks +%s Mult, on top of ×1.5." % _trim_number(drill_bonus_for(rank) * hype)
 	if id == RAIN_DANCE:
-		var slow := 1.0 - (1.0 - 0.90) * hype
-		return "In rain, snow, mud, or Monsoon: +%s yd and both needles ×%s." % [_trim_number(4.0 * hype), _factor_text(slow)]
+		var slow := 1.0 - (1.0 - rain_dance_slow(rank)) * hype
+		return "In rain, snow, mud, or Monsoon: +%s yd and both needles ×%s." % [_trim_number(rain_dance_yards(rank) * hype), _factor_text(slow)]
 	if id == CHAIN_GANG:
-		return "Each consecutive make adds +%s yd to how far you can kick on the next kick, up to +%s yd. A miss resets the streak." % [_trim_number(hype), _trim_number(10.0 * hype)]
+		return "Each consecutive make adds +%s yd to how far you can kick on the next kick, up to +%s yd. A miss resets the streak." % [_trim_number(chain_gang_step(rank) * hype), _trim_number(chain_gang_cap(rank) * hype)]
 	return effect_line(id, rank)
 
 
