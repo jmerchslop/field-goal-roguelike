@@ -163,6 +163,7 @@ func _finish_live() -> void:
 	_check_pt38a()
 	_check_pt38b()
 	_check_pt38c()
+	_check_pt38d()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -2106,7 +2107,7 @@ func _check_rank_caps_and_range() -> void:
 	var visor := RunLogic.new()
 	visor.new_run()
 	visor.give(Loadout.WIND_VISOR, 4)
-	check(near(visor.stats.path_percent, 40.0) and near(visor.stats.visor_resist, 0.20) and visor.upcoming_winds().is_empty() and not visor.stats.wind_preview, "Wind Visor IV is 40% of this kick, 20% resistance, and does not preview later kicks")
+	check(near(visor.stats.path_percent, 40.0) and near(visor.stats.visor_resist, 0.22) and visor.upcoming_winds().is_empty() and not visor.stats.wind_preview, "Wind Visor IV is 40% of this kick, 22% resistance, and does not preview later kicks")
 	visor.give(Loadout.WIND_VISOR, 5)
 	check(near(visor.stats.path_percent, 55.0), "Wind Visor V is 55% of this kick")
 	visor.give(Loadout.WIND_VISOR, 6)
@@ -2147,11 +2148,11 @@ func _check_rank_caps_and_range() -> void:
 	doink._refill_block()
 	check(doink.insurance_left == 5, "Doink Cap V refills to 5 and drops unused charges")
 	doink.give(Loadout.DOINK_CAP, 6)
-	check(doink.stats.doink_carry and doink.stats.doink_per_quarter == 5, "Doink Cap VI keeps 5 charges and carries unused ones")
+	check(doink.stats.doink_carry and doink.stats.doink_per_quarter == 6, "Doink Cap VI keeps 6 charges and carries unused ones")
 	doink.insurance_left = 2
 	doink.kick_number = 6
 	doink._refill_block()
-	check(doink.insurance_left == 7, "unused Doink charges carry, stored up to 5, on top of the new 5")
+	check(doink.insurance_left == 8, "unused Doink charges carry, stored up to 6, on top of the new 6")
 	var replay := RunLogic.new()
 	replay.new_run()
 	replay.give(Loadout.REPLAY_GLOVES, 5)
@@ -2160,7 +2161,7 @@ func _check_rank_caps_and_range() -> void:
 	replay.practice_left = 3
 	replay.kick_number = 6
 	replay._refill_block()
-	check(replay.stats.practice_carry and replay.practice_left == 8, "Replay Gloves VI carries unused swings, stored up to 5")
+	check(replay.stats.practice_carry and replay.practice_left == 9, "Replay Gloves VI carries unused swings, stored up to 6")
 	var wraps := RunLogic.new()
 	wraps.new_run()
 	wraps.give(Loadout.WEATHER_WRAPS, 2)
@@ -4940,7 +4941,7 @@ func _check_rw1() -> void:
 	owned.give(Loadout.HEAVY)
 	check(near(owned.stats.angle_scale, 0.85) and owned.stats.heavy_ball, "giving Heavy Ball keeps the accuracy upside")
 	check(Loadout.effect_line(Loadout.HEAVY, 1) == "Down: 2% of the kick distance, at least 2 yd. Up: accuracy error ×0.85", "the Heavy Ball card states the percent rule")
-	var resists := {1: 0.10, 2: 0.15, 3: 0.20, 4: 0.20, 8: 0.20, 24: 0.20}
+	var resists := {1: 0.10, 2: 0.15, 3: 0.20, 4: 0.22, 8: 0.29, 24: 0.37}
 	for rank in resists:
 		check(near(KickLogic.visor_resistance(int(rank)), float(resists[rank])), "Wind Visor rank %s resistance" % rank)
 	var cross_plain := _blown_kick(10.0, 90.0, 0.0, false, 0.0)
@@ -6107,7 +6108,7 @@ func _check_soft_caps() -> void:
 	_equip(iron_high, Loadout.IRON_GRIP, 24)
 	check(not iron_low.stats.red_tip_off and not iron_high.stats.red_tip_off and near(iron_low.stats.tip_lock_yards, 11.0) and near(iron_high.stats.tip_lock_yards, 23.0), "Iron Grip XII pays +11 and XXIV pays +23")
 	check(Loadout.effect_line(Loadout.WIND_VISOR, 24).find("full flight") >= 0, "Wind Visor XXIV still describes the full path")
-	check(Loadout.effect_line(Loadout.ANCHOR, 24) == "Power needle ×0.40 and +12 yd", "Anchor XXIV shows the floor factor and +12 yd")
+	check(Loadout.effect_line(Loadout.ANCHOR, 24) == "Power needle ×0.40 and +24 yd", "Anchor XXIV shows the floor factor and +24 yd")
 	check(Loadout.effect_line(Loadout.SCOUT_LID, 24).begins_with("+17 rerolls"), "Scout Lid XXIV reads 17 rerolls, got %s" % Loadout.effect_line(Loadout.SCOUT_LID, 24))
 	check(Loadout.effect_line(Loadout.SHANKY, 1).find("+1.0 Mult") >= 0, "Shanky Cleats shows +1.0 Mult")
 	check(Loadout.effect_line(Loadout.STONE, 1).find("+10 yd") >= 0, "Stone Toe shows +10 yd")
@@ -6313,7 +6314,7 @@ func _check_six_icons() -> void:
 	check(Loadout.effect_line(Loadout.SHELTER_LID, 1) == "Headwind loss ×0.90", "Shelter Lid I reads x0.90")
 	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 1) == "Inner ring +0.04 yd", "Guide Gloves I says Inner ring +0.04 yd")
 	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 3) == "Inner ring +0.12 yd", "Guide Gloves III says Inner ring +0.12 yd")
-	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 14) == "Inner ring +0.48 yd and +2 yd", "Guide Gloves XIV says Inner ring +0.48 yd and +2 yd")
+	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 14) == "Inner ring +0.48 yd and +4 yd", "Guide Gloves XIV says Inner ring +0.48 yd and +4 yd")
 	check(Loadout.effect_line(Loadout.PATIENT_GLOVES, 1).begins_with("Accuracy needle"), "Patient Gloves names the accuracy needle")
 	check(Loadout.effect_line(Loadout.HUSH_GLOVES, 1) == "Wind -1 mph", "Hush Gloves I says Wind -1 mph")
 	check(Loadout.is_power_item(Loadout.DRIVE_LID) and not Loadout.is_power_item(Loadout.TRUE_LID), "Drive Lid stays a power item and True Lid does not")
@@ -9607,14 +9608,14 @@ func _check_pace2() -> void:
 	check(RunLogic.cash_payout(false, true, true, true) == 0, "PACE2 a miss pays $0")
 	check(Vitamins.price(Vitamins.PROTEIN) == 5 and Vitamins.price(Vitamins.MAGNESIUM) == 5 and Vitamins.price(Vitamins.PREWORKOUT) == 5, "PACE2 the cheap vitamins are $5")
 	check(Vitamins.price(Vitamins.OMEGA) == 6 and Vitamins.price(Vitamins.ZINC) == 6 and Vitamins.price(Vitamins.PICKLE) == 6, "PACE2 the middle vitamins are $6")
-	check(Vitamins.price(Vitamins.ELECTROLYTE) == 7 and Vitamins.price(Vitamins.TART) == 7 and Vitamins.B12_PRICE == 6, "PACE2 Electrolyte and Tart are $7 and B12 is $6")
+	check(Vitamins.price(Vitamins.ELECTROLYTE) == 6 and Vitamins.price(Vitamins.TART) == 7 and Vitamins.B12_PRICE == 6, "PACE2 Electrolyte is $6, Tart is $7, and B12 is $6")
 	var phil := RunLogic.new()
 	phil.start_with_kicker(Kickers.PHIL)
 	check(phil.item_price(Vitamins.PROTEIN) == 0 and phil.item_price(Vitamins.B12) == 0, "PACE2 Phil still gets Protein and B12 free")
 	var taxed := RunLogic.new()
 	taxed.start_with_kicker(Kickers.WALK_ON)
 	taxed.open_tad(1)
-	check(taxed.item_price(Vitamins.PROTEIN) == 5 and taxed.item_price(Vitamins.OMEGA) == 6 and taxed.item_price(Vitamins.ELECTROLYTE) == 7 and taxed.item_price(Vitamins.B12) == 6, "PACE2 TAD 1 does not tax shop prices")
+	check(taxed.item_price(Vitamins.PROTEIN) == 5 and taxed.item_price(Vitamins.OMEGA) == 6 and taxed.item_price(Vitamins.ELECTROLYTE) == 6 and taxed.item_price(Vitamins.B12) == 6, "PACE2 TAD 1 does not tax shop prices")
 	var forced := RunLogic.new()
 	forced.set_seed(4)
 	forced.start_with_kicker(Kickers.WILLOW)
@@ -10341,7 +10342,7 @@ func _check_luck1() -> void:
 	check(gary.luck() == 3, "a vitamin does not change luck")
 	check(Loadout.effect_line(Loadout.DOINK_CAP, 1) == "1 doink becomes Good each half", "Doink Cap I has no luck suffix")
 	check(Loadout.effect_line(Loadout.DOINK_CAP, 3) == "3 doinks become Good each half. +1 luck", "Doink Cap III says +1 luck")
-	check(Loadout.effect_line(Loadout.DOINK_CAP, 6) == "5 doinks become Good each half, unused carry (max 5). +2 luck", "Doink Cap VI says +2 luck")
+	check(Loadout.effect_line(Loadout.DOINK_CAP, 6) == "6 doinks become Good each half, unused carry (max 6). +2 luck", "Doink Cap VI says 6 and +2 luck")
 	var lucky_ball := RunLogic.new()
 	lucky_ball.start_with_kicker(Kickers.GARY)
 	lucky_ball.lucky_stacks = 6
@@ -10648,7 +10649,7 @@ func _check_clean1() -> void:
 	open.cash = 20
 	open.awaiting_shop = true
 	open.shop_stock = [Vitamins.ELECTROLYTE, "", ""]
-	check(open.buy_shelf(0) and open.cash == 13 and str(open.belt[0]) == Vitamins.ELECTROLYTE, "Electrolyte still sells without Sudden Death")
+	check(open.buy_shelf(0) and open.cash == 14 and str(open.belt[0]) == Vitamins.ELECTROLYTE, "Electrolyte still sells without Sudden Death")
 	var weak := RunLogic.new()
 	weak.start_with_kicker(Kickers.WALK_ON)
 	weak.attempts = 1
@@ -16263,7 +16264,7 @@ func _check_pt37c() -> void:
 	game.force_weather(RunLogic.TUNNEL_VISION)
 	game.run.awaiting_rung = false
 	check(not hud.shows_wind_readout() and not hud.shows_wind_detail(game.logic), "PT3-7C the kick panel hides the wind text, the arrow, and the cyan row")
-	check(not hud.shows_laser(game.logic) and reader_before and game.logic.stats.flag_reader == reader_before and near(path_before, 40.0) and near(game.logic.stats.path_percent, path_before) and near(resist_before, 0.2) and near(game.logic.stats.visor_resist, resist_before), "PT3-7C the dotted path is hidden and the visor stats stay")
+	check(not hud.shows_laser(game.logic) and reader_before and game.logic.stats.flag_reader == reader_before and near(path_before, 40.0) and near(game.logic.stats.path_percent, path_before) and near(resist_before, 0.22) and near(game.logic.stats.visor_resist, resist_before), "PT3-7C the dotted path is hidden and the visor stats stay")
 	var hidden_extra := int(hud.kick_bug_extra(game.logic, game.run))
 	var hidden_score: float = hud._score_bug_rect(game.run).position.y
 	game.force_weather(RunLogic.CLEAR)
@@ -16479,6 +16480,98 @@ func _check_pt37e1() -> void:
 	records.free()
 
 
+func _check_pt38d() -> void:
+	check(Loadout.late_flat_yards(12) == 0 and Loadout.late_flat_yards(13) == 2 and Loadout.late_flat_yards(24) == 24, "PT3-8D late_flat_yards 12 is 0, 13 is 2, and 24 is 24")
+	var late_ids: Array[String] = [Loadout.ANCHOR, Loadout.STICKER, Loadout.TRUE_LID, Loadout.SHELTER_LID, Loadout.GUIDE_GLOVES, Loadout.PATIENT_GLOVES, Loadout.HUSH_GLOVES]
+	var late_ok := true
+	for id in late_ids:
+		var at_12 := RunLogic.new()
+		at_12.start_with_kicker(Kickers.WALK_ON)
+		at_12.run_mode = "endless"
+		_equip(at_12, id, 12)
+		var at_13 := RunLogic.new()
+		at_13.start_with_kicker(Kickers.WALK_ON)
+		at_13.run_mode = "endless"
+		_equip(at_13, id, 13)
+		var at_24 := RunLogic.new()
+		at_24.start_with_kicker(Kickers.WALK_ON)
+		at_24.run_mode = "endless"
+		_equip(at_24, id, 24)
+		if not near(at_13.stats.range_bonus, at_12.stats.range_bonus + 2.0) or not near(at_24.stats.range_bonus, at_12.stats.range_bonus + 24.0):
+			late_ok = false
+	check(late_ok and near(Loadout.anchor_factor(12), Loadout.anchor_factor(24)) and near(Loadout.shelter_factor_for(12), Loadout.shelter_factor_for(24)) and near(Loadout.true_lid_factor(12), Loadout.true_lid_factor(24)), "PT3-8D Anchor, Sticker, True Lid, Shelter, Guide, Patient, and Hush pick up the late bonus and their XII effects stay")
+	var visor_table := {1: 0.10, 2: 0.15, 3: 0.20, 4: 0.22, 5: 0.24, 6: 0.25, 7: 0.27, 12: 0.37, 24: 0.37}
+	var visor_ok := true
+	for rank in visor_table:
+		if not near(KickLogic.visor_resistance(int(rank)), float(visor_table[rank])):
+			visor_ok = false
+	check(visor_ok, "PT3-8D Wind Visor resistance is 0.10, 0.15, 0.20, 0.22, 0.24, 0.25, 0.27, 0.37, and 0.37")
+	var visor_12 := RunLogic.new()
+	visor_12.start_with_kicker(Kickers.WALK_ON)
+	visor_12.run_mode = "endless"
+	_equip(visor_12, Loadout.WIND_VISOR, 12)
+	var visor_13 := RunLogic.new()
+	visor_13.start_with_kicker(Kickers.WALK_ON)
+	visor_13.run_mode = "endless"
+	_equip(visor_13, Loadout.WIND_VISOR, 13)
+	var visor_24 := RunLogic.new()
+	visor_24.start_with_kicker(Kickers.WALK_ON)
+	visor_24.run_mode = "endless"
+	_equip(visor_24, Loadout.WIND_VISOR, 24)
+	check(near(visor_13.stats.range_bonus, visor_12.stats.range_bonus + 2.0) and near(visor_24.stats.range_bonus, visor_12.stats.range_bonus + 24.0) and near(KickLogic.path_percent_for_rank(8), 100.0) and near(KickLogic.path_percent_for_rank(9), 100.0), "PT3-8D Wind Visor XIII adds +2, XXIV adds +24, and the dotted path is full at VIII")
+	check(Loadout.effect_line(Loadout.WIND_VISOR, 3).find("Wind ×0.80") >= 0 and Loadout.effect_line(Loadout.WIND_VISOR, 4).find("Wind ×0.78") >= 0 and Loadout.effect_line(Loadout.WIND_VISOR, 12).find("Wind ×0.63") >= 0 and Loadout.effect_line(Loadout.WIND_VISOR, 13).find("Wind ×0.63") >= 0 and Loadout.effect_line(Loadout.WIND_VISOR, 13).find("+2 yd") >= 0, "PT3-8D the Wind Visor card shows the rank cut and late yards from XIII")
+	var cage_12 := RunLogic.new()
+	cage_12.start_with_kicker(Kickers.WALK_ON)
+	cage_12.run_mode = "endless"
+	_equip(cage_12, Loadout.ICE_CAGE, 12)
+	var cage_13 := RunLogic.new()
+	cage_13.start_with_kicker(Kickers.WALK_ON)
+	cage_13.run_mode = "endless"
+	_equip(cage_13, Loadout.ICE_CAGE, 13)
+	var bare := RunLogic.new()
+	bare.start_with_kicker(Kickers.WALK_ON)
+	bare.prepare_kick_stats()
+	check(near(cage_12.stats.range_bonus, bare.stats.range_bonus) and near(cage_13.stats.range_bonus, bare.stats.range_bonus + 2.0) and near(cage_12.stats.perfect_band, cage_13.stats.perfect_band), "PT3-8D Ice Cage XIII range includes +2 and Ice Cage XII does not")
+	check(Loadout.doink_charges(6) == 6 and Loadout.replay_swings(6) == 6, "PT3-8D doink_charges 6 is 6 and replay_swings 6 is 6")
+	var doink := RunLogic.new()
+	doink.start_with_kicker(Kickers.WALK_ON)
+	doink.run_mode = "endless"
+	_equip(doink, Loadout.DOINK_CAP, 5)
+	check(not doink.stats.doink_carry, "PT3-8D carry still starts at VI")
+	_equip(doink, Loadout.DOINK_CAP, 6)
+	check(doink.stats.doink_carry and doink.stats.doink_per_quarter == 6, "PT3-8D Doink Cap VI carries 6")
+	var doink_13 := RunLogic.new()
+	doink_13.start_with_kicker(Kickers.WALK_ON)
+	doink_13.run_mode = "endless"
+	_equip(doink_13, Loadout.DOINK_CAP, 13)
+	var doink_14 := RunLogic.new()
+	doink_14.start_with_kicker(Kickers.WALK_ON)
+	doink_14.run_mode = "endless"
+	_equip(doink_14, Loadout.DOINK_CAP, 14)
+	var doink_24 := RunLogic.new()
+	doink_24.start_with_kicker(Kickers.WALK_ON)
+	doink_24.run_mode = "endless"
+	_equip(doink_24, Loadout.DOINK_CAP, 24)
+	check(Loadout.doink_charges(14) == 13 and near(doink_14.stats.range_bonus, bare.stats.range_bonus + 4.0) and Loadout.doink_charges(13) == 13 and near(doink_13.stats.range_bonus, bare.stats.range_bonus), "PT3-8D Doink Cap XIV adds +4 yd and XIII adds 0 late yd")
+	check(Loadout.doink_charges(24) == 18 and near(doink_24.stats.range_bonus, bare.stats.range_bonus + 24.0), "PT3-8D Doink Cap XXIV is 18 charges and adds +24 yd")
+	check(Loadout.effect_line(Loadout.DOINK_CAP, 6).find("6 doinks") >= 0 and Loadout.effect_line(Loadout.DOINK_CAP, 6).find("max 6") >= 0 and Loadout.effect_line(Loadout.REPLAY_GLOVES, 6) == "6 practice swings, unused carry (max 6)", "PT3-8D Doink Cap VI and Replay Gloves VI say 6 with unused carry")
+	check(Vitamins.price(Vitamins.ELECTROLYTE) == 6 and Vitamins.price(Vitamins.TART) == 7 and Vitamins.B12_PRICE == 6, "PT3-8D Electrolyte is 6, Tart is 7, and B12 is 6")
+	var phil := RunLogic.new()
+	phil.start_with_kicker(Kickers.PHIL)
+	check(phil.stats.house_account and phil.item_price(Vitamins.ELECTROLYTE) == 0 and phil.item_price(Vitamins.B12) == 0 and phil.item_price(Vitamins.TART) == 0, "PT3-8D House Account still prices vitamins at 0")
+	var look_line := Loadout.effect_line(Loadout.SECOND_LOOK, 1)
+	check(look_line.find("each half, and every 10 kicks in Endless") >= 0 and look_line.find("every 5 kicks") < 0, "PT3-8D the Second Look card names each half and every 10 Endless kicks")
+	var blocks := RunLogic.new()
+	var standard_ok := true
+	for kick in range(1, 11):
+		if blocks.is_block_start(kick) != (kick == 1 or kick == 6):
+			standard_ok = false
+	blocks.run_mode = "endless"
+	check(standard_ok and blocks.is_block_start(1) and blocks.is_block_start(11) and not blocks.is_block_start(6), "PT3-8D Standard Second Look block starts stay kicks 1 and 6. Endless block starts stay every 10")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0, "PT3-8D there is no new save key and save.cfg meta/version stays 1")
+
+
 func _check_pt38c() -> void:
 	var gang := RunLogic.new()
 	gang.start_with_kicker(Kickers.WALK_ON)
@@ -16644,11 +16737,9 @@ func _check_pt38c() -> void:
 	for step in 6:
 		var line := Loadout.effect_line(Loadout.SECOND_LOOK, step + 1)
 		var noun := "reroll" if step == 0 else "rerolls"
-		if line != "%s free offer %s every 5 kicks. Unused free rerolls carry over." % [look_words[step], noun]:
+		if line != "%s free offer %s each half, and every 10 kicks in Endless. Unused free rerolls carry over." % [look_words[step], noun]:
 			look_ok = false
-		if line.find("every 5 kicks") < 0:
-			look_ok = false
-	check(look_ok, "PT3-8C the Second Look card still says every 5 kicks")
+	check(look_ok, "PT3-8C the Second Look count word still matches the rank")
 	var saved := RunLogic.new()
 	saved.start_with_kicker(Kickers.WALK_ON)
 	saved.give(Loadout.SECOND_LOOK, 2)

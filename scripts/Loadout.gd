@@ -89,13 +89,17 @@ static func tip_lock_yards(rank: int) -> float:
 static func _visor_line(rank: int) -> String:
 	var factor := _two_decimals(1.0 - KickLogic.visor_resistance(rank))
 	var shown := int(KickLogic.path_percent_for_rank(rank))
+	var line := ""
 	if shown <= 0:
 		if rank <= 1:
-			return "Shows wind mph and an arrow. Wind ×%s." % factor
-		return "Wind mph and an arrow. Wind ×%s." % factor
-	if shown >= 100:
-		return "Wind mph and an arrow. Wind ×%s. Dotted path for the full flight, ending at the posts." % factor
-	return "Wind mph and an arrow. Wind ×%s. Dotted path for %d%% of this kick." % [factor, shown]
+			line = "Shows wind mph and an arrow. Wind ×%s." % factor
+		else:
+			line = "Wind mph and an arrow. Wind ×%s." % factor
+	elif shown >= 100:
+		line = "Wind mph and an arrow. Wind ×%s. Dotted path for the full flight, ending at the posts." % factor
+	else:
+		line = "Wind mph and an arrow. Wind ×%s. Dotted path for %d%% of this kick." % [factor, shown]
+	return _with_late_yards(line, rank)
 
 
 static func effect_rank(rank: int) -> int:
@@ -162,7 +166,7 @@ static func _hundredths(value: float) -> float:
 static func late_flat_yards(rank: int) -> int:
 	if rank <= 12:
 		return 0
-	return mini(rank, 24) - 12
+	return 2 * (mini(rank, 24) - 12)
 
 
 static func pinpoint_perfect(rank: int) -> float:
@@ -196,25 +200,19 @@ static func doink_cap_luck(rank: int) -> int:
 static func doink_charges(rank: int) -> int:
 	if rank <= 0:
 		return 0
-	if rank <= 5:
-		return rank
-	if rank == 6:
-		return 5
 	if rank <= 12:
 		return rank
 	return 12 + int((rank - 11) / 2)
 
 
 static func replay_swings(rank: int) -> int:
-	if rank <= 0:
+	return doink_charges(rank)
+
+
+static func repeat_late_yards(rank: int) -> int:
+	if rank < 14 or rank > 24 or rank % 2 != 0:
 		return 0
-	if rank < 6:
-		return rank
-	if rank == 6:
-		return 5
-	if rank <= 12:
-		return rank
-	return 12 + int((rank - 11) / 2)
+	return late_flat_yards(rank)
 
 
 static func _scale_factor(factor: float, howling: bool, item_scale: float) -> float:
@@ -313,7 +311,7 @@ static func _ice_cage_line(rank: int) -> String:
 		line += " Perfect +%d." % perfect
 	elif good > 0:
 		line += " Good +%d." % good
-	return line
+	return _with_late_yards(line, rank)
 
 
 static func _scout_rerolls(rank: int) -> int:
@@ -491,10 +489,11 @@ static func effect_line(id: String, rank: int) -> String:
 				line = "1 doink becomes Good each half"
 			elif rank < 6:
 				line = "%d doinks become Good each half" % charges
-			elif rank == 6:
-				line = "5 doinks become Good each half, unused carry (max 5)"
 			else:
 				line = "%d doinks become Good each half, unused carry (max %d)" % [charges, charges]
+			var repeated := repeat_late_yards(rank)
+			if repeated > 0:
+				line += " and +%d yd" % repeated
 			var extra := doink_cap_luck(rank)
 			if extra > 0:
 				line += ". +%d luck" % extra
@@ -511,9 +510,11 @@ static func effect_line(id: String, rank: int) -> String:
 				return "1 practice swing each half"
 			if rank < 6:
 				return "%d practice swings each half" % swings
-			if rank == 6:
-				return "5 practice swings, unused carry (max 5)"
-			return "%d practice swings, unused carry (max %d)" % [swings, swings]
+			var replay_line := "%d practice swings, unused carry (max %d)" % [swings, swings]
+			var replay_late := repeat_late_yards(rank)
+			if replay_late > 0:
+				replay_line += " and +%d yd" % replay_late
+			return replay_line
 		HIGH_AIR:
 			return "+%d yd, tailwind gain ×1.5" % high_air_yards(rank)
 		GUIDE_GLOVES:
@@ -607,7 +608,7 @@ static func effect_line(id: String, rank: int) -> String:
 		SECOND_LOOK:
 			var look_count := second_look_count(rank)
 			var look_word := "reroll" if look_count == 1 else "rerolls"
-			return "%s free offer %s every 5 kicks. Unused free rerolls carry over." % [second_look_word(rank), look_word]
+			return "%s free offer %s each half, and every 10 kicks in Endless. Unused free rerolls carry over." % [second_look_word(rank), look_word]
 		CHAIN_GANG:
 			return "Each consecutive make adds +%s yd to how far you can kick on the next kick, up to +%s yd. A miss resets the streak." % [_trim_number(chain_gang_step(rank)), _trim_number(chain_gang_cap(rank))]
 		HYPE_MAN:
@@ -1288,6 +1289,7 @@ static func _apply_piece(stats: KickerStats, item_id: String, item_rank: int, it
 		stats.path_percent = KickLogic.path_percent_for_rank(item_rank)
 		stats.laser_line = stats.path_percent > 0.0
 		stats.visor_resist = KickLogic.visor_resistance(item_rank)
+		acc["range"] = float(acc["range"]) + float(late_flat_yards(item_rank))
 	elif item_id == ICE_CAGE:
 		stats.ice_cage = true
 		stats.ice_veins = true
@@ -1303,6 +1305,7 @@ static func _apply_piece(stats: KickerStats, item_id: String, item_rank: int, it
 		while even <= band_rank:
 			acc["good"] = float(acc["good"]) + 2.0
 			even += 2
+		acc["range"] = float(acc["range"]) + float(late_flat_yards(item_rank))
 	elif item_id == SCOUT_LID:
 		stats.rerolls_per_run += _scout_rerolls(item_rank)
 		stats.practice_per_quarter += scout_practice_count(item_rank)
@@ -1321,6 +1324,7 @@ static func _apply_piece(stats: KickerStats, item_id: String, item_rank: int, it
 	elif item_id == DOINK_CAP:
 		stats.doink_per_quarter = doink_charges(item_rank)
 		stats.doink_carry = item_rank >= 6
+		acc["range"] = float(acc["range"]) + float(repeat_late_yards(item_rank))
 	elif item_id == IRON_GRIP:
 		stats.overpower_width = overpower_band_width(item_rank)
 		stats.red_tip_off = false
@@ -1328,6 +1332,7 @@ static func _apply_piece(stats: KickerStats, item_id: String, item_rank: int, it
 	elif item_id == REPLAY_GLOVES:
 		stats.practice_per_quarter += replay_swings(item_rank)
 		stats.practice_carry = item_rank >= 6
+		acc["range"] = float(acc["range"]) + float(repeat_late_yards(item_rank))
 	elif item_id == HIGH_AIR:
 		acc["range"] = float(acc["range"]) + float(high_air_yards(item_rank))
 		stats.thin_air = true

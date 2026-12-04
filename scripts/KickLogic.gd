@@ -362,11 +362,10 @@ static func path_percent_for_rank(rank: int) -> float:
 
 
 static func visor_resistance(rank: int) -> float:
-	if rank <= 1:
-		return 0.10
-	if rank == 2:
-		return 0.15
-	return 0.20
+	if rank <= 0:
+		return 0.0
+	var table: Array[float] = [0.10, 0.15, 0.20, 0.22, 0.24, 0.25, 0.27, 0.29, 0.31, 0.33, 0.35, 0.37]
+	return table[mini(rank, 12) - 1]
 
 
 static func heavy_penalty(distance: float) -> float:

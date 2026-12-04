@@ -58,9 +58,9 @@ static func price(id: String) -> int:
 	match id:
 		PROTEIN, MAGNESIUM, PREWORKOUT:
 			return 5
-		OMEGA, VITAMIN_D, ZINC, LUTEIN, PICKLE:
+		OMEGA, VITAMIN_D, ZINC, LUTEIN, PICKLE, ELECTROLYTE:
 			return 6
-		ELECTROLYTE, TART:
+		TART:
 			return 7
 		B12:
 			return B12_PRICE
