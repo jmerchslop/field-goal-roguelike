@@ -141,6 +141,7 @@ func _finish_live() -> void:
 	_check_crowd_shimmer()
 	_check_wind_gust()
 	_check_skin_unlock()
+	_check_sideline_benches()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -6670,6 +6671,49 @@ func _check_wind_gust() -> void:
 	ear._pools["windgust"] = saved_gust
 	ear.kick_gust = false
 	game._gust_owed = false
+	game.free()
+
+
+func _check_sideline_benches() -> void:
+	var path := "res://art/field/sideline-bench-group.png"
+	check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == "1ad18818c9c50a231cc231a6b95560d1", "the sideline bench is the locked sprite")
+	var short: Array[float] = []
+	var long: Array[float] = []
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	short = game.sideline_bench_zs(35.0)
+	long = game.sideline_bench_zs(200.0)
+	check(short.size() > 0 and long.size() > short.size() and is_equal_approx(short[0], 35.0 - game.BENCH_FIRST_DOWNFIELD) and is_equal_approx(long[0], 200.0 - game.BENCH_FIRST_DOWNFIELD), "bench copies start 24 yards downfield and grow with the field, 35 has %d and 200 has %d" % [short.size(), long.size()])
+	var spaced := true
+	for i in range(1, long.size()):
+		if not is_equal_approx(long[i - 1] - long[i], game.BENCH_SPACING_YARDS):
+			spaced = false
+	check(spaced and is_equal_approx(game.BENCH_SPACING_YARDS, 11.0), "bench groups are 11 yards apart")
+	game.logic.kick_distance = 200.0
+	game._ensure_field(200.0)
+	var left := 0
+	var right := 0
+	var mirrored := true
+	var bowl := false
+	for child in game._benches.get_children():
+		var sprite := child as Sprite3D
+		if sprite == null:
+			continue
+		if sprite.position.z < game.STAND_BOWL_Z:
+			bowl = true
+		if sprite.position.x < 0.0:
+			left += 1
+			if sprite.flip_h or not is_equal_approx(sprite.position.x, -game.BENCH_X):
+				mirrored = false
+		else:
+			right += 1
+			if not sprite.flip_h or not is_equal_approx(sprite.position.x, game.BENCH_X):
+				mirrored = false
+		if sprite.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+			mirrored = false
+	check(left == long.size() and right == long.size() and mirrored and not bowl, "left and right benches mirror, and none sit in the end-zone bowl")
 	game.free()
 
 

@@ -104,6 +104,7 @@ var _bridge: MeshInstance3D
 var _mud: MeshInstance3D
 var _marks: Node3D
 var _stands: Node3D
+var _benches: Node3D
 var _floods: Node3D
 var _ring: Sprite3D
 var _ring_glow: Sprite3D
@@ -164,6 +165,23 @@ var grass_bounds := {
 var _field_distance := -1.0
 # Grass box is 54 yards wide. Painted sidelines sit at ±25. Stands sit just outside the grass.
 const STAND_X := 27.45
+const BENCH_PATH := "res://art/field/sideline-bench-group.png"
+const BENCH_MD5 := "1ad18818c9c50a231cc231a6b95560d1"
+# First group is 24 yards downfield of the tee. Centers are 11 yards apart.
+# At this scale the group is about 2.6 yards wide, so 11 yards leaves a clear
+# stretch of apron between copies.
+const BENCH_FIRST_DOWNFIELD := 24.0
+const BENCH_SPACING_YARDS := 11.0
+# Apron is x = 25 to STAND_X. Plant toward the stands, not on the white line.
+const BENCH_X := 26.4
+const BENCH_FOOT_ROW := 375.0
+const BENCH_CANVAS_H := 384.0
+# Standing coach, cap at sprite y=12 to the baseline y=375.
+const BENCH_PERSON_PX := 364.0
+# The 35-yard aim camera sits about 30.5 yards in front of the first group.
+# At fov 58 and 720 px, 40 screen pixels is 1.88 yards of person.
+const BENCH_PIXEL_SIZE := 1.88 / BENCH_PERSON_PX
+const BENCH_FOOT_Y := 0.06
 const STAND_HEIGHT := 14.0
 const STAND_TILE := 28.0
 const STAND_BOWL_Z := -2.4
@@ -3701,8 +3719,65 @@ func _layout_stands(span: float) -> void:
 	_paint_stand(_stands.get_node("Left"), -STAND_X, far_z, near_z, _STAND_LEFT, true)
 	_paint_stand(_stands.get_node("Right"), STAND_X, far_z, near_z, _STAND_RIGHT, true)
 	_paint_stand(_stands.get_node("Bowl"), 0.0, -STAND_X, STAND_X, _STAND_BOWL, false)
+	_layout_sideline_benches(span)
 	_layout_floodlights(span)
 	_pulse_floodlights()
+
+
+func sideline_bench_zs(span: float) -> Array[float]:
+	# Downfield is decreasing Z. Stay in front of the camera and on the
+	# sideline, not in the end-zone bowl and not behind the kicker's camera.
+	var zs: Array[float] = []
+	var far_z := STAND_BOWL_Z
+	var cam_z: float = float(camera_rig(span, 0.0)["position"].z)
+	var z := span - BENCH_FIRST_DOWNFIELD
+	while z > far_z and z < cam_z - 1.0:
+		zs.append(z)
+		z -= BENCH_SPACING_YARDS
+	return zs
+
+
+func _layout_sideline_benches(span: float) -> void:
+	if _benches == null:
+		_benches = Node3D.new()
+		_benches.name = "SidelineBenches"
+		_world.add_child(_benches)
+	for child in _benches.get_children():
+		child.free()
+	if not ResourceLoader.exists(BENCH_PATH):
+		return
+	var texture := load(BENCH_PATH) as Texture2D
+	if texture == null:
+		return
+	var lift := BENCH_FOOT_Y + (BENCH_FOOT_ROW - BENCH_CANVAS_H * 0.5) * BENCH_PIXEL_SIZE
+	for z in sideline_bench_zs(span):
+		_add_sideline_bench(-BENCH_X, lift, z, false, texture)
+		_add_sideline_bench(BENCH_X, lift, z, true, texture)
+
+
+func _add_sideline_bench(x: float, y: float, z: float, flip: bool, texture: Texture2D) -> void:
+	var sprite := Sprite3D.new()
+	sprite.name = "BenchRight" if flip else "BenchLeft"
+	sprite.texture = texture
+	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite.transparent = true
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.pixel_size = BENCH_PIXEL_SIZE
+	sprite.centered = true
+	sprite.flip_h = flip
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	paint.alpha_scissor_threshold = 0.45
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_texture = texture
+	sprite.material_override = paint
+	sprite.position = Vector3(x, y, z)
+	_benches.add_child(sprite)
 
 
 func _stand_tiers() -> Array:
