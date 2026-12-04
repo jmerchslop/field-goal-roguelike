@@ -6719,7 +6719,9 @@ func _check_sideline_benches() -> void:
 
 func _check_skin_unlock() -> void:
 	var folders: PackedStringArray = ["walk_on", "big_bruce", "phil", "willow", "cole", "gary", "carlos", "vex"]
+	var anims: PackedStringArray = ["run.png", "plant.png", "follow_through.png", "reactions/00-front.png", "reactions/make-01-up.png", "reactions/make-02-down.png", "reactions/miss-01-hands.png", "reactions/miss-02-slump.png"]
 	var placed := true
+	var anim_count := 0
 	for folder in folders:
 		var portrait := "res://art/skins/color/%s/portrait.png" % folder
 		var idle := "res://art/skins/color/%s/idle_back.png" % folder
@@ -6727,7 +6729,13 @@ func _check_skin_unlock() -> void:
 			placed = false
 		if ResourceLoader.exists("res://art/kickers/%s/portrait.png" % folder):
 			placed = false
-	check(placed, "color skins live under res://art/skins/color and not under art/kickers")
+		for anim in anims:
+			var anim_path := "res://art/skins/color/%s/%s" % [folder, anim]
+			if ResourceLoader.exists(anim_path):
+				anim_count += 1
+			else:
+				placed = false
+	check(placed and anim_count == 64, "color skins live under res://art/skins/color and not under art/kickers")
 	var walker := FileAccess.get_file_as_string("res://scripts/Kickers.gd")
 	var walk_at := walker.find("func _walk_pngs")
 	var walk_end := walker.find("\nstatic func ", walk_at + 8)
@@ -6793,8 +6801,33 @@ func _check_skin_unlock() -> void:
 	var follow_path: String = game._kicker_art_path()
 	game._pose = "react_up"
 	var react_path: String = game._kicker_art_path()
+	game._pose = "react_front"
+	var front_path: String = game._kicker_art_path()
+	game._pose = "react_down"
+	var down_path: String = game._kicker_art_path()
+	game._pose = "react_hands"
+	var hands_path: String = game._kicker_art_path()
+	game._pose = "react_slump"
+	var slump_path: String = game._kicker_art_path()
 	check(game.run_color_skin and idle_path.ends_with("art/skins/color/walk_on/idle_back.png"), "the tee idle uses the color skin")
-	check(run_path.find("/skins/") < 0 and plant_path.find("/skins/") < 0 and follow_path.find("/skins/") < 0 and react_path.find("/skins/") < 0, "run, plant, follow-through, and reactions stay default")
+	check(run_path.ends_with("art/skins/color/walk_on/run.png") and plant_path.ends_with("art/skins/color/walk_on/plant.png") and follow_path.ends_with("art/skins/color/walk_on/follow_through.png"), "a color-skin run keeps the skin on the kick")
+	check(front_path.ends_with("art/skins/color/walk_on/reactions/00-front.png") and react_path.ends_with("art/skins/color/walk_on/reactions/make-01-up.png") and down_path.ends_with("art/skins/color/walk_on/reactions/make-02-down.png") and hands_path.ends_with("art/skins/color/walk_on/reactions/miss-01-hands.png") and slump_path.ends_with("art/skins/color/walk_on/reactions/miss-02-slump.png"), "a color-skin run keeps the skin on the make and miss reactions")
+	game.run_color_skin = false
+	game._pose = "idle"
+	var default_idle: String = game._kicker_art_path()
+	game._pose = "run"
+	var default_run: String = game._kicker_art_path()
+	game._pose = "plant"
+	var default_plant: String = game._kicker_art_path()
+	game._pose = "follow"
+	var default_follow: String = game._kicker_art_path()
+	game._pose = "react_up"
+	var default_react: String = game._kicker_art_path()
+	check(default_idle.find("/skins/") < 0 and default_run.find("/skins/") < 0 and default_plant.find("/skins/") < 0 and default_follow.find("/skins/") < 0 and default_react.find("/skins/") < 0, "a default run keeps the default kick and reaction sprites")
+	game.run_color_skin = true
+	game._pose = "react_missing"
+	var missing_pose: String = game._kicker_art_path()
+	check(Kickers.color_skin_frame(Kickers.WALK_ON, "react_missing") == "" and missing_pose == Kickers.field_frame(Kickers.WALK_ON, "react_missing"), "a missing color-skin frame falls back to that pose's default")
 	var saved := JSON.stringify(game.run.export_resume())
 	check(saved.find("skin") < 0 and saved.find("idle_back") < 0, "the chosen look is not saved")
 	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = kept_walk

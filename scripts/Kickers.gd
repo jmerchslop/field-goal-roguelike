@@ -427,7 +427,33 @@ static func color_skin_portrait(id: String) -> String:
 
 
 static func color_skin_idle(id: String) -> String:
-	var path := "res://art/skins/color/%s/idle_back.png" % id
+	return color_skin_frame(id, "idle")
+
+
+static func color_skin_frame(id: String, pose: String) -> String:
+	var file := ""
+	match pose:
+		"idle":
+			file = "idle_back.png"
+		"run":
+			file = "run.png"
+		"plant":
+			file = "plant.png"
+		"follow":
+			file = "follow_through.png"
+		"react_front":
+			file = "reactions/00-front.png"
+		"react_up":
+			file = "reactions/make-01-up.png"
+		"react_down":
+			file = "reactions/make-02-down.png"
+		"react_hands":
+			file = "reactions/miss-01-hands.png"
+		"react_slump":
+			file = "reactions/miss-02-slump.png"
+		_:
+			return ""
+	var path := "res://art/skins/color/%s/%s" % [id, file]
 	if ResourceLoader.exists(path):
 		return path
 	return ""

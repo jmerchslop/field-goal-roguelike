@@ -5056,17 +5056,13 @@ func pose_for_shot(mode: String) -> void:
 func _kicker_art_path() -> String:
 	if run.kicker_id == "":
 		return ""
-	if _pose.begins_with("react_"):
-		return Kickers.field_frame(run.kicker_id, _pose)
 	var pose := "idle"
-	if _pose == "run":
-		pose = "run"
-	elif _pose == "plant":
-		pose = "plant"
-	elif _pose == "follow":
-		pose = "follow"
-	if pose == "idle" and run_color_skin:
-		var skin := Kickers.color_skin_idle(run.kicker_id)
+	if _pose.begins_with("react_"):
+		pose = _pose
+	elif _pose == "run" or _pose == "plant" or _pose == "follow":
+		pose = _pose
+	if run_color_skin:
+		var skin := Kickers.color_skin_frame(run.kicker_id, pose)
 		if skin != "":
 			return skin
 	return Kickers.field_frame(run.kicker_id, pose)
