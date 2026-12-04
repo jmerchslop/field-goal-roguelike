@@ -186,6 +186,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "tenicons":
+		if not await _capture_ten_icons():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8581,6 +8587,40 @@ func _capture_pt37f() -> bool:
 	board.help_page = 3
 	board.refresh_view()
 	return await _capture("pt3_7f_howto_kick10.png")
+
+
+func _capture_ten_icons() -> bool:
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.selecting = true
+	board.front.run_mode = "standard"
+	board.confirm_kicker()
+	board.load_current_kick()
+	board.logic.phase = KickLogic.Phase.AIMING
+	board.run.phase = RunLogic.Phase.PLAYING
+	board.paused = false
+	board.help_open = false
+	var shots: Array = [
+		[Loadout.RAIN_DANCE, "ten_icon_rain_dance.png"],
+		[Loadout.SECOND_LOOK, "ten_icon_second_look.png"],
+		[Loadout.CHAIN_GANG, "ten_icon_chain_gang.png"],
+		[Loadout.HYPE_MAN, "ten_icon_hype_man.png"],
+		[Loadout.GEAR_MANAGER, "ten_icon_equipment_manager.png"],
+		[Loadout.TEAM_DOCTOR, "ten_icon_team_doctor.png"],
+		[Loadout.SUDDEN_DEATH, "ten_icon_sudden_death.png"],
+		[Loadout.NO_HUDDLE, "ten_icon_no_huddle.png"],
+		[Loadout.ALL_NATURAL, "ten_icon_all_natural.png"],
+		[Loadout.TRAINING_CAMP, "ten_icon_training_camp.png"],
+		[Loadout.DEEP_BENCH, "ten_icon_deep_bench_unchanged.png"],
+	]
+	for shot in shots:
+		var id := str(shot[0])
+		board.run.force_offer([id])
+		board.run.roll_offer()
+		board.run.awaiting_offer = true
+		board.refresh_view()
+		if not await _capture(str(shot[1])):
+			return false
+	return true
 
 
 func _restore_pace2_save(had_file: bool, path: String, backup: PackedByteArray, had_willow: bool) -> void:

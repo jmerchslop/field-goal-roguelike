@@ -4522,7 +4522,8 @@ func _check_pk1() -> void:
 	for id in [Loadout.RAIN_DANCE, Loadout.SECOND_LOOK, Loadout.CHAIN_GANG]:
 		check(Loadout.PERK_IDS.has(id) and offered.has(id), "%s is a legal perk offer" % id)
 		check(Loadout.effect_line(id, 1) != Loadout.effect_line(id, 6), "%s card changes with rank" % id)
-		check(Loadout.sprite_path(id) == "", "%s has no new icon and uses the word fallback" % id)
+		var icon_file := "res://art/loadout/%s.png" % id
+		check(Loadout.sprite_path(id) == icon_file and FileAccess.file_exists(icon_file), "%s icon is the new loadout file" % id)
 	var run := RunLogic.new()
 	run.start_with_kicker(Kickers.WALK_ON)
 	run.force_offer([{"id": Loadout.RAIN_DANCE, "rank": 1, "kind": Loadout.PERK, "slot": Loadout.PERK}])
@@ -7865,7 +7866,7 @@ func _check_pk2a() -> void:
 	for rank in range(1, 7):
 		check(is_equal_approx(Loadout.hype_factor(rank), 1.5 + 0.1 * float(rank - 1)), "Hype Man %s is ×%s" % [rank, Loadout.hype_factor(rank)])
 	check(Loadout.PERK_IDS.has(Loadout.HYPE_MAN) and Loadout.PERK_IDS.has(Loadout.GEAR_MANAGER) and Loadout.PERK_IDS.has(Loadout.TEAM_DOCTOR), "the three perks are in the pool")
-	check(Loadout.sprite_path(Loadout.HYPE_MAN) == "" and Loadout.sprite_path(Loadout.GEAR_MANAGER) == "" and Loadout.sprite_path(Loadout.TEAM_DOCTOR) == "", "the three perks have no new icon")
+	check(Loadout.sprite_path(Loadout.HYPE_MAN) == "res://art/loadout/hype_man.png" and Loadout.sprite_path(Loadout.GEAR_MANAGER) == "res://art/loadout/equipment_manager.png" and Loadout.sprite_path(Loadout.TEAM_DOCTOR) == "res://art/loadout/team_doctor.png", "the three perks use the new loadout icons")
 	check(Loadout.max_rank(Loadout.GEAR_MANAGER, "standard") == 3 and Loadout.max_rank(Loadout.GEAR_MANAGER, "endless") == 3, "Gear Manager caps at III in both modes")
 	check(Loadout.max_rank(Loadout.HYPE_MAN, "standard") == 3 and Loadout.max_rank(Loadout.HYPE_MAN, "endless") == 6, "Hype Man keeps the perk cap")
 	check(Loadout.effect_line(Loadout.HYPE_MAN, 1) == "Boosts your other perk ×1.5. Nothing to boost yet.", "Hype Man alone says there is nothing to boost")
@@ -8233,7 +8234,7 @@ func _check_pk2b() -> void:
 	check(Loadout.effect_line(Loadout.SUDDEN_DEATH, 1) == "Down: 1 attempt for the run. Up: score Mult ×5.", "Sudden Death uses the down up card")
 	check(Loadout.effect_line(Loadout.NO_HUDDLE, 1) == "Down: 5 second kick clock every kick. Up: +12 yd.", "No Huddle names the 5 second clock and +12")
 	check(Loadout.effect_line(Loadout.ALL_NATURAL, 1) == "Down: no vitamins or B12 for the run. Up: both needles ×0.70.", "All Natural names the vitamin lock and ×0.70")
-	check(Loadout.sprite_path(Loadout.SUDDEN_DEATH) == "" and Loadout.sprite_path(Loadout.TRAINING_CAMP) == "", "the new curses have no new icon")
+	check(Loadout.sprite_path(Loadout.SUDDEN_DEATH) == "res://art/loadout/sudden_death.png" and Loadout.sprite_path(Loadout.NO_HUDDLE) == "res://art/loadout/no_huddle.png" and Loadout.sprite_path(Loadout.ALL_NATURAL) == "res://art/loadout/all_natural.png" and Loadout.sprite_path(Loadout.TRAINING_CAMP) == "res://art/loadout/training_camp.png", "the new curses use the new loadout icons")
 	var death := RunLogic.new()
 	death.start_with_kicker(Kickers.WALK_ON)
 	death.give(Loadout.DEEP_BENCH, 2)
