@@ -16171,6 +16171,21 @@ func _check_pt37b() -> void:
 	var center_x: float = (game._post_l.position.x + game._post_r.position.x) * 0.5
 	var raised_top: float = game._bridge.position.y + slab.size.y * 0.5
 	check(game._bridge.visible and game._bridge.name == "DrawBridge" and near(slab.size.y, 16.0) and near(slab.size.z, 0.4) and near(game._bridge.position.z, 1.0) and near(game._bridge.position.x, center_x) and near(raised_top, 16.0) and wall_tex != null and str(wall_tex.resource_path) == "res://art/field/draw_bridge_wall.png", "PT3-7B the up slab is the castle painting, 16 yards tall, one yard in front of the posts")
+	var wall_code := ""
+	if wall_mat != null and wall_mat.shader != null:
+		wall_code = wall_mat.shader.code
+	var painted_width: float = float(wall_mat.get_shader_parameter("wall_width"))
+	var painted_height: float = float(wall_mat.get_shader_parameter("wall_height"))
+	check(near(painted_width, slab.size.x) and near(painted_height, 16.0) and wall_code.find("local_pos.x / wall_width + 0.5") >= 0 and wall_code.find("0.5 - local_pos.y / wall_height") >= 0 and wall_code.find("texture(wall_tex, UV)") < 0 and wall_code.find("vec2 uv = UV") < 0, "PT3-7B the front face uses the full painting, not the box atlas UV")
+	var wide_width: float = slab.size.x
+	var saved_half: float = game.logic.post_half_gap
+	game.logic.post_half_gap = RunLogic.SQUEEZE_HALF
+	game._pose_bridge()
+	var narrow := game._bridge.mesh as BoxMesh
+	var narrow_width: float = float(wall_mat.get_shader_parameter("wall_width"))
+	check(near(narrow_width, narrow.size.x) and near(narrow.size.y, 16.0) and narrow.size.x < wide_width and near(float(wall_mat.get_shader_parameter("wall_height")), 16.0), "PT3-7B a narrower goal scales only the painting width")
+	game.logic.post_half_gap = saved_half
+	game._pose_bridge()
 	game._bridge_time = 1.2
 	game._pose_bridge()
 	var mid := game._bridge.mesh as BoxMesh

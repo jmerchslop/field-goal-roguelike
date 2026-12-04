@@ -1959,18 +1959,23 @@ func _pose_bridge() -> void:
 		half = run.post_half_gap()
 	var mesh := _bridge.mesh as BoxMesh
 	var height := RunLogic.DRAW_BRIDGE_HEIGHT
-	mesh.size = Vector3(2.0 * (half + KickConstants.DOINK_BAND_YARDS), height, RunLogic.DRAW_BRIDGE_DEPTH)
+	var width := 2.0 * (half + KickConstants.DOINK_BAND_YARDS)
+	mesh.size = Vector3(width, height, RunLogic.DRAW_BRIDGE_DEPTH)
 	var center := 0.0
 	if _post_l != null and _post_r != null:
 		center = (_post_l.position.x + _post_r.position.x) * 0.5
 	# The painting stays 16 yards tall. Its top sits on draw_bridge_top, so the rest sinks under the field.
 	_bridge.position = Vector3(center, top - height * 0.5, RunLogic.DRAW_BRIDGE_FRONT_YARDS)
+	var paint := _bridge.material_override as ShaderMaterial
+	if paint != null:
+		paint.set_shader_parameter("wall_width", width)
+		paint.set_shader_parameter("wall_height", height)
 	_bridge.visible = true
 
 
 func _bridge_material() -> ShaderMaterial:
 	var shader := Shader.new()
-	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back;\nuniform sampler2D wall_tex : source_color, filter_nearest, repeat_disable;\nuniform vec3 side_stone = vec3(0.443137, 0.427451, 0.400000);\nuniform float field_y = 0.03;\nvarying vec3 obj_normal;\nvarying float world_y;\nvoid vertex() {\n\tobj_normal = NORMAL;\n\tworld_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;\n}\nvoid fragment() {\n\tif (world_y < field_y) {\n\t\tdiscard;\n\t}\n\tvec3 n = normalize(obj_normal);\n\tif (abs(n.z) > 0.5) {\n\t\tvec2 uv = UV;\n\t\tif (n.z < 0.0) {\n\t\t\tuv.x = 1.0 - uv.x;\n\t\t}\n\t\tvec4 tex = texture(wall_tex, uv);\n\t\tif (tex.a < 0.5) {\n\t\t\tdiscard;\n\t\t}\n\t\tALBEDO = tex.rgb;\n\t} else {\n\t\tif (n.y > 0.5) {\n\t\t\tvec4 cap = texture(wall_tex, vec2(UV.x, 0.98));\n\t\t\tif (cap.a < 0.5) {\n\t\t\t\tdiscard;\n\t\t\t}\n\t\t}\n\t\tALBEDO = side_stone;\n\t}\n}\n"
+	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back;\nuniform sampler2D wall_tex : source_color, filter_nearest, repeat_disable;\nuniform vec3 side_stone = vec3(0.443137, 0.427451, 0.400000);\nuniform float field_y = 0.03;\nuniform float wall_width = 6.46;\nuniform float wall_height = 16.0;\nvarying vec3 obj_normal;\nvarying vec3 local_pos;\nvarying float world_y;\nvoid vertex() {\n\tobj_normal = NORMAL;\n\tlocal_pos = VERTEX;\n\tworld_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;\n}\nvoid fragment() {\n\tif (world_y < field_y) {\n\t\tdiscard;\n\t}\n\tvec3 n = normalize(obj_normal);\n\tfloat u = local_pos.x / wall_width + 0.5;\n\tfloat v = 0.5 - local_pos.y / wall_height;\n\tif (abs(n.z) > 0.5) {\n\t\tvec4 tex = texture(wall_tex, vec2(u, v));\n\t\tif (tex.a < 0.5) {\n\t\t\tdiscard;\n\t\t}\n\t\tALBEDO = tex.rgb;\n\t} else {\n\t\tif (n.y > 0.5) {\n\t\t\tvec4 cap = texture(wall_tex, vec2(u, 0.0));\n\t\t\tif (cap.a < 0.5) {\n\t\t\t\tdiscard;\n\t\t\t}\n\t\t}\n\t\tALBEDO = side_stone;\n\t}\n}\n"
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	var tex := load(DRAW_BRIDGE_WALL) as Texture2D

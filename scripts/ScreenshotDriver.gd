@@ -8643,9 +8643,9 @@ func _capture_draw_bridge() -> bool:
 	board.run.awaiting_rung = false
 	board.force_weather(RunLogic.DRAW_BRIDGE)
 	board._shot_cam_hold = true
-	board._camera.fov = 32.0
-	board._camera.position = Vector3(0.0, 5.2, 24.0)
-	board._camera.look_at(Vector3(0.0, 7.0, 0.0), Vector3.UP)
+	board._camera.fov = 42.0
+	board._camera.position = Vector3(0.0, 6.0, 34.0)
+	board._camera.look_at(Vector3(0.0, 8.0, 0.0), Vector3.UP)
 	var shots: Array = [
 		[0.0, "draw_bridge_down.png"],
 		[1.2, "draw_bridge_halfway.png"],
