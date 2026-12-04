@@ -7,6 +7,7 @@ const CROWD_PATH := "res://audio/ambience/crowd_loop.ogg"
 const MUSIC_PATH := "res://audio/music/main_menu_theme.ogg"
 const PLAY_PATH := "res://audio/music/gameplay_kick_a.ogg"
 const BOSS_PATH := "res://audio/music/boss_a.ogg"
+const SHOP_PATH := "res://audio/music/vitamin_shop_a.ogg"
 const RAIN_PATH := "res://audio/ambience/rain_loop.ogg"
 const MONSOON_PATH := "res://audio/ambience/monsoon_loop.ogg"
 const SNOW_PATH := "res://audio/ambience/snow_loop.ogg"
@@ -41,6 +42,7 @@ var _after_swell_sec := 0.20
 var _logged := {}
 var field_a: AudioStreamPlayer
 var field_b: AudioStreamPlayer
+var shop_player: AudioStreamPlayer
 var play_ready := false
 var boss_ready := false
 var _play_stream: AudioStream
@@ -51,6 +53,13 @@ var _field_index := 0
 var _field_kind := ""
 var _field_armed: Array[bool] = [false, false]
 var _field_level := 0.0
+var _shop_stream: AudioStream
+var shop_ready := false
+var _shop_gain := 0.0
+var _shop_target := 0.0
+var _shop_visit := false
+var _shop_hold := false
+var _field_held := false
 var _field_starts := 0
 var _music_duck := 1.0
 var _music_duck_target := 1.0
@@ -103,6 +112,11 @@ func boot() -> void:
 	_boss_stream = _load_bed(BOSS_PATH, "boss loop")
 	play_ready = _play_stream != null
 	boss_ready = _boss_stream != null
+	shop_player = _make_player("ShopA", "Music")
+	_shop_stream = _load_bed(SHOP_PATH, "shop loop")
+	shop_ready = _shop_stream != null
+	if shop_ready and shop_player != null:
+		shop_player.stream = _shop_stream
 	weather_a = _make_player("WeatherA", "SFX")
 	weather_b = _make_player("WeatherB", "SFX")
 	wind_player = _make_player("WindBed", "SFX")
@@ -127,8 +141,9 @@ func _process(delta: float) -> void:
 	tick_ambience(delta)
 	_apply(music_player, _music_gain, music_ready)
 	_apply(crowd_player, _crowd_gain * _boss_gain * _duck, crowd_ready)
-	_apply(field_a, _field_gain[0] * _music_duck, field_a != null and field_a.stream != null)
-	_apply(field_b, _field_gain[1] * _music_duck, field_b != null and field_b.stream != null)
+	_apply_field(field_a, _field_gain[0] * _music_duck, 0)
+	_apply_field(field_b, _field_gain[1] * _music_duck, 1)
+	_apply(shop_player, _shop_gain, shop_ready)
 	_apply(weather_a, _wx_gain[0], weather_a != null and weather_a.stream != null)
 	_apply(weather_b, _wx_gain[1], weather_b != null and weather_b.stream != null)
 	_apply(wind_player, _wind_gain, wind_ready)
@@ -182,6 +197,7 @@ func begin_result_duck(make: bool, files_ready: bool) -> void:
 func tick_field(delta: float) -> void:
 	for index in 2:
 		_field_gain[index] = move_toward(_field_gain[index], _field_target[index], delta / CROSSFADE_SEC)
+	_shop_gain = move_toward(_shop_gain, _shop_target, delta / CROSSFADE_SEC)
 	if _music_hold >= 0.0:
 		_music_hold -= delta
 		if _music_hold <= 0.0:
@@ -330,9 +346,15 @@ func _apply_screen(board) -> void:
 		boss = bool(run.call("is_boss"))
 	if not on_field or ended:
 		set_field_level(0.0)
+		_set_shop_visit(false)
 	else:
-		set_field_level(SHOP_LEVEL if shopping else 1.0)
 		select_kick(boss)
+		if shopping and shop_ready:
+			_set_shop_visit(true)
+			set_field_level(0.0)
+		else:
+			_set_shop_visit(false)
+			set_field_level(SHOP_LEVEL if shopping else 1.0)
 	if on_menu and not music_ready:
 		note_missing(MUSIC_PATH, "menu theme")
 	if on_field and not crowd_ready:
@@ -370,6 +392,56 @@ func _make_player(node_name: String, bus_name: String) -> AudioStreamPlayer:
 	player.volume_db = -80.0
 	add_child(player)
 	return player
+
+
+func _set_shop_visit(open: bool) -> void:
+	if open:
+		if not _shop_visit:
+			_shop_visit = true
+			_shop_gain = 0.0
+			if shop_player != null and shop_player.playing:
+				shop_player.stop()
+		_shop_target = 1.0
+		_shop_hold = true
+		return
+	_shop_visit = false
+	_shop_hold = false
+	_shop_target = 0.0
+
+
+func shop_target() -> float:
+	return _shop_target
+
+
+func field_level() -> float:
+	return _field_level
+
+
+func _apply_field(player: AudioStreamPlayer, gain: float, index: int) -> void:
+	if player == null or player.stream == null:
+		return
+	var parking := _shop_hold or _field_held
+	if gain <= 0.001:
+		if parking and _field_armed[index]:
+			if player.playing and not player.stream_paused:
+				player.stream_paused = true
+			if player.stream_paused:
+				_field_held = true
+			player.volume_db = -80.0
+			return
+		if player.stream_paused:
+			player.stream_paused = false
+		if player.playing:
+			player.stop()
+		player.volume_db = -80.0
+		return
+	if player.stream_paused:
+		player.stream_paused = false
+	if index == _field_index:
+		_field_held = false
+	if not player.playing:
+		player.play()
+	player.volume_db = linear_to_db(gain)
 
 
 func _apply(player: AudioStreamPlayer, gain: float, ready: bool) -> void:

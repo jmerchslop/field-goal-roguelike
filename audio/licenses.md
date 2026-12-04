@@ -29,6 +29,10 @@ Both loops were made by Foley for this project. They are 48 kHz stereo Ogg Vorbi
 | gameplay_kick_a.ogg | 108 BPM | about −18 LUFS | 35.6 s | Regular kicks. Mixed 2 dB quieter so the sound effects sit on top. |
 | boss_a.ogg | 168 BPM | about −16 LUFS | 34.3 s | Boss kicks. |
 
+## Vitamin Shop music
+
+`vitamin_shop_a.ogg` is original synthesis by Foley, with no library source. It is 48 kHz stereo, 34.286 s, about −18 LUFS, 84 BPM, F major. Jordan locked Shop A.
+
 # Overtime 2000 — AMB1 weather layer (rain, monsoon, mud)
 
 All sources are **Creative Commons 0 (CC0 1.0, public domain dedication)**: commercial use allowed, no attribution required. Each Freesound page was verified (`creativecommons.org/publicdomain/zero/1.0/`). Page copies and the HQ preview downloads used for processing live under `/workspace/audio/field_goal/sources/freesound_amb1/`. Generator: `/workspace/audio/tools/fg_ot2000_amb1.py`. Audition options *b* and *c* were kept for rain, option *a* for monsoon. Snow and wind beds were held and are not in this set. All five mud takes were kept; `mudsquelch1` and `mudsquelch2` are the most different pair (wet-turf plant vs suction-y wet mud).

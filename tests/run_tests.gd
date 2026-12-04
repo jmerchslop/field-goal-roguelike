@@ -3701,6 +3701,25 @@ func _check_au1() -> void:
 	check(sfx.player_bus("menu") == "SFX", "menu clicks stay on the SFX bus")
 
 
+class _ShopMusicRun:
+	extends RefCounted
+	var awaiting_shop := false
+	var phase = RunLogic.Phase.PLAYING
+	var weather := ""
+	var _boss := false
+	func is_boss() -> bool:
+		return _boss
+
+
+class _ShopMusicBoard:
+	extends RefCounted
+	var front
+	var selecting := false
+	var showing_records := false
+	var run
+	var logic = null
+
+
 func _check_music1() -> void:
 	check(ResourceLoader.exists("res://audio/music/gameplay_kick_a.ogg"), "gameplay_kick_a is in the music folder")
 	check(ResourceLoader.exists("res://audio/music/boss_a.ogg"), "boss_a is in the music folder")
@@ -3748,6 +3767,29 @@ func _check_music1() -> void:
 	beds.note_missing("res://audio/music/missing_loop.ogg", "kick loop")
 	beds.note_missing("res://audio/music/missing_loop.ogg", "kick loop")
 	check(beds._logged.size() == before + 1, "a missing music file is logged once")
+	check(ResourceLoader.exists("res://audio/music/vitamin_shop_a.ogg") and FileAccess.get_md5("res://audio/music/vitamin_shop_a.ogg") == "243f765f9bef32e917f3d841e6ea128d", "vitamin_shop_a.ogg is the locked shop loop")
+	check(beds.shop_ready and beds.shop_player != null and beds.shop_player.bus == "Music" and beds.shop_player != beds.field_a and beds.shop_player != beds.field_b, "the shop loop has its own Music-bus player")
+	var shop_front := FrontEnd.new()
+	shop_front.screen = FrontEnd.Screen.PLAY
+	var shop_run := _ShopMusicRun.new()
+	shop_run._boss = beds._field_kind == "boss"
+	var shop_board := _ShopMusicBoard.new()
+	shop_board.front = shop_front
+	shop_board.run = shop_run
+	shop_run.awaiting_shop = true
+	beds._apply_screen(shop_board)
+	check(near(beds.field_level(), 0.0) and near(beds._field_target[beds._field_index], 0.0) and near(beds.shop_target(), 1.0) and not near(beds.field_level(), Beds.SHOP_LEVEL), "while the shop is open the shop loop target is full and the field music target is 0")
+	shop_run.awaiting_shop = false
+	beds._apply_screen(shop_board)
+	check(near(beds.shop_target(), 0.0) and near(beds.field_level(), 1.0) and near(beds._field_target[beds._field_index], 1.0), "after the shop closes the shop target is 0 and the field music target is back to 1")
+	var saved_shop: bool = beds.shop_ready
+	beds.shop_ready = false
+	shop_run.awaiting_shop = true
+	beds._apply_screen(shop_board)
+	check(near(beds.field_level(), Beds.SHOP_LEVEL) and near(beds._field_target[beds._field_index], Beds.SHOP_LEVEL) and near(beds.shop_target(), 0.0), "a missing shop file leaves the field music at half volume while the shop is open")
+	beds.shop_ready = saved_shop
+	shop_run.awaiting_shop = false
+	beds._apply_screen(shop_board)
 
 
 func _check_f3() -> void:
