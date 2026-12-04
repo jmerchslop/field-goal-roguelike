@@ -59,7 +59,9 @@ const SELECT_FLIP_SEC := 0.3
 var select_back_slot := -1
 var select_skin := 0
 var run_color_skin := false
+var run_legendary := false
 var _pending_color_skin := false
+var _pending_legendary := false
 var select_flip_age := -1.0
 var select_flip_to_back := true
 var meter_time := 0.0
@@ -682,6 +684,7 @@ func press_select_go() -> void:
 		return
 	var id := Kickers.id_for_slot(highlight)
 	_pending_color_skin = select_skin == 1 and id != "" and SaveData.tad_unlocked(id) >= 1
+	_pending_legendary = select_skin == 2 and id != "" and SaveData.legendary_unlocked(id)
 	confirm_kicker()
 
 
@@ -689,12 +692,20 @@ func color_skin_unlocked(id: String) -> bool:
 	return SaveData.tad_unlocked(id) >= 1
 
 
+func legendary_unlocked(id: String) -> bool:
+	return SaveData.legendary_unlocked(id)
+
+
 func skin_band_label(id: String) -> String:
-	if select_skin != 1:
-		return "DEFAULT"
-	if color_skin_unlocked(id):
-		return "SKIN"
-	return "LOCKED"
+	if select_skin == 1:
+		if color_skin_unlocked(id):
+			return "SKIN"
+		return "LOCKED"
+	if select_skin == 2:
+		if legendary_unlocked(id):
+			return "LEGENDARY"
+		return "LOCKED"
+	return "DEFAULT"
 
 
 func _start_run(id: String, mode: String) -> void:
@@ -713,7 +724,9 @@ func _start_run(id: String, mode: String) -> void:
 	end_choice = 0
 	_cue("select")
 	run_color_skin = _pending_color_skin
+	run_legendary = _pending_legendary
 	_pending_color_skin = false
+	_pending_legendary = false
 	select_skin = 0
 	run.start_with_kicker(id)
 	run.run_mode = mode
@@ -875,8 +888,12 @@ func _select_back_input(event: InputEvent) -> void:
 		begin_select_flip(false)
 		refresh_view()
 		return
-	if key.keycode == KEY_BRACKETLEFT or key.keycode == KEY_BRACKETRIGHT:
-		select_skin = 1 - select_skin
+	if key.keycode == KEY_BRACKETRIGHT:
+		select_skin = posmod(select_skin + 1, 3)
+		refresh_view()
+		return
+	if key.keycode == KEY_BRACKETLEFT:
+		select_skin = posmod(select_skin - 1, 3)
 		refresh_view()
 		return
 	if Settings.pressed_event(event, "confirm"):
@@ -5093,7 +5110,11 @@ func _kicker_art_path() -> String:
 		pose = _pose
 	elif _pose == "run" or _pose == "plant" or _pose == "follow":
 		pose = _pose
-	if run_color_skin:
+	if run_legendary:
+		var legendary := Kickers.legendary_frame(run.kicker_id, pose)
+		if legendary != "":
+			return legendary
+	elif run_color_skin:
 		var skin := Kickers.color_skin_frame(run.kicker_id, pose)
 		if skin != "":
 			return skin

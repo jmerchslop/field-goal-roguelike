@@ -141,6 +141,7 @@ func _finish_live() -> void:
 	_check_crowd_shimmer()
 	_check_wind_gust()
 	_check_skin_unlock()
+	_check_legendary_look()
 	_check_sideline_benches()
 	_check_snow_ground()
 	_check_markings()
@@ -6672,6 +6673,129 @@ func _check_wind_gust() -> void:
 	ear._pools["windgust"] = saved_gust
 	ear.kick_gust = false
 	game._gust_owed = false
+	game.free()
+
+
+func _check_legendary_look() -> void:
+	var folders: PackedStringArray = ["walk_on", "big_bruce", "phil", "willow", "cole", "gary", "carlos", "vex"]
+	var anims: PackedStringArray = ["portrait.png", "idle_back.png", "run.png", "plant.png", "follow_through.png", "reactions/00-front.png", "reactions/make-01-up.png", "reactions/make-02-down.png", "reactions/miss-01-hands.png", "reactions/miss-02-slump.png"]
+	var placed := 0
+	for folder in folders:
+		for anim in anims:
+			if ResourceLoader.exists("res://art/skins/legendary/%s/%s" % [folder, anim]) and not ResourceLoader.exists("res://art/kickers/%s/%s" % [folder, anim]):
+				placed += 1
+	check(placed == 80, "legendary pictures live under res://art/skins/legendary")
+	check(BitmapFonts.ui_allows("DEFAULT") and BitmapFonts.ui_allows("SKIN") and BitmapFonts.ui_allows("LEGENDARY") and BitmapFonts.ui_allows("LOCKED") and BitmapFonts.ui_allows("GO"), "legendary labels fit Pixel Gothic")
+	var records = get_root().get_node("SaveData")
+	var old_path := str(records.file_path)
+	var kept_kickers: Dictionary = records.kickers.duplicate(true)
+	var kept_runs := int(records.runs)
+	var kept_wins := int(records.wins)
+	var kept_makes := int(records.makes)
+	var kept_attempts := int(records.attempts)
+	var kept_middles := int(records.middles)
+	var kept_best := int(records.best_score)
+	var kept_long := int(records.longest_make)
+	var kept_end := str(records.last_end)
+	var kept_scores: Dictionary = records.high_scores.duplicate(true)
+	records.kickers[Kickers.WALK_ON]["legendary_unlocked"] = false
+	records.kickers[Kickers.BIG_BRUCE]["legendary_unlocked"] = false
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 5
+	check(not records.legendary_unlocked(Kickers.WALK_ON), "unlocking the TAD 5 rung does not unlock legendary")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.front.run_mode = "standard"
+	game.open_select()
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	var tad_now := int(records.tad_selected(Kickers.WALK_ON))
+	game._select_input(_key_event(KEY_BRACKETRIGHT))
+	game._select_input(_key_event(KEY_BRACKETRIGHT))
+	check(game.select_skin == 2 and game.skin_band_label(Kickers.WALK_ON) == "LOCKED" and records.tad_selected(Kickers.WALK_ON) == tad_now, "the flipped card steps to a locked legendary look without changing TAD")
+	game.press_select_go()
+	check(not game.run_legendary and not game.run_color_skin and game._kicker_art_path().find("/skins/") < 0, "GO on a locked legendary look starts in the default idle")
+	records.kickers[Kickers.WALK_ON]["legendary_unlocked"] = true
+	game.open_select()
+	game.front.run_mode = "endless"
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game._select_input(_key_event(KEY_BRACKETLEFT))
+	check(game.select_skin == 2 and game.skin_band_label(Kickers.WALK_ON) == "LEGENDARY", "an unlocked legendary look says LEGENDARY and [ wraps to it")
+	game.press_select_go()
+	game._pose = "idle"
+	var idle_path: String = game._kicker_art_path()
+	game._pose = "run"
+	var run_path: String = game._kicker_art_path()
+	game._pose = "plant"
+	var plant_path: String = game._kicker_art_path()
+	game._pose = "follow"
+	var follow_path: String = game._kicker_art_path()
+	game._pose = "react_front"
+	var front_path: String = game._kicker_art_path()
+	game._pose = "react_up"
+	var up_path: String = game._kicker_art_path()
+	game._pose = "react_down"
+	var down_path: String = game._kicker_art_path()
+	game._pose = "react_hands"
+	var hands_path: String = game._kicker_art_path()
+	game._pose = "react_slump"
+	var slump_path: String = game._kicker_art_path()
+	check(game.run_legendary and not game.run_color_skin and idle_path.ends_with("art/skins/legendary/walk_on/idle_back.png") and run_path.ends_with("art/skins/legendary/walk_on/run.png") and plant_path.ends_with("art/skins/legendary/walk_on/plant.png") and follow_path.ends_with("art/skins/legendary/walk_on/follow_through.png"), "a legendary run keeps the look through the kick")
+	check(front_path.ends_with("art/skins/legendary/walk_on/reactions/00-front.png") and up_path.ends_with("art/skins/legendary/walk_on/reactions/make-01-up.png") and down_path.ends_with("art/skins/legendary/walk_on/reactions/make-02-down.png") and hands_path.ends_with("art/skins/legendary/walk_on/reactions/miss-01-hands.png") and slump_path.ends_with("art/skins/legendary/walk_on/reactions/miss-02-slump.png"), "a legendary run keeps the look on the make and miss reactions")
+	game.run_legendary = true
+	game.run_color_skin = true
+	game._pose = "react_missing"
+	var missing_path: String = game._kicker_art_path()
+	check(missing_path == Kickers.field_frame(Kickers.WALK_ON, "react_missing"), "a missing legendary frame falls back to that pose's default")
+	var saved := JSON.stringify(game.run.export_resume())
+	check(saved.find("legendary") < 0 and saved.find("skin") < 0, "the chosen look is not saved")
+	records.file_path = "user://legendary-check.cfg"
+	records.kickers[Kickers.WALK_ON]["legendary_unlocked"] = false
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 4
+	records.kickers[Kickers.BIG_BRUCE]["legendary_unlocked"] = false
+	game.run.kicker_id = Kickers.WALK_ON
+	game.run.phase = RunLogic.Phase.WIN
+	game.run.run_mode = "standard"
+	game.run.tad_level = 4
+	game.run._run_saved = false
+	game.run._save_finished_run()
+	check(not records.legendary_unlocked(Kickers.WALK_ON) and records.tad_unlocked(Kickers.WALK_ON) == 5, "winning Standard at TAD 4 unlocks the rung and not legendary")
+	game.run._run_saved = false
+	game.run.tad_level = 5
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 5
+	game.run._save_finished_run()
+	check(records.legendary_unlocked(Kickers.WALK_ON) and not records.legendary_unlocked(Kickers.BIG_BRUCE), "a Standard win at TAD 5 unlocks legendary for that kicker only")
+	game.run._run_saved = false
+	game.run.kicker_id = Kickers.BIG_BRUCE
+	game.run.run_mode = "endless"
+	game.run.tad_level = 5
+	game.run.phase = RunLogic.Phase.WIN
+	game.run._save_finished_run()
+	check(not records.legendary_unlocked(Kickers.BIG_BRUCE), "Endless does not unlock legendary")
+	records.save_file()
+	var cfg := ConfigFile.new()
+	check(cfg.load(records.file_path) == OK and int(cfg.get_value("meta", "version", 0)) == 1, "the legendary flag keeps save version 1")
+	cfg.erase_section_key("kicker_walk_on", "legendary_unlocked")
+	cfg.save(records.file_path)
+	records.load_file()
+	check(not records.legendary_unlocked(Kickers.WALK_ON), "a missing legendary flag loads as locked")
+	records.file_path = old_path
+	records.kickers = kept_kickers
+	records.runs = kept_runs
+	records.wins = kept_wins
+	records.makes = kept_makes
+	records.attempts = kept_attempts
+	records.middles = kept_middles
+	records.best_score = kept_best
+	records.longest_make = kept_long
+	records.last_end = kept_end
+	records.high_scores = kept_scores
+	records.save_file()
 	game.free()
 
 
@@ -17578,7 +17702,7 @@ func _check_pt37f() -> void:
 func _check_pt37e2() -> void:
 	check(BitmapFonts.ui_allows("1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK.") and BitmapFonts.ui_allows("BRACKETS CHANGE TAD. SPACE OR CLICK TO FLIP. ESC BACKS OUT.") and BitmapFonts.ui_allows("GO STARTS THE RUN. ESC FLIPS BACK.") and BitmapFonts.ui_allows("DEFAULT") and BitmapFonts.ui_allows("GO"), "PT3-7E2 the flip footers fit Pixel Gothic")
 	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
-	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("skin") < 0, "PT3-7E2 there is no skin save key and the save version stays 1")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0 and save_src.find("skin") < 0 and save_src.find("legendary_unlocked") >= 0, "PT3-7E2 there is no skin save key and the save version stays 1")
 	OS.set_environment("FG_SHOTS", "")
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	var game = packed.instantiate()

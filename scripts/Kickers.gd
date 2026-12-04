@@ -459,6 +459,41 @@ static func color_skin_frame(id: String, pose: String) -> String:
 	return ""
 
 
+static func legendary_portrait(id: String) -> String:
+	return legendary_frame(id, "portrait")
+
+
+static func legendary_frame(id: String, pose: String) -> String:
+	var file := ""
+	match pose:
+		"portrait":
+			file = "portrait.png"
+		"idle":
+			file = "idle_back.png"
+		"run":
+			file = "run.png"
+		"plant":
+			file = "plant.png"
+		"follow":
+			file = "follow_through.png"
+		"react_front":
+			file = "reactions/00-front.png"
+		"react_up":
+			file = "reactions/make-01-up.png"
+		"react_down":
+			file = "reactions/make-02-down.png"
+		"react_hands":
+			file = "reactions/miss-01-hands.png"
+		"react_slump":
+			file = "reactions/miss-02-slump.png"
+		_:
+			return ""
+	var path := "res://art/skins/legendary/%s/%s" % [id, file]
+	if ResourceLoader.exists(path):
+		return path
+	return ""
+
+
 static func field_frame(id: String, pose: String) -> String:
 	_ensure_art()
 	var mine: Dictionary = _frames.get(id, {})

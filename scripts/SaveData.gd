@@ -106,6 +106,7 @@ func load_file() -> void:
 			"attempts": _as_int(cfg.get_value(section, "attempts", 0)),
 			"tad_unlocked": clampi(unlocked, 0, RunLogic.TAD_MAX),
 			"tad_selected": clampi(selected, 0, clampi(unlocked, 0, RunLogic.TAD_MAX)),
+			"legendary_unlocked": bool(cfg.get_value(section, "legendary_unlocked", false)),
 		}
 	for id in TROPHY_IDS:
 		trophies[id] = bool(cfg.get_value("trophies", id, false))
@@ -155,6 +156,7 @@ func save_file() -> void:
 		cfg.set_value(section, "attempts", int(row["attempts"]))
 		cfg.set_value(section, "tad_unlocked", int(row.get("tad_unlocked", 0)))
 		cfg.set_value(section, "tad_selected", int(row.get("tad_selected", 0)))
+		cfg.set_value(section, "legendary_unlocked", bool(row.get("legendary_unlocked", false)))
 	for id in TROPHY_IDS:
 		cfg.set_value("trophies", id, bool(trophies[id]))
 	for id in LEGACY_TROPHY_IDS:
@@ -337,6 +339,18 @@ func press_f9(now: float) -> String:
 		return "Save reset"
 	_f9_at = now
 	return "Press F9 again to reset save."
+
+
+func legendary_unlocked(id: String) -> bool:
+	if not kickers.has(id):
+		return false
+	return bool(kickers[id].get("legendary_unlocked", false))
+
+
+func grant_legendary(id: String) -> void:
+	if not kickers.has(id):
+		return
+	kickers[id]["legendary_unlocked"] = true
 
 
 func tad_unlocked(id: String) -> int:
@@ -672,6 +686,7 @@ func _fill_defaults() -> void:
 			"attempts": 0,
 			"tad_unlocked": 0,
 			"tad_selected": 0,
+			"legendary_unlocked": false,
 		}
 	trophies = {}
 	for id in TROPHY_IDS:

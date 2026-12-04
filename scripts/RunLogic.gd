@@ -2978,6 +2978,8 @@ func _save_finished_run() -> void:
 		var unlocked := int(data.grant_tad_win(kicker_id, tad_level))
 		if unlocked > tad_level:
 			tad_toast = "TAD %d UNLOCKED" % unlocked
+		if tad_level == 5:
+			data.grant_legendary(kicker_id)
 	var flags: Dictionary = data.commit_run({
 		"score": score,
 		"longest": int(round(longest_make)),

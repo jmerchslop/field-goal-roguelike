@@ -1473,6 +1473,13 @@ func _draw_skin_card(rect: Rect2, id: String, screen_card: Rect2) -> void:
 		else:
 			label = "LOCKED"
 			bust_on = false
+	elif int(game.select_skin) == 2:
+		bust_path = Kickers.legendary_portrait(id)
+		if game.legendary_unlocked(id):
+			label = "LEGENDARY"
+		else:
+			label = "LOCKED"
+			bust_on = false
 	_draw_card_bust(id, window, bust_on, bust_path)
 	var frame := _card_frame(Vector2i(int(rect.size.x), int(rect.size.y)))
 	if frame != null:
