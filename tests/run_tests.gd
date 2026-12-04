@@ -6680,8 +6680,8 @@ func _check_crowd_shimmer() -> void:
 	game._ensure_field(35.0)
 	var code: String = game._stand_shader.code
 	check(code.find("texture(stand_tex, UV)") >= 0 and code.find("UV +") < 0 and code.find("uv_offset") < 0 and code.find("UV =") < 0 and code.find("floor(UV.y * 512.0)") >= 0, "the stand shader samples the strips in place and does not scroll")
-	check(code.find("row < 3.0") >= 0 and code.find("row >= 152.0") >= 0 and code.find("row >= 163.0") >= 0 and code.find("row >= 293.0") >= 0 and code.find("row >= 461.0") >= 0 and code.find("row >= 470.0") >= 0, "the roof, rails, walkway, and base rows are left out of the shimmer")
-	check(code.find("filter_nearest") >= 0 and code.find("* 0.20") >= 0 and code.find("t < 1.2") >= 0 and code.find("24.0") >= 0 and code.find("shimmer_clock >= 0.0 ? shimmer_clock : TIME") >= 0, "fan dots ease up and down for 1.2 seconds, about 1 in 20 at a time")
+	check(code.find("row < 3.0") >= 0 and code.find("row >= 12.0") >= 0 and code.find("row >= 152.0") >= 0 and code.find("row >= 163.0") >= 0 and code.find("row < 183.0") >= 0 and code.find("row >= 186.0") >= 0 and code.find("row >= 293.0") >= 0 and code.find("row < 308.0") >= 0 and code.find("row >= 458.0") >= 0 and code.find("row >= 470.0") >= 0, "the roof, rails, walkway, base, and deck lips are left out of the bob")
+	check(code.find("filter_nearest") >= 0 and code.find("* 0.20") < 0 and code.find("3.2") >= 0 and code.find("0.8") >= 0 and code.find("* 2.0") >= 0 and code.find("shimmer_clock >= 0.0 ? shimmer_clock : TIME") >= 0, "fan dots bob up 2 pixels and back in 0.8 seconds, about 1 in 4 at a time")
 	var colors_in_shader := true
 	for rgb_value in game.STAND_ARCH_RGB:
 		var rgb: Vector3i = rgb_value
@@ -6709,7 +6709,7 @@ func _check_crowd_shimmer() -> void:
 	var walk: Color = strip_a.get_pixel(2, 168)
 	var fan: Color = strip_a.get_pixel(249, 16)
 	var gap: Color = strip_a.get_pixel(5, 16)
-	check(colors_in_shader and arch_ok and stray == 0 and game.stand_pixel_is_architecture(roof) and game.stand_pixel_is_architecture(rail) and game.stand_pixel_is_architecture(walk) and not game.stand_pixel_shimmers(roof) and not game.stand_pixel_shimmers(rail) and not game.stand_pixel_shimmers(walk) and not game.stand_pixel_shimmers(gap) and game.stand_pixel_shimmers(fan), "architecture colors are excluded from the shimmer and fan dots are not")
+	check(colors_in_shader and arch_ok and stray == 0 and game.stand_pixel_is_architecture(roof) and game.stand_pixel_is_architecture(rail) and game.stand_pixel_is_architecture(walk) and not game.stand_pixel_shimmers(roof) and not game.stand_pixel_shimmers(rail) and not game.stand_pixel_shimmers(walk) and not game.stand_pixel_shimmers(gap) and game.stand_pixel_shimmers(fan), "architecture colors are excluded from the bob and fan dots are not")
 	var paths: Dictionary = {}
 	for wall_name in ["Left", "Right", "Bowl"]:
 		var wall := game._stands.get_node(wall_name) as MeshInstance3D
@@ -6731,7 +6731,7 @@ func _check_crowd_shimmer() -> void:
 			if not path.begins_with("res://art/field/crowd-stand-strip-"):
 				wall_ok = false
 			paths[path] = true
-		check(wall_ok, "the %s stands use the shimmer shader" % wall_name)
+		check(wall_ok, "the %s stands use the bob shader" % wall_name)
 	check(paths.size() == 3, "left, right, and the bowl together use all three stand strips")
 	game.free()
 
