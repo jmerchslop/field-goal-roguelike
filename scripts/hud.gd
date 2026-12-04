@@ -1353,6 +1353,7 @@ func kicker_slot_at(point: Vector2) -> int:
 
 
 var _card_frames := {}
+var _card_plates := {}
 var _card_busts := {}
 
 
@@ -1460,8 +1461,8 @@ func go_hit(point: Vector2) -> bool:
 func _draw_skin_card(rect: Rect2, id: String, screen_card: Rect2) -> void:
 	var shadow := rect.position + Vector2(7, 8)
 	_fill_round(Rect2(shadow, rect.size), rect.size.y * (9.0 / 134.0), Color(0.0, 0.0, 0.0, 0.72))
+	_draw_card_plate(rect)
 	var window := _card_slice(rect, SelectCard.WIN_X, SelectCard.WIN_Y, SelectCard.WIN_W, SelectCard.WIN_H)
-	draw_rect(window, Color(0.03, 0.03, 0.035))
 	_draw_card_bust(id, window, true)
 	var frame := _card_frame(Vector2i(int(rect.size.x), int(rect.size.y)))
 	if frame != null:
@@ -1480,8 +1481,8 @@ func _draw_skin_card(rect: Rect2, id: String, screen_card: Rect2) -> void:
 func _draw_playing_card(rect: Rect2, id: String, unlocked: bool, picked: bool) -> void:
 	var shadow := rect.position + Vector2(7, 8)
 	_fill_round(Rect2(shadow, rect.size), rect.size.y * (9.0 / 134.0), Color(0.0, 0.0, 0.0, 0.72))
+	_draw_card_plate(rect)
 	var window := _card_slice(rect, SelectCard.WIN_X, SelectCard.WIN_Y, SelectCard.WIN_W, SelectCard.WIN_H)
-	draw_rect(window, Color(0.03, 0.03, 0.035))
 	_draw_card_bust(id, window, unlocked)
 	var frame := _card_frame(Vector2i(int(rect.size.x), int(rect.size.y)))
 	if frame != null:
@@ -1602,6 +1603,29 @@ func _pg_stack(lines: PackedStringArray, area: Rect2, size: int, color: Color, g
 		var width := BitmapFonts.measure_px("ui", lines[i], size)
 		_pg(lines[i], Vector2(area.position.x + (area.size.x - float(width)) * 0.5, y), size, ink)
 		y += float(step)
+
+
+func _draw_card_plate(rect: Rect2) -> void:
+	var plate := _card_plate(Vector2i(int(rect.size.x), int(rect.size.y)))
+	if plate != null:
+		draw_texture_rect(plate, rect, false)
+
+
+func _card_plate(size: Vector2i) -> Texture2D:
+	var key := "%d,%d" % [size.x, size.y]
+	if _card_plates.has(key):
+		return _card_plates[key]
+	var source := load(SelectCard.PLATE_PATH) as Texture2D
+	if source == null:
+		return null
+	var image := source.get_image()
+	if image == null:
+		return null
+	image = image.duplicate()
+	image.resize(size.x, size.y, Image.INTERPOLATE_NEAREST)
+	var picture := ImageTexture.create_from_image(image)
+	_card_plates[key] = picture
+	return picture
 
 
 func _card_frame(size: Vector2i) -> Texture2D:

@@ -5,6 +5,7 @@ extends RefCounted
 # Names, kit lines, and locked corners stay inside that set.
 
 const FRAME_PATH := "res://art/ui/playing-card.png"
+const PLATE_PATH := "res://art/ui/playing-card-background.png"
 const LOCKED_MARK := ".."
 
 # Portrait window and the two type bands, in the 96×134 art grid.

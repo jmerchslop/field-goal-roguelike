@@ -198,6 +198,12 @@ func _ready() -> void:
 			return
 		get_tree().quit(0)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "tradecard":
+		if not await _capture_trade_card():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "ring1a":
 		if not await _capture_ring1a():
 			get_tree().quit(1)
@@ -8660,6 +8666,25 @@ func _capture_draw_bridge() -> bool:
 			return false
 	board._shot_cam_hold = false
 	return true
+
+
+func _capture_trade_card() -> bool:
+	for id in Kickers.UNLOCKABLE:
+		SaveData.unlocks[id] = false
+	board.open_select()
+	board.refresh_view()
+	if not await _capture("trade_card_grid.png"):
+		return false
+	board.highlight = Kickers.slot_for(Kickers.COLE)
+	board.refresh_view()
+	if not await _capture("trade_card_locked.png"):
+		return false
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.select_back_slot = board.highlight
+	board.select_flip_age = -1.0
+	board.select_flip_to_back = true
+	board.refresh_view()
+	return await _capture("trade_card_flip.png")
 
 
 func _restore_pace2_save(had_file: bool, path: String, backup: PackedByteArray, had_willow: bool) -> void:
