@@ -16305,9 +16305,84 @@ func _check_pt37b() -> void:
 	game._bridge_hold = -1.0
 	var ear = game.get_node("/root/Sfx")
 	ear.kick_doink = false
+	ear.kick_wall = false
+	var wall_stream = load("res://audio/sfx/wallhit_b.ogg")
+	var wall_vorbis := wall_stream as AudioStreamOggVorbis
+	check(FileAccess.file_exists("res://audio/sfx/wallhit_b.ogg") and FileAccess.get_md5("res://audio/sfx/wallhit_b.ogg") == "cd65bcc1bb6bba2e9cdf29cd3daf0a5c" and wall_vorbis != null and not wall_vorbis.loop and is_zero_approx(wall_vorbis.loop_offset), "wallhit_b.ogg is the locked wall hit")
+	var played_before: int = ear.played.size()
+	var calls_before: int = ear.play_calls
+	var saved_played: Array = ear.played.duplicate()
 	game.tick_draw_bridge(0.0, 40.0, 0.5)
+	var after_judge: int = ear.played.size()
 	game._sync_kick_audio(KickLogic.Phase.FLIGHT, 30.0)
 	check(game.logic.result_text == "WALL" and game._bridge_hold >= 0.0 and near(game._bridge_time, game._bridge_hold) and not ear.kick_doink, "PT3-7B the ending frame calls WALL and stays silent")
+	var wall_plane: float = game.logic.wall_plane_forward()
+	var wall_hits := 0
+	var doink_hits := 0
+	for index in range(played_before, ear.played.size()):
+		var row: Dictionary = ear.played[index]
+		var file_name := str(row.get("file", ""))
+		if file_name == "wallhit_b.ogg":
+			wall_hits += 1
+		if file_name.begins_with("goalpostdoink"):
+			doink_hits += 1
+	var wall_player: AudioStreamPlayer = ear._players["wallhit"]
+	var doink_player: AudioStreamPlayer = ear._players["doink"]
+	check(after_judge == played_before and wall_plane > 30.0 and wall_plane <= 40.0 and wall_hits == 1 and doink_hits == 0 and ear.played.size() == played_before + 1 and ear.player_bus("wallhit") == "SFX" and wall_player != null and wall_player != doink_player and is_zero_approx(wall_player.volume_db), "a wall hit plays wallhit_b once, on the wall-plane crossing frame, and does not play goalpostdoink1")
+	game._sync_kick_audio(KickLogic.Phase.FLIGHT, 30.0)
+	check(ear.played.size() == played_before + 1, "a second look at the same wall crossing does not play wallhit_b again")
+	ear.kick_wall = false
+	ear.played.clear()
+	game.logic.result_text = "GOOD"
+	game.logic.ball_forward_yards = 40.0
+	game._bridge_time = 0.0
+	game._bridge_judged = false
+	game._bridge_hold = -1.0
+	game.tick_draw_bridge(0.0, 40.0, 0.5)
+	game._sync_kick_audio(KickLogic.Phase.FLIGHT, 30.0)
+	var missed_wall := false
+	for row in ear.played:
+		if str(row.get("file", "")) == "wallhit_b.ogg":
+			missed_wall = true
+	check(game.logic.result_text != "WALL" and not missed_wall and not ear.kick_wall, "crossing the wall plane when the result is not WALL does not play wallhit_b")
+	ear.kick_doink = false
+	ear.kick_wall = false
+	ear.played.clear()
+	game.logic.result_text = "DOINK"
+	game.logic.bank_shot = false
+	game.logic.ball_forward_yards = 40.0
+	game._sync_kick_audio(KickLogic.Phase.FLIGHT, 30.0)
+	var heard_doink := false
+	var heard_wall := false
+	for row in ear.played:
+		var heard := str(row.get("file", ""))
+		if heard.begins_with("goalpostdoink"):
+			heard_doink = true
+		if heard == "wallhit_b.ogg":
+			heard_wall = true
+	check(heard_doink and ear.kick_doink and not heard_wall and not ear.kick_wall, "a post doink still plays goalpostdoink1 and does not play wallhit_b")
+	var saved_wall: Array = ear._pools["wallhit"]
+	ear._pools["wallhit"] = []
+	ear.kick_wall = false
+	ear.kick_doink = false
+	ear.played.clear()
+	var quiet_calls: int = ear.play_calls
+	game.logic.result_text = "WALL"
+	game.logic.ball_forward_yards = 40.0
+	game._sync_kick_audio(KickLogic.Phase.FLIGHT, 30.0)
+	var fell_back := false
+	for row in ear.played:
+		var heard_missing := str(row.get("file", ""))
+		if heard_missing.begins_with("goalpostdoink") or heard_missing == "wallhit_b.ogg":
+			fell_back = true
+	check(not fell_back and ear.played.is_empty() and ear.play_calls == quiet_calls and not ear.kick_doink, "a missing wall-hit file does not play the post doink instead")
+	ear._pools["wallhit"] = saved_wall
+	ear.kick_doink = false
+	ear.kick_wall = false
+	ear.played.clear()
+	for item in saved_played:
+		ear.played.append(item)
+	ear.play_calls = calls_before
 	game.logic.phase = KickLogic.Phase.FLIGHT
 	game.logic.ball_forward_yards = 34.0
 	game.logic.ball_lateral_yards = 0.0

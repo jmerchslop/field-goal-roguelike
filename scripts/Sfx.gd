@@ -15,6 +15,7 @@ const POOL_NAMES := {
 	"air_good": ["goodaccuracykick", "goodaccuracykick2"],
 	"air_perfect": ["perfectaccuracykick", "perfectaccuracykick2"],
 	"doink": ["goalpostdoink1"],
+	"wallhit": ["wallhit_b"],
 	"menu": ["menuclick1", "menuclick2", "menuclick3"],
 	"ui": ["menuclick1", "menuclick2", "menuclick3"],
 	"cheer": ["crowdcheer1", "crowdcheer2"],
@@ -40,6 +41,7 @@ var kick_footsteps := false
 var kick_contact := false
 var kick_airborne := false
 var kick_doink := false
+var kick_wall := false
 var airborne_stops := 0
 # Contact plays at the strike. Air follows a moment later so the thud is heard.
 const AIR_AFTER_CONTACT_SEC := 0.12
@@ -74,7 +76,7 @@ func _ensure_players() -> void:
 				_assign_bus(_players[pool])
 		return
 	_air = _make_player("Airborne")
-	for pool in ["footsteps", "ballcontact", "shank", "doink", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
+	for pool in ["footsteps", "ballcontact", "shank", "doink", "wallhit", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
 		_players[pool] = _make_player(pool)
 	for pool in ["cheer", "groan", "ooh"]:
 		_assign_crowd(_players[pool])
@@ -143,9 +145,10 @@ func scan(root: String = "res://") -> void:
 	for pool in POOL_NAMES.keys():
 		var files: Array[String] = []
 		for alias in POOL_NAMES[pool]:
-			if not found.has(alias):
+			var key := normalize_stem(str(alias))
+			if not found.has(key):
 				continue
-			var path := str(found[alias])
+			var path := str(found[key])
 			if files.has(path):
 				continue
 			files.append(path)
@@ -170,6 +173,7 @@ func begin_kick() -> void:
 	kick_contact = false
 	kick_airborne = false
 	kick_doink = false
+	kick_wall = false
 	_mud_done = false
 
 
@@ -230,6 +234,13 @@ func post() -> String:
 		return ""
 	kick_doink = true
 	return play_pool("doink")
+
+
+func wall() -> String:
+	if kick_wall:
+		return ""
+	kick_wall = true
+	return play_pool("wallhit")
 
 
 func cue(context: String) -> String:

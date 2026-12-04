@@ -474,6 +474,9 @@ func _sync_kick_audio(phase_before: int, forward_before: float) -> void:
 	var hits_post := logic.result_text == "DOINK" or logic.bank_shot
 	if hits_post and forward_before < logic.kick_distance and logic.ball_forward_yards >= logic.kick_distance:
 		Sfx.post()
+	var wall_plane := logic.wall_plane_forward()
+	if logic.result_text == "WALL" and forward_before < wall_plane and logic.ball_forward_yards >= wall_plane:
+		Sfx.wall()
 
 
 func _choose_card(index: int) -> void:
