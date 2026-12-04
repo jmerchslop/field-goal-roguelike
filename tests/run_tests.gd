@@ -161,6 +161,7 @@ func _finish_live() -> void:
 	_check_pt37e2()
 	_check_pt37f()
 	_check_pt38a()
+	_check_pt38b()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -10015,11 +10016,11 @@ func _check_ring1b() -> void:
 				center_n += 1
 				center_max = maxf(center_max, gap)
 	var rate := float(fired) / float(maxi(dice_kicks, 1))
-	check(dice_kicks >= 4000 and rate > 0.47 and rate < 0.53, "dice fire on %s of %s kicks" % [rate, dice_kicks])
+	check(dice_kicks >= 4000 and rate > 0.79 and rate < 0.86, "dice leave the middle on %s of %s kicks" % [rate, dice_kicks])
 	check(gap_ok and shift_ok, "a fired shift is 1 to 3 yards and the ball stays within 6 of the posts")
-	check(wide_n > 0 and wide_max <= 6.001 and absf(wide_sum / float(wide_n) - 5.5) <= 0.75, "wide gap mean %s max %s" % [wide_sum / float(maxi(wide_n, 1)), wide_max])
-	check(hash_n > 0 and hash_max <= 6.001 and absf(hash_sum / float(hash_n) - 3.0) <= 0.35, "hash gap mean %s max %s" % [hash_sum / float(maxi(hash_n, 1)), hash_max])
-	check(center_n > 0 and center_max <= 3.001 and absf(center_sum / float(center_n) - 1.0) <= 0.25, "center gap mean %s max %s" % [center_sum / float(maxi(center_n, 1)), center_max])
+	check(wide_n > 0 and wide_max <= 6.001 and absf(wide_sum / float(wide_n) - 4.9) <= 0.4, "wide gap mean %s max %s" % [wide_sum / float(maxi(wide_n, 1)), wide_max])
+	check(hash_n > 0 and hash_max <= 6.001 and absf(hash_sum / float(hash_n) - 4.27) <= 0.25, "hash gap mean %s max %s" % [hash_sum / float(maxi(hash_n, 1)), hash_max])
+	check(center_n > 0 and center_max <= 3.001 and absf(center_sum / float(center_n) - 2.27) <= 0.2, "center gap mean %s max %s" % [center_sum / float(maxi(center_n, 1)), center_max])
 	var always := 0
 	for seed_value in 40:
 		var loaded := RunLogic.new()
@@ -16475,6 +16476,122 @@ func _check_pt37e1() -> void:
 	endless.open_tad(5)
 	check(endless.tad_level == 0 and not endless.tad_active(1) and not endless.posts_move() and near(endless.distance_yards(), RunTable.endless_distance(1)), "PT3-7E1 Endless forces TAD 0")
 	records.free()
+
+
+func _check_pt38b() -> void:
+	check(RunLogic.POST_DICE_WEIGHTS == [1, 3, 6, 9, 12, 15, 18], "PT3-8B the weights are 1, 3, 6, 9, 12, 15, 18")
+	var first := RunLogic.new()
+	first.new_run()
+	first.kick_number = 1
+	first._place_spot()
+	var first_state: int = first._dice_rng.state
+	check(first.post_shift_yards() == 0 and first._dice_rng.state == first_state, "PT3-8B Kick 1 stores post position 0")
+	var mover := RunLogic.new()
+	mover.new_run()
+	mover.kick_number = 4
+	mover._place_spot()
+	mover.force_weather(RunLogic.MOVING)
+	var mover_state: int = mover._dice_rng.state
+	check(mover.post_shift_yards() == 0 and mover._dice_rng.state == mover_state, "PT3-8B Moving posts stores post position 0 and does not roll the dice")
+	var crew := RunLogic.new()
+	crew.start_with_kicker(Kickers.WALK_ON)
+	crew.open_tad(5)
+	crew.kick_number = 3
+	crew._place_spot()
+	var crew_state: int = crew._dice_rng.state
+	check(crew.posts_move() and crew.post_shift_yards() == 0 and crew._dice_rng.state == crew_state, "PT3-8B TAD 5 moving posts do not roll the dice")
+	var center_n := 0
+	var center_line := 0
+	var hash_n := 0
+	var hash_line := 0
+	var wide_n := 0
+	var wide_line := 0
+	var legal := true
+	var spots: Array[int] = [-3, -2, -1, 0, 1, 2, 3]
+	for seed_value in 2500:
+		var center := RunLogic.new()
+		center.set_seed(7000 + seed_value)
+		center.new_run()
+		center.kick_number = 2
+		center._place_spot()
+		var center_shift := center.post_shift_yards()
+		center_n += 1
+		if center_shift == 0:
+			center_line += 1
+		if not spots.has(center_shift) or absf(center.spot_yards - float(center_shift)) > 6.001:
+			legal = false
+		var hashed := RunLogic.new()
+		hashed.set_seed(12000 + seed_value)
+		hashed.new_run()
+		hashed.kick_number = 4
+		hashed._place_spot()
+		var hash_shift := hashed.post_shift_yards()
+		hash_n += 1
+		if absf(hashed.spot_yards - float(hash_shift)) < 0.01:
+			hash_line += 1
+		if not spots.has(hash_shift) or absf(hashed.spot_yards - float(hash_shift)) > 6.001:
+			legal = false
+		var wide := RunLogic.new()
+		wide.set_seed(17000 + seed_value)
+		wide.new_run()
+		wide.kick_number = 8
+		wide._place_spot()
+		var wide_shift := wide.post_shift_yards()
+		wide_n += 1
+		if absf(wide.spot_yards - float(wide_shift)) < 0.01:
+			wide_line += 1
+		if not spots.has(wide_shift) or absf(wide.spot_yards - float(wide_shift)) > 6.001:
+			legal = false
+	var center_rate := float(center_line) / float(center_n)
+	var hash_rate := float(hash_line) / float(hash_n)
+	check(absf(center_rate - (1.0 / 37.0)) < 0.012, "PT3-8B a center kicker is in line about 2.7 percent of the time, got %s" % center_rate)
+	check(absf(hash_rate - (1.0 / 64.0)) < 0.012, "PT3-8B a hash kicker is in line about 1.6 percent of the time, got %s" % hash_rate)
+	check(wide_line == 0, "PT3-8B a wide kicker is never in line")
+	check(legal, "PT3-8B a rolled post spot is always one of the seven markers and never more than 6 yards from the kicker")
+	var tad_middle := false
+	for seed_value in 80:
+		for kick in range(2, 11):
+			var loaded := RunLogic.new()
+			loaded.set_seed(21000 + seed_value * 20 + kick)
+			loaded.new_run()
+			loaded.tad_level = 2
+			loaded.kick_number = kick
+			loaded._place_spot()
+			if loaded.posts_move():
+				continue
+			if loaded.post_shift_yards() == 0:
+				tad_middle = true
+	check(not tad_middle, "PT3-8B with TAD 2, from kick 2, the post position is never 0")
+	var kept := RunLogic.new()
+	kept.set_seed(11)
+	kept.new_run()
+	kept.kick_number = 4
+	kept._place_spot()
+	var kept_shift := kept.post_shift_yards()
+	kept.kick_resolved = true
+	kept.last_result_made = false
+	kept.phase = RunLogic.Phase.PLAYING
+	check(kept.begin_retry() and kept.post_shift_yards() == kept_shift, "PT3-8B a retry keeps the stored post position")
+	var saved := RunLogic.new()
+	saved.start_with_kicker(Kickers.WALK_ON)
+	saved.kick_number = 6
+	saved._place_spot()
+	saved.post_shifts[6] = 2
+	var payload: Dictionary = saved.export_resume()
+	var back := RunLogic.new()
+	back.import_resume(payload)
+	back.kick_number = 6
+	back._place_spot()
+	var back_state: int = back._dice_rng.state
+	check(back.post_shift_yards() == 2 and back._dice_rng.state == back_state, "PT3-8B a saved post_shifts value round-trips and is not rerolled on load")
+	check(_ring1b_sequence(false) == _ring1b_sequence(true), "PT3-8B the dice still do not change the wind or weather sequence")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0, "PT3-8B there is no new save key and save.cfg meta/version stays 1")
+	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
+	var roll_at := rules.find("func _roll_post_shift")
+	var roll_end := rules.find("\nfunc ", roll_at + 8)
+	var roll_body := rules.substr(roll_at, roll_end - roll_at)
+	check(roll_body.find("randf") < 0 and roll_body.find("POST_DICE_CHANCE") < 0 and roll_body.find("randi()") >= 0, "PT3-8B the roll is one weighted draw on the dice generator")
 
 
 func _check_pt38a() -> void:

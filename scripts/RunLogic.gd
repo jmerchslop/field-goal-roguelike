@@ -610,19 +610,35 @@ func post_shift_yards() -> int:
 	return int(post_shifts[kick_number])
 
 
+# Gap 0 through 6. In line is the lightest. A 6 yard gap is the heaviest.
+const POST_DICE_WEIGHTS: Array[int] = [1, 3, 6, 9, 12, 15, 18]
+
+
 func _roll_post_shift() -> int:
 	if kick_number <= 1 or posts_move():
 		return 0
-	var chance := 1.0 if tad_active(2) else KickConstants.POST_DICE_CHANCE
-	if _dice_rng.randf() >= chance:
-		return 0
 	var legal: Array[int] = []
-	for yards in [-3, -2, -1, 1, 2, 3]:
-		if absf(spot_yards - float(yards)) <= KickConstants.POST_DICE_MAX_GAP:
-			legal.append(int(yards))
-	if legal.is_empty():
+	var weights: Array[int] = []
+	var total := 0
+	for yards in [-3, -2, -1, 0, 1, 2, 3]:
+		if tad_active(2) and yards == 0:
+			continue
+		var gap := int(round(absf(spot_yards - float(yards))))
+		if float(gap) > KickConstants.POST_DICE_MAX_GAP or gap >= POST_DICE_WEIGHTS.size():
+			continue
+		var weight := POST_DICE_WEIGHTS[gap]
+		legal.append(int(yards))
+		weights.append(weight)
+		total += weight
+	if total <= 0:
 		return 0
-	return legal[_dice_rng.randi() % legal.size()]
+	var pick := _dice_rng.randi() % total
+	var walked := 0
+	for i in legal.size():
+		walked += int(weights[i])
+		if pick < walked:
+			return int(legal[i])
+	return int(legal[legal.size() - 1])
 
 
 func _curse_weight() -> int:
