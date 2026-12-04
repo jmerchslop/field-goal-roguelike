@@ -128,7 +128,8 @@ var _skirt_mat: ShaderMaterial
 var _beam_span := -1.0
 var _beam_tee_x := 0.0
 var _beam_tee_z := -1.0
-var _stand_mats: Array[StandardMaterial3D] = []
+var _stand_mats: Array[ShaderMaterial] = []
+var _stand_shader: Shader
 var lights_look := {
 	"on": false,
 	"beams": 0,
@@ -194,6 +195,25 @@ const CLEAR_EDGE := Color(0.64, 0.80, 0.95)
 # About 35% darker than white, pulled toward cool navy. Stands are about 20% darker.
 const DUSK_SKY := Color(0.58, 0.66, 0.82)
 const DUSK_STAND := Color(0.78, 0.80, 0.84)
+# Painted stand colors that must stay still: roof, base, rails, walkway.
+const STAND_ARCH_RGB: Array[Vector3i] = [
+	Vector3i(20, 21, 25),
+	Vector3i(14, 15, 18),
+	Vector3i(22, 23, 27),
+	Vector3i(158, 195, 225),
+	Vector3i(120, 160, 196),
+	Vector3i(196, 222, 240),
+	Vector3i(196, 150, 98),
+	Vector3i(236, 196, 140),
+	Vector3i(121, 93, 60),
+	Vector3i(146, 121, 86),
+	Vector3i(34, 32, 32),
+]
+# Fan dots are the speckles brighter than the near-black gaps.
+const STAND_DOT_MIN := 52
+const STAND_SHIMMER_LIFT := 0.20
+const STAND_SHIMMER_SEC := 1.2
+const STAND_SHIMMER_CYCLE := 24.0
 const LIGHT_SIDE_PATH := "res://art/field/floodlight-sideline.png"
 const LIGHT_SIDE_B_PATH := "res://art/field/floodlight-sideline-b.png"
 const LIGHT_END_PATH := "res://art/field/floodlight-endzone.png"
@@ -3708,15 +3728,50 @@ func _add_stand_quad(tool: SurfaceTool, origin: Vector3, axis: Vector3, normal: 
 		tool.add_vertex(points[index])
 
 
-func _stand_material(variant: int) -> StandardMaterial3D:
-	var paint := _mat(Color.WHITE, 1.0)
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+func stand_pixel_is_architecture(color: Color) -> bool:
+	var red := int(round(color.r * 255.0))
+	var green := int(round(color.g * 255.0))
+	var blue := int(round(color.b * 255.0))
+	for rgb in STAND_ARCH_RGB:
+		if red == rgb.x and green == rgb.y and blue == rgb.z:
+			return true
+	return false
+
+
+func stand_pixel_shimmers(color: Color) -> bool:
+	if stand_pixel_is_architecture(color):
+		return false
+	var peak := maxi(int(round(color.r * 255.0)), maxi(int(round(color.g * 255.0)), int(round(color.b * 255.0))))
+	return peak >= STAND_DOT_MIN
+
+
+func _stand_shader_code() -> String:
+	var arch_tests := ""
+	for rgb in STAND_ARCH_RGB:
+		var encoded := Color(float(rgb.x) / 255.0, float(rgb.y) / 255.0, float(rgb.z) / 255.0)
+		var linear := encoded.srgb_to_linear()
+		arch_tests += "\tif (near_col(c, vec3(%s, %s, %s))) {\n\t\treturn true;\n\t}\n" % [String.num(linear.r, 6), String.num(linear.g, 6), String.num(linear.b, 6)]
+	# 52/255, converted the same way the texture sample arrives.
+	var dot_min := Color(52.0 / 255.0, 0, 0).srgb_to_linear().r
+	return "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nuniform sampler2D stand_tex : source_color, filter_nearest, repeat_enable;\nuniform vec3 dusk_tint = vec3(1.0);\nuniform float shimmer_clock = -1.0;\nvarying vec3 local_pos;\nvoid vertex() {\n\tlocal_pos = VERTEX;\n}\nbool near_col(vec3 c, vec3 target) {\n\tvec3 d = abs(c - target);\n\treturn max(d.r, max(d.g, d.b)) <= 0.004;\n}\nbool is_arch(vec3 c) {\n%s\treturn false;\n}\nbool arch_row(float row) {\n\treturn row < 3.0 || (row >= 152.0 && row < 160.0) || (row >= 163.0 && row < 177.0) || (row >= 293.0 && row < 305.0) || (row >= 461.0 && row < 470.0) || row >= 470.0;\n}\nfloat stand_hash(vec2 texel, vec2 cell) {\n\tvec2 p = texel + cell * vec2(19.0, 47.0);\n\treturn fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n}\nvoid fragment() {\n\tvec3 tex = texture(stand_tex, UV).rgb;\n\tfloat row = floor(UV.y * 512.0);\n\tfloat lift = 0.0;\n\tif (!arch_row(row) && !is_arch(tex) && max(tex.r, max(tex.g, tex.b)) >= %s) {\n\t\tvec2 texel = floor(UV * vec2(1024.0, 512.0));\n\t\tvec2 cell = floor(local_pos.xz);\n\t\tfloat phase = stand_hash(texel, cell);\n\t\tfloat now = shimmer_clock >= 0.0 ? shimmer_clock : TIME;\n\t\tfloat t = mod(now + phase * 24.0, 24.0);\n\t\tif (t < 1.2) {\n\t\t\tlift = sin(t / 1.2 * 3.14159265) * 0.20;\n\t\t}\n\t}\n\tvec3 rgb = min(tex * (1.0 + lift), vec3(1.0));\n\tALBEDO = rgb * dusk_tint;\n}\n" % [arch_tests, String.num(dot_min, 6)]
+
+
+func _ensure_stand_shader() -> Shader:
+	if _stand_shader != null:
+		return _stand_shader
+	_stand_shader = Shader.new()
+	_stand_shader.code = _stand_shader_code()
+	return _stand_shader
+
+
+func _stand_material(variant: int) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = _ensure_stand_shader()
+	paint.set_shader_parameter("dusk_tint", Vector3.ONE)
 	var path := _STAND_PATHS[variant]
 	var texture := load(path) as Texture2D
 	if texture != null:
-		paint.albedo_texture = texture
+		paint.set_shader_parameter("stand_tex", texture)
 	_stand_mats.append(paint)
 	return paint
 
@@ -4027,7 +4082,7 @@ func _apply_lights_look() -> void:
 	if _sky_mat != null:
 		_sky_mat.set_shader_parameter("dusk_tint", Vector3(sky.r, sky.g, sky.b))
 	for paint in _stand_mats:
-		paint.albedo_color = stands
+		paint.set_shader_parameter("dusk_tint", Vector3(stands.r, stands.g, stands.b))
 	if _skirt_mat != null:
 		var edge := DUSK_SKY if on else CLEAR_EDGE
 		_skirt_mat.set_shader_parameter("edge_color", Vector3(edge.r, edge.g, edge.b))

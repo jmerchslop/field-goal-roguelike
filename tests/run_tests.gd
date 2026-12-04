@@ -138,6 +138,7 @@ func _finish_live() -> void:
 	_check_ring_flight_live()
 	_check_aim_cone()
 	_check_ball_trail()
+	_check_crowd_shimmer()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -6604,6 +6605,70 @@ func _cone_width_at(distance: float, post_width: float) -> float:
 	return lerpf(0.16, post_width * 0.5, along) * 2.0
 
 
+func _check_crowd_shimmer() -> void:
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game._ensure_field(35.0)
+	var code: String = game._stand_shader.code
+	check(code.find("texture(stand_tex, UV)") >= 0 and code.find("UV +") < 0 and code.find("uv_offset") < 0 and code.find("UV =") < 0 and code.find("floor(UV.y * 512.0)") >= 0, "the stand shader samples the strips in place and does not scroll")
+	check(code.find("row < 3.0") >= 0 and code.find("row >= 152.0") >= 0 and code.find("row >= 163.0") >= 0 and code.find("row >= 293.0") >= 0 and code.find("row >= 461.0") >= 0 and code.find("row >= 470.0") >= 0, "the roof, rails, walkway, and base rows are left out of the shimmer")
+	check(code.find("filter_nearest") >= 0 and code.find("* 0.20") >= 0 and code.find("t < 1.2") >= 0 and code.find("24.0") >= 0 and code.find("shimmer_clock >= 0.0 ? shimmer_clock : TIME") >= 0, "fan dots ease up and down for 1.2 seconds, about 1 in 20 at a time")
+	var colors_in_shader := true
+	for rgb_value in game.STAND_ARCH_RGB:
+		var rgb: Vector3i = rgb_value
+		var linear := Color(float(rgb.x) / 255.0, float(rgb.y) / 255.0, float(rgb.z) / 255.0).srgb_to_linear()
+		var red := String.num(linear.r, 6)
+		var green := String.num(linear.g, 6)
+		var blue := String.num(linear.b, 6)
+		if code.find(red) < 0 or code.find(green) < 0 or code.find(blue) < 0:
+			colors_in_shader = false
+	var bands: Array[Vector2i] = [Vector2i(0, 3), Vector2i(152, 160), Vector2i(163, 177), Vector2i(293, 305), Vector2i(461, 470), Vector2i(470, 512)]
+	var arch_ok := true
+	var stray := 0
+	for file in ["crowd-stand-strip-a.png", "crowd-stand-strip-b.png", "crowd-stand-strip-c.png"]:
+		var tex := load("res://art/field/" + file) as Texture2D
+		var img := tex.get_image()
+		for band in bands:
+			for y in range(band.x, band.y):
+				for x in range(img.get_width()):
+					if not game.stand_pixel_is_architecture(img.get_pixel(x, y)):
+						arch_ok = false
+						stray += 1
+	var strip_a := (load("res://art/field/crowd-stand-strip-a.png") as Texture2D).get_image()
+	var roof: Color = strip_a.get_pixel(0, 0)
+	var rail: Color = strip_a.get_pixel(1, 153)
+	var walk: Color = strip_a.get_pixel(2, 168)
+	var fan: Color = strip_a.get_pixel(249, 16)
+	var gap: Color = strip_a.get_pixel(5, 16)
+	check(colors_in_shader and arch_ok and stray == 0 and game.stand_pixel_is_architecture(roof) and game.stand_pixel_is_architecture(rail) and game.stand_pixel_is_architecture(walk) and not game.stand_pixel_shimmers(roof) and not game.stand_pixel_shimmers(rail) and not game.stand_pixel_shimmers(walk) and not game.stand_pixel_shimmers(gap) and game.stand_pixel_shimmers(fan), "architecture colors are excluded from the shimmer and fan dots are not")
+	var paths: Dictionary = {}
+	for wall_name in ["Left", "Right", "Bowl"]:
+		var wall := game._stands.get_node(wall_name) as MeshInstance3D
+		var mesh := wall.mesh as ArrayMesh
+		var surfaces := 0
+		if mesh != null:
+			surfaces = mesh.get_surface_count()
+		var wall_ok := surfaces > 0
+		for surface in surfaces:
+			var mat := mesh.surface_get_material(surface) as ShaderMaterial
+			if mat == null or mat.shader != game._stand_shader:
+				wall_ok = false
+				continue
+			var tex := mat.get_shader_parameter("stand_tex") as Texture2D
+			if tex == null:
+				wall_ok = false
+				continue
+			var path := str(tex.resource_path)
+			if not path.begins_with("res://art/field/crowd-stand-strip-"):
+				wall_ok = false
+			paths[path] = true
+		check(wall_ok, "the %s stands use the shimmer shader" % wall_name)
+	check(paths.size() == 3, "left, right, and the bowl together use all three stand strips")
+	game.free()
+
+
 func _check_ball_trail() -> void:
 	check(KickLogic.classify(40.0, 35.0, 0.0) == "GOOD", "judging is unchanged")
 	check(near(KickLogic.flight_time_seconds(35.0), KickConstants.FLIGHT_TIME_BASE_SEC + KickConstants.FLIGHT_TIME_PER_YARD * 35.0), "flight time is unchanged")
@@ -7438,7 +7503,7 @@ func _check_light_beams() -> void:
 	_check_live_ground(game, float(game.logic.kick_distance), false)
 	check(_glare_hidden(game), "a normal kick has no lamp glare")
 	check(_dusk_channel(game, 0) > 0.99 and _dusk_channel(game, 2) > 0.99, "a normal sky is not dusk tinted")
-	check(game._stand_mats.size() > 0 and near(game._stand_mats[0].albedo_color.r, 1.0), "stands stay full strength on a normal kick")
+	check(game._stand_mats.size() > 0 and near(_stand_tint_channel(game, 0), 1.0), "stands stay full strength on a normal kick")
 	game.run.practicing = true
 	game.run.weather = RunLogic.LIGHTS
 	game.refresh_view()
@@ -7486,7 +7551,7 @@ func _check_light_beams() -> void:
 	_aim_live_kick(game, held_dist, held_spot)
 	check(_pools_near_tee(game, Vector3(held_spot, 0.0, held_dist)), "the live aim check put the beams back on the original tee")
 	check(_dusk_channel(game, 2) > _dusk_channel(game, 0) and _dusk_channel(game, 0) < 0.7, "the sky picks up a darker navy tint")
-	check(near(game._stand_mats[0].albedo_color.r, game.DUSK_STAND.r), "the stands darken on the boss kick")
+	check(near(_stand_tint_channel(game, 0), game.DUSK_STAND.r), "the stands darken on the boss kick")
 	check(game._beams != null and game._beams.visible, "beam meshes are in the world")
 	var pools := 0
 	for child in game._beams.get_children():
@@ -7698,6 +7763,19 @@ func _glare_hidden(game) -> bool:
 	if game._beams == null:
 		return true
 	return not game._beams.visible
+
+
+func _stand_tint_channel(game, index: int) -> float:
+	if game._stand_mats.is_empty():
+		return -1.0
+	var raw: Variant = game._stand_mats[0].get_shader_parameter("dusk_tint")
+	if raw is Vector3:
+		var vec: Vector3 = raw
+		return vec[index]
+	if raw is Color:
+		var col: Color = raw
+		return col[index]
+	return -1.0
 
 
 func _dusk_channel(game, index: int) -> float:
