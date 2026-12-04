@@ -72,7 +72,7 @@ static func footer(id: String) -> String:
 static func entries(id: String) -> Array:
 	if id == "bosses5":
 		return [
-			_entry(RunLogic.ICED, "Snow on the field. The accuracy needle fades out right after it starts down and comes back by halfway. Press by feel.", "iced"),
+			_entry(RunLogic.ICED, "Snow on the field. The accuracy needle fades out right after it starts down and stays faded through the scoring zone. Press by feel.", "iced"),
 			_entry(RunLogic.SQUEEZE, "The uprights pull in from {normal_gap} to {squeeze} yards apart. Less room for a hook.", "narrow"),
 			_entry(RunLogic.MONSOON, "Rain and mud at once. Rain makes both needles {rain_pct}% faster. Mud makes the power needle shake as it climbs.", "monsoon"),
 			_entry(RunLogic.LIGHTS, "A night kick under the floodlights. Both needles run {lights_pct}% faster.", "lights"),

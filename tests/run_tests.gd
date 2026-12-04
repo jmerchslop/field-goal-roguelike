@@ -160,6 +160,7 @@ func _finish_live() -> void:
 	_check_pt37e1()
 	_check_pt37e2()
 	_check_pt37f()
+	_check_pt38a()
 	_check_pt33c()
 	_check_pt33d()
 	_check_pt33e()
@@ -1357,17 +1358,17 @@ func _check_wind_and_pool() -> void:
 	head_kick.wind_speed = 10
 	head_kick.wind_direction = 180.0
 	_lock_power_at(head_kick, 50.0)
-	check(tail_kick.max_range > head_kick.max_range + 7.0, "check 8 a tailwind flies farther than a headwind (%s vs %s)" % [tail_kick.max_range, head_kick.max_range])
+	check(tail_kick.max_range > head_kick.max_range + 4.0, "check 8 a tailwind flies farther than a headwind (%s vs %s)" % [tail_kick.max_range, head_kick.max_range])
 	var storm := RunLogic.new()
 	storm.new_run()
 	storm.give(Loadout.STORM_CHASER, 1)
 	storm.set_wind(10.0, 90.0)
 	storm.resolve_kick("GOOD", 2.0, false)
 	check(storm.score_line.find("wind") >= 0, "Storm Chaser shows up in the score line: %s" % storm.score_line)
-	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, false), 4.0, 0.05), "10 mph of tailwind adds 4 yards")
-	check(near(KickLogic.wind_range_delta(10.0, 180.0, 0, false), -4.0, 0.05), "10 mph of headwind takes 4 yards")
-	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, true), 6.0, 0.05), "Thin Air boosts only the tailwind")
-	check(near(KickLogic.wind_range_delta(10.0, 180.0, 0, true), -4.0, 0.05), "Thin Air does not boost a headwind")
+	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, false), 2.2, 0.05), "10 mph of tailwind adds 2.2 yards")
+	check(near(KickLogic.wind_range_delta(10.0, 180.0, 0, false), -2.2, 0.05), "10 mph of headwind takes 2.2 yards")
+	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, true), 3.3, 0.05), "Thin Air boosts only the tailwind")
+	check(near(KickLogic.wind_range_delta(10.0, 180.0, 0, true), -2.2, 0.05), "Thin Air does not boost a headwind")
 	var low := RunLogic.new()
 	low.new_run()
 	low.give(Loadout.STICKER, 1)
@@ -1510,7 +1511,7 @@ func _check_weather_and_bosses() -> void:
 	var gone := RunLogic.iced_needle_alpha(true, true, 80.0, 15.0 - RunLogic.ICED_FADE_OUT * 30.0)
 	check(gone < 0.05, "ICED needle is gone before halfway down the right arc, alpha %s" % gone)
 	var back := RunLogic.iced_needle_alpha(true, true, 80.0, 0.0)
-	check(near(back, 1.0), "ICED needle is fully visible again halfway down the right arc")
+	check(near(back, 0.70, 0.02) and not near(back, 1.0), "ICED needle is about 70 percent visible halfway down the right arc, alpha %s" % back)
 	var later := RunLogic.iced_needle_alpha(true, true, 80.0, -8.0)
 	check(near(later, 1.0), "ICED needle stays visible after halfway")
 	check(near(RunLogic.iced_needle_alpha(false, true, 80.0, 40.0), 1.0), "Ice Veins never fades the needle")
@@ -5020,7 +5021,7 @@ func _check_wind_visor_path() -> void:
 	var tail := _visor_kick(Kickers.WALK_ON, 10.0, 0.0)
 	var high := _visor_kick(Kickers.WALK_ON, 10.0, 0.0)
 	high.stats.thin_air = true
-	check(float(high.preview_plan()["travel"]) > float(tail.preview_plan()["travel"]) + 1.0, "High-Air's tailwind bonus lengthens the preview")
+	check(float(high.preview_plan()["travel"]) > float(tail.preview_plan()["travel"]) + 0.5, "High-Air's tailwind bonus lengthens the preview")
 	var snowed := _visor_kick(Kickers.WALK_ON, 0.0, 0.0)
 	snowed.snow_range = true
 	snowed.snow_penalty = 4.0
@@ -6800,7 +6801,7 @@ func _check_live_field() -> void:
 	game._place_weather()
 	var calm := (game._rain.process_material as ParticleProcessMaterial).gravity
 	check(absf(calm.x) < 0.2, "calm rain falls without a sideways lean, gravity %s" % calm)
-	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, false), 4.0), "wind range math is unchanged")
+	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, false), 2.2), "wind range math is 2.2 yards at 10 mph")
 	game.force_weather(RunLogic.CLEAR)
 	game.logic.phase = KickLogic.Phase.AIMING
 	game.logic.aim_degrees = 0.0
@@ -10743,10 +10744,10 @@ func _check_mtr1() -> void:
 	check(_mtr1_same(wide, [90.0, 63.0, 63.0, 49.5, 49.5, 40.5, 40.5, 27.0, 27.0, 0.0, 90.0, 77.142857, 180.0, 90.0, 90.0, 81.0]), "an OVERPOWER width keeps the old band angles")
 	check(_mtr1_same(paid, [90.0, 63.0, 63.0, 49.5, 49.5, 40.5, 40.5, 27.0, 27.0, 0.0, 90.0, 77.142857, 180.0, 90.0, 90.0, 81.0, 90.0, 77.142857]), "a paid OVERPOWER adds the same flash angles")
 	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 15.0), 1.0), "the iced needle is solid at the start of the sweep")
-	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 12.0), 0.41701, 0.001), "the iced needle is mid-fade at e=12")
-	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 10.0), 0.015648, 0.001), "the iced needle is almost gone at e=10")
+	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 12.0), 0.259259, 0.001), "the iced needle is mid-fade at e=12")
+	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 10.0), 0.002699, 0.001), "the iced needle is almost gone at e=10")
 	check(RunLogic.iced_needle_alpha(true, true, 80.0, 10.0) <= 0.02, "the needle draw is skipped at alpha 0.02 and below")
-	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 6.0), 0.316406, 0.001), "the iced needle is coming back at e=6")
+	check(near(RunLogic.iced_needle_alpha(true, true, 80.0, 6.0), 0.182570, 0.001), "the iced needle is coming back at e=6")
 	check(near(RunLogic.iced_needle_alpha(false, true, 80.0, 12.0), 1.0) and near(RunLogic.iced_needle_alpha(true, false, 80.0, 12.0), 1.0), "the fade stays off outside an iced accuracy sweep")
 	var body := FileAccess.get_file_as_string("res://scripts/hud.gd")
 	var start := body.find("func _draw_meter")
@@ -16217,7 +16218,7 @@ func _check_pt37c() -> void:
 	blown.stats.visor_resist = 0.2
 	var cut_travel := float(blown.carry_plan(100.0, 0.0)["travel"])
 	var logic_src := FileAccess.get_file_as_string("res://scripts/KickLogic.gd")
-	check(near(cut_travel - open_travel, 1.28, 0.05) and logic_src.find("blown *= maxf(0.0, 1.0 - stats.visor_resist)") >= 0, "PT3-7C Wind Visor still cuts the blown wind")
+	check(near(cut_travel - open_travel, 0.704, 0.05) and logic_src.find("blown *= maxf(0.0, 1.0 - stats.visor_resist)") >= 0, "PT3-7C Wind Visor still cuts the blown wind")
 	var saw_tunnel := false
 	for seed_value in range(1, 48):
 		var rolled := RunLogic.new()
@@ -16474,6 +16475,60 @@ func _check_pt37e1() -> void:
 	endless.open_tad(5)
 	check(endless.tad_level == 0 and not endless.tad_active(1) and not endless.posts_move() and near(endless.distance_yards(), RunTable.endless_distance(1)), "PT3-7E1 Endless forces TAD 0")
 	records.free()
+
+
+func _check_pt38a() -> void:
+	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, false), 2.2), "PT3-8A 10 mph of tailwind adds 2.2 yards")
+	check(near(KickLogic.wind_range_delta(10.0, 180.0, 0, false), -2.2), "PT3-8A 10 mph of headwind takes 2.2 yards")
+	check(near(KickLogic.wind_range_delta(18.0, 0.0, 0, false), 3.96), "PT3-8A 18 mph of tailwind adds 3.96 yards")
+	check(near(KickLogic.wind_range_delta(10.0, 0.0, 0, true), 3.3) and near(KickLogic.wind_range_delta(10.0, 180.0, 0, true), -2.2), "PT3-8A Thin Air still multiplies only a tailwind, so 10 mph of tailwind with Thin Air is 3.3 yards, and a headwind is not boosted")
+	check(near(KickLogic.preview_forward(50.0), 20.0), "PT3-8A the aiming preview length stays at 0.4")
+	var drift := KickLogic.drift_at_uprights(18.0, 90.0, 40.0, 0, 0, "standard")
+	check(near(drift, 18.0 * 0.0065 * 40.0), "PT3-8A sideways drift at the uprights is unchanged. 18 mph of pure crosswind still uses 0.0065")
+	var just := RunLogic.iced_needle_alpha(true, true, 80.0, 15.0)
+	check(near(just, 1.0), "PT3-8A Iced needle is still visible just after MAX")
+	var gone := RunLogic.iced_needle_alpha(true, true, 80.0, 15.0 - 0.15 * 30.0)
+	check(gone < 0.02, "PT3-8A Iced needle is gone by 15 percent of the accuracy trip, alpha %s" % gone)
+	var zone := RunLogic.iced_needle_alpha(true, true, 80.0, 15.0 - 0.45 * 30.0)
+	check(near(zone, 0.57, 0.02), "PT3-8A at 45 percent of the trip, entering the PERFECT zone, the Iced needle is about 57 percent visible, alpha %s" % zone)
+	var mid := RunLogic.iced_needle_alpha(true, true, 80.0, 0.0)
+	check(near(mid, 0.70, 0.02) and mid < 0.95, "PT3-8A at 50 percent of the trip, the Iced needle is about 70 percent visible, not fully visible, alpha %s" % mid)
+	var full := RunLogic.iced_needle_alpha(true, true, 80.0, 15.0 - 0.70 * 30.0)
+	check(near(full, 1.0), "PT3-8A at 70 percent of the trip, the Iced needle is fully visible again")
+	var boss := RunLogic.new()
+	boss.start_with_kicker(Kickers.WALK_ON)
+	boss.force_weather(RunLogic.ICED)
+	var cursed := RunLogic.new()
+	cursed.start_with_kicker(Kickers.WALK_ON)
+	cursed.curse_ids = [Loadout.ICED]
+	cursed.rebuild_stats()
+	var shared := 15.0 - 0.45 * 30.0
+	check(boss.needle_fades() and cursed.needle_fades() and near(RunLogic.iced_needle_alpha(boss.needle_fades(), true, 80.0, shared), RunLogic.iced_needle_alpha(cursed.needle_fades(), true, 80.0, shared)), "PT3-8A the Iced boss and the Iced curse share the fade")
+	var cage := RunLogic.new()
+	cage.start_with_kicker(Kickers.WALK_ON)
+	cage.give(Loadout.ICE_CAGE, 1)
+	cage.force_weather(RunLogic.ICED)
+	var plain := RunLogic.new()
+	plain.start_with_kicker(Kickers.WALK_ON)
+	check(not cage.needle_fades() and not plain.needle_fades() and near(RunLogic.iced_needle_alpha(cage.needle_fades(), true, 80.0, 0.0), 1.0) and near(RunLogic.iced_needle_alpha(false, true, 80.0, 0.0), 1.0), "PT3-8A Ice Cage, and a normal kick, keep the needle opaque")
+	var iced_body := ""
+	for entry in HowToPlay.entries("bosses5"):
+		if str(entry["id"]) == RunLogic.ICED:
+			iced_body = str(entry["body"])
+	check(iced_body == "Snow on the field. The accuracy needle fades out right after it starts down and stays faded through the scoring zone. Press by feel." and iced_body.find("-") < 0 and iced_body.find("stays faded through the scoring zone") >= 0, "PT3-8A How to Play Iced text says the needle stays faded through the scoring zone, and has no hyphen")
+	var save_src := FileAccess.get_file_as_string("res://scripts/SaveData.gd")
+	check(save_src.find("set_value(\"meta\", \"version\", 1)") >= 0, "PT3-8A there is no new save key and save.cfg meta/version stays 1")
+	var logic := FileAccess.get_file_as_string("res://scripts/KickLogic.gd")
+	var delta_at := logic.find("static func wind_range_delta")
+	var delta_end := logic.find("\nstatic func ", delta_at + 8)
+	var delta_body := logic.substr(delta_at, delta_end - delta_at)
+	var preview_at := logic.find("static func preview_forward")
+	var preview_end := logic.find("\nstatic func ", preview_at + 8)
+	var preview_body := logic.substr(preview_at, preview_end - preview_at)
+	var drift_at := logic.find("static func drift_at_uprights")
+	var drift_end := logic.find("\nstatic func ", drift_at + 8)
+	var drift_body := logic.substr(drift_at, drift_end - drift_at)
+	check(delta_body.find("* 0.22") >= 0 and delta_body.find("0.4") < 0 and preview_body.find("* 0.4") >= 0 and drift_body.find("0.0065") >= 0, "PT3-8A the distance factor is 0.22, the preview stays 0.4, and drift stays 0.0065")
 
 
 func _check_pt37f() -> void:

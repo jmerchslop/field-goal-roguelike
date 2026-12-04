@@ -1285,10 +1285,10 @@ static func _weighted_weather(kick: int, rng: RandomNumberGenerator) -> String:
 
 # How far the accuracy needle has traveled down the right arc, 0 to 1.
 # 0 is just after MAX (e=+15). 1 is the ACCURACY label (e=-15).
-# The iced needle fades out over the first 18% of that trip and is fully back by halfway.
+# The iced needle fades out over the first 15% of that trip and is fully back at 70%.
 # A needle value above +15 is still the locked power, on the leftover left-side travel.
-const ICED_FADE_OUT := 0.18
-const ICED_VISIBLE_AT := 0.5
+const ICED_FADE_OUT := 0.15
+const ICED_VISIBLE_AT := 0.70
 
 
 static func iced_needle_alpha(fades: bool, on_accuracy: bool, _power: float, needle: float) -> float:

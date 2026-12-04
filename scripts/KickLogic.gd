@@ -346,7 +346,7 @@ static func drift_at_uprights(speed: float, direction_degrees: float, distance_y
 
 # Tailwind adds range. Headwind subtracts. Low Drive shrinks it. Thin Air boosts only a tailwind.
 static func wind_range_delta(speed: float, direction_degrees: float, low_drive: int, thin_air: bool) -> float:
-	var change := head_tail_mph(speed, direction_degrees) * 0.4
+	var change := head_tail_mph(speed, direction_degrees) * 0.22
 	change *= pow(0.65, float(low_drive))
 	if thin_air and change > 0.0:
 		change *= 1.5
