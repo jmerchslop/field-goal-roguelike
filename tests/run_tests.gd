@@ -139,6 +139,7 @@ func _finish_live() -> void:
 	_check_aim_cone()
 	_check_ball_trail()
 	_check_crowd_shimmer()
+	_check_wind_gust()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -6603,6 +6604,72 @@ func _cone_width_at(distance: float, post_width: float) -> float:
 	var span := maxf(distance - 0.12, 0.001)
 	var along := clampf((5.0 - 0.12) / span, 0.0, 1.0)
 	return lerpf(0.16, post_width * 0.5, along) * 2.0
+
+
+func _wind_gust_plays(sfx: KickSfx) -> int:
+	var count := 0
+	for row in sfx.played:
+		var entry: Dictionary = row
+		if str(entry.get("file", "")) == "windgust_b.ogg":
+			count += 1
+	return count
+
+
+func _check_wind_gust() -> void:
+	var gust_stream = load("res://audio/sfx/windgust_b.ogg")
+	var gust_ogg := gust_stream as AudioStreamOggVorbis
+	check(FileAccess.file_exists("res://audio/sfx/windgust_b.ogg") and FileAccess.get_md5("res://audio/sfx/windgust_b.ogg") == "16bdad9f5740e1917a8e93697cd00522" and gust_ogg != null and not gust_ogg.loop and is_zero_approx(gust_ogg.loop_offset), "windgust_b.ogg is the locked gust and it does not loop")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.front.screen = FrontEnd.Screen.PLAY
+	game.selecting = false
+	game.showing_records = false
+	game.logic.phase = KickLogic.Phase.AIMING
+	var ear := game.get_node("/root/Sfx") as KickSfx
+	var beds = game.get_node("/root/Beds")
+	var gust_player: AudioStreamPlayer = ear._players["windgust"]
+	var wind_bed: AudioStreamPlayer = beds.wind_player
+	game.set_wind(8.0, 0.0)
+	ear.played.clear()
+	game._copy_run_onto_kick()
+	check(_wind_gust_plays(ear) == 1 and ear.kick_gust and ear.player_bus("windgust") == "SFX" and gust_player != null and gust_player != wind_bed and is_zero_approx(gust_player.volume_db), "lining up at 8 mph plays windgust_b once")
+	var held := _wind_gust_plays(ear)
+	game.refresh_view()
+	game._sync_kick_audio(KickLogic.Phase.AIMING, 0.0)
+	check(_wind_gust_plays(ear) == held, "staying in aiming does not play the gust a second time")
+	game.set_wind(7.0, 0.0)
+	ear.played.clear()
+	game._copy_run_onto_kick()
+	check(_wind_gust_plays(ear) == 0 and not ear.kick_gust, "lining up at 7 mph does not play windgust_b")
+	game.set_wind(10.0, 90.0)
+	ear.played.clear()
+	game._copy_run_onto_kick()
+	game.run.mulligans_left = 1
+	game.run.begin_mulligan("WIDE LEFT", 1.0, false)
+	game.retake_with_mulligan()
+	check(_wind_gust_plays(ear) == 2, "a mulligan retake on 8 mph or more plays the gust once again")
+	game.run.awaiting_shop = true
+	game.set_wind(9.0, 0.0)
+	ear.played.clear()
+	game._copy_run_onto_kick()
+	check(_wind_gust_plays(ear) == 0 and game._gust_owed, "a lineup under the shop holds the gust")
+	game.run.awaiting_shop = false
+	game.logic.phase = KickLogic.Phase.AIMING
+	game.refresh_view()
+	check(_wind_gust_plays(ear) == 1 and not game._gust_owed, "the held gust plays once when the shop closes")
+	var saved_gust: Array = ear._pools["windgust"]
+	ear._pools["windgust"] = []
+	ear.played.clear()
+	var quiet_calls: int = ear.play_calls
+	game.set_wind(12.0, 0.0)
+	game._copy_run_onto_kick()
+	check(_wind_gust_plays(ear) == 0 and ear.play_calls == quiet_calls and wind_bed != null and not wind_bed.playing and not ResourceLoader.exists("res://audio/ambience/wind_loop.ogg"), "a missing gust file stays silent and does not start the wind bed")
+	ear._pools["windgust"] = saved_gust
+	ear.kick_gust = false
+	game._gust_owed = false
+	game.free()
 
 
 func _check_crowd_shimmer() -> void:

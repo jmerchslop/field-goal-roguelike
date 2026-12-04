@@ -279,6 +279,8 @@ var cam_w := 0.0
 var cam_started := false
 var _special_banner := 0.0
 var _fire_sound_played := false
+var _gust_owed := false
+var _gust_keep := false
 var _embers: CPUParticles3D
 const FIRE_WHOOSH := "res://audio/sfx_on_fire_whoosh.ogg"
 var cam_skipped := false
@@ -407,8 +409,46 @@ func _copy_run_onto_kick() -> void:
 	_fire_sound_played = false
 	meter_time = 0.0
 	_reset_kick_pose()
+	var gust_was_owed := _gust_owed
 	Sfx.begin_kick()
+	if _gust_keep:
+		_gust_keep = false
+		_gust_owed = gust_was_owed
+		Sfx.kick_gust = not gust_was_owed
+	else:
+		_arm_wind_gust()
 	_remember_run()
+
+
+func _wind_gust_blocked() -> bool:
+	if front == null or front.screen != FrontEnd.Screen.PLAY:
+		return true
+	if selecting or showing_records:
+		return true
+	if run == null:
+		return true
+	if run.awaiting_shop or run.awaiting_offer or run.awaiting_mulligan:
+		return true
+	if logic.phase != KickLogic.Phase.AIMING:
+		return true
+	if run.practicing or logic.practice_swing:
+		return true
+	return false
+
+
+func _arm_wind_gust() -> void:
+	_gust_owed = false
+	if logic.practice_swing or logic.effective_wind_mph() < 8:
+		return
+	_gust_owed = true
+	_release_wind_gust()
+
+
+func _release_wind_gust() -> void:
+	if not _gust_owed or _wind_gust_blocked():
+		return
+	_gust_owed = false
+	Sfx.gust()
 
 
 func settle_kick() -> void:
@@ -429,6 +469,8 @@ func settle_kick() -> void:
 		return
 	if run.practicing:
 		run.end_practice()
+		# Practice reloads this same kick. It does not earn another gust.
+		_gust_keep = true
 		load_current_kick()
 		return
 	if run.can_mulligan(logic.result_text):
@@ -1201,6 +1243,7 @@ func clear_offer_hover() -> void:
 
 
 func refresh_view() -> void:
+	_release_wind_gust()
 	_place_world()
 	if _hud != null:
 		if selecting:

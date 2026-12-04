@@ -16,6 +16,7 @@ const POOL_NAMES := {
 	"air_perfect": ["perfectaccuracykick", "perfectaccuracykick2"],
 	"doink": ["goalpostdoink1"],
 	"wallhit": ["wallhit_b"],
+	"windgust": ["windgust_b"],
 	"menu": ["menuclick1", "menuclick2", "menuclick3"],
 	"ui": ["menuclick1", "menuclick2", "menuclick3"],
 	"cheer": ["crowdcheer1", "crowdcheer2"],
@@ -42,6 +43,7 @@ var kick_contact := false
 var kick_airborne := false
 var kick_doink := false
 var kick_wall := false
+var kick_gust := false
 var airborne_stops := 0
 # Contact plays at the strike. Air follows a moment later so the thud is heard.
 const AIR_AFTER_CONTACT_SEC := 0.12
@@ -76,7 +78,7 @@ func _ensure_players() -> void:
 				_assign_bus(_players[pool])
 		return
 	_air = _make_player("Airborne")
-	for pool in ["footsteps", "ballcontact", "shank", "doink", "wallhit", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
+	for pool in ["footsteps", "ballcontact", "shank", "doink", "wallhit", "windgust", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
 		_players[pool] = _make_player(pool)
 	for pool in ["cheer", "groan", "ooh"]:
 		_assign_crowd(_players[pool])
@@ -174,6 +176,7 @@ func begin_kick() -> void:
 	kick_airborne = false
 	kick_doink = false
 	kick_wall = false
+	kick_gust = false
 	_mud_done = false
 
 
@@ -241,6 +244,13 @@ func wall() -> String:
 		return ""
 	kick_wall = true
 	return play_pool("wallhit")
+
+
+func gust() -> String:
+	if kick_gust:
+		return ""
+	kick_gust = true
+	return play_pool("windgust")
 
 
 func cue(context: String) -> String:

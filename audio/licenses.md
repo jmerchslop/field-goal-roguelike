@@ -40,6 +40,13 @@ Both loops were made by Foley for this project. They are 48 kHz stereo Ogg Vorbi
 - Body: Freesound 594142, "Playing with soccer ball.wav", Kiano.ow, https://freesound.org/people/Kiano.ow/sounds/594142/, CC0 1.0.
 - Grit: Freesound 360302, "Hit With Something.wav", brennanium135, https://freesound.org/people/brennanium135/sounds/360302/, CC0 1.0.
 
+## Wind gust
+
+`windgust_b.ogg` is Jordan's locked original wind gust B, the shorter gust with a little flag flutter in the swell. It is 2.360 s, one-shot, Ogg Vorbis, 44.1 kHz stereo, about -16.7 LUFS, true peak about -1.3 to -1.5 dBTP. It plays at the file's own level.
+
+- Body: Freesound 841282, "Wind burst suite", DaVoiceActor, https://freesound.org/people/DaVoiceActor/sounds/841282/, CC0 1.0.
+- Flag: Freesound 541088, "Waving Flag.wav", Chelly01, https://freesound.org/people/Chelly01/sounds/541088/, CC0 1.0.
+
 # Overtime 2000 — AMB1 weather layer (rain, monsoon, mud)
 
 All sources are **Creative Commons 0 (CC0 1.0, public domain dedication)**: commercial use allowed, no attribution required. Each Freesound page was verified (`creativecommons.org/publicdomain/zero/1.0/`). Page copies and the HQ preview downloads used for processing live under `/workspace/audio/field_goal/sources/freesound_amb1/`. Generator: `/workspace/audio/tools/fg_ot2000_amb1.py`. Audition options *b* and *c* were kept for rain, option *a* for monsoon. Snow and wind beds were held and are not in this set. All five mud takes were kept; `mudsquelch1` and `mudsquelch2` are the most different pair (wet-turf plant vs suction-y wet mud).
