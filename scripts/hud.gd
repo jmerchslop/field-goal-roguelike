@@ -1463,13 +1463,23 @@ func _draw_skin_card(rect: Rect2, id: String, screen_card: Rect2) -> void:
 	_fill_round(Rect2(shadow, rect.size), rect.size.y * (9.0 / 134.0), Color(0.0, 0.0, 0.0, 0.72))
 	_draw_card_plate(rect)
 	var window := _card_slice(rect, SelectCard.WIN_X, SelectCard.WIN_Y, SelectCard.WIN_W, SelectCard.WIN_H)
-	_draw_card_bust(id, window, true)
+	var label := "DEFAULT"
+	var bust_on := true
+	var bust_path := ""
+	if int(game.select_skin) == 1:
+		bust_path = Kickers.color_skin_portrait(id)
+		if game.color_skin_unlocked(id):
+			label = "SKIN"
+		else:
+			label = "LOCKED"
+			bust_on = false
+	_draw_card_bust(id, window, bust_on, bust_path)
 	var frame := _card_frame(Vector2i(int(rect.size.x), int(rect.size.y)))
 	if frame != null:
 		draw_texture_rect(frame, rect, false)
 	var cream := Color(0.95, 0.92, 0.84)
 	var band := _card_slice(rect, 0.1, SelectCard.BAND_Y, 0.8, SelectCard.BAND_H)
-	_pg_block("DEFAULT", band, maxi(8, int(rect.size.y * 0.045)), cream)
+	_pg_block(label, band, maxi(8, int(rect.size.y * 0.045)), cream)
 	var button := _card_slice(rect, 0.14, 0.74, 0.72, 0.14)
 	draw_rect(button, Color(0.95, 0.78, 0.28))
 	_pg_block("GO", button, maxi(10, int(rect.size.y * 0.055)), Color(0.08, 0.06, 0.04))
@@ -1645,8 +1655,8 @@ func _card_frame(size: Vector2i) -> Texture2D:
 	return picture
 
 
-func _draw_card_bust(id: String, window: Rect2, unlocked: bool) -> void:
-	var path := BroadcastHud.head_path(id)
+func _draw_card_bust(id: String, window: Rect2, unlocked: bool, path_override: String = "") -> void:
+	var path := path_override if path_override != "" else BroadcastHud.head_path(id)
 	var source := _portrait_texture(path)
 	if source == null:
 		return
@@ -1665,7 +1675,7 @@ func _draw_card_bust(id: String, window: Rect2, unlocked: bool) -> void:
 	var crop_x := int(used.position.x) + int((int(used.size.x) - crop_w) / 2)
 	# Keep the head. Extra height is trimmed off the chest, not the helmet.
 	var crop_y := int(used.position.y)
-	var key := "%s:%d,%d:%s" % [id, dest.x, dest.y, "on" if unlocked else "dim"]
+	var key := "%s:%d,%d:%s:%s" % [id, dest.x, dest.y, "on" if unlocked else "dim", path]
 	var picture: Texture2D = _card_busts.get(key)
 	if picture == null:
 		var crop := image.get_region(Rect2i(crop_x, crop_y, crop_w, crop_h))

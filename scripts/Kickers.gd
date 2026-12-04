@@ -419,6 +419,20 @@ static func reaction_pose(age: float, made: bool) -> String:
 	return "react_down" if made else "react_slump"
 
 
+static func color_skin_portrait(id: String) -> String:
+	var path := "res://art/skins/color/%s/portrait.png" % id
+	if ResourceLoader.exists(path):
+		return path
+	return ""
+
+
+static func color_skin_idle(id: String) -> String:
+	var path := "res://art/skins/color/%s/idle_back.png" % id
+	if ResourceLoader.exists(path):
+		return path
+	return ""
+
+
 static func field_frame(id: String, pose: String) -> String:
 	_ensure_art()
 	var mine: Dictionary = _frames.get(id, {})
@@ -712,7 +726,7 @@ static func _walk_pngs(dir_path: String, found: Array) -> void:
 		if not name.begins_with("."):
 			var full := dir_path.path_join(name)
 			if dir.current_is_dir():
-				if name != ".godot":
+				if name != ".godot" and not (dir_path == "res://art" and name == "skins"):
 					_walk_pngs(full, found)
 			elif name.to_lower().ends_with(".png") and not name.to_lower().ends_with(".import"):
 				found.append(full)

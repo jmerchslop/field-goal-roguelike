@@ -140,6 +140,7 @@ func _finish_live() -> void:
 	_check_ball_trail()
 	_check_crowd_shimmer()
 	_check_wind_gust()
+	_check_skin_unlock()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -6669,6 +6670,92 @@ func _check_wind_gust() -> void:
 	ear._pools["windgust"] = saved_gust
 	ear.kick_gust = false
 	game._gust_owed = false
+	game.free()
+
+
+func _check_skin_unlock() -> void:
+	var folders: PackedStringArray = ["walk_on", "big_bruce", "phil", "willow", "cole", "gary", "carlos", "vex"]
+	var placed := true
+	for folder in folders:
+		var portrait := "res://art/skins/color/%s/portrait.png" % folder
+		var idle := "res://art/skins/color/%s/idle_back.png" % folder
+		if not ResourceLoader.exists(portrait) or not ResourceLoader.exists(idle):
+			placed = false
+		if ResourceLoader.exists("res://art/kickers/%s/portrait.png" % folder):
+			placed = false
+	check(placed, "color skins live under res://art/skins/color and not under art/kickers")
+	var walker := FileAccess.get_file_as_string("res://scripts/Kickers.gd")
+	var walk_at := walker.find("func _walk_pngs")
+	var walk_end := walker.find("\nstatic func ", walk_at + 8)
+	if walk_end < 0:
+		walk_end = walker.length()
+	var walk_body := walker.substr(walk_at, walk_end - walk_at)
+	check(walk_body.find("res://art") >= 0 and walk_body.find("skins") >= 0, "the art walker skips res://art/skins")
+	check(Kickers.field_frame(Kickers.WALK_ON, "idle").find("/skins/") < 0 and Kickers.field_frame(Kickers.WALK_ON, "portrait").find("/skins/") < 0, "the default Walk-On idle and portrait stay the defaults")
+	check(Kickers.field_frame(Kickers.PHIL, "idle").ends_with("phil_idle_back.png") and Kickers.field_frame(Kickers.COLE, "follow").ends_with("cole_follow_through.png") and Kickers.field_frame(Kickers.WALK_ON, "run").find("/skins/") < 0, "run, plant, follow-through, and reactions stay the default sprites")
+	check(Kickers.color_skin_portrait(Kickers.WALK_ON).ends_with("art/skins/color/walk_on/portrait.png") and Kickers.color_skin_idle(Kickers.WALK_ON).ends_with("art/skins/color/walk_on/idle_back.png"), "Walk-On's color skin has its own portrait and idle back")
+	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
+	var save_at := rules.find("func _save_finished_run")
+	var save_body := rules.substr(save_at, rules.find("\nfunc ", save_at + 8) - save_at)
+	check(save_body.find("run_mode != \"endless\"") >= 0 and save_body.find("grant_tad_win") > save_body.find("endless"), "Endless does not grant a kicker's color skin")
+	var hud := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	var front_at := hud.find("func _draw_playing_card")
+	var front_body := hud.substr(front_at, hud.find("\nfunc ", front_at + 8) - front_at)
+	check(front_body.find("art/skins") < 0 and front_body.find("color_skin_portrait") < 0, "the front of the card stays the default portrait")
+	var records = get_root().get_node("SaveData")
+	var kept_walk := int(records.tad_unlocked(Kickers.WALK_ON))
+	var kept_walk_pick := int(records.tad_selected(Kickers.WALK_ON))
+	var kept_bruce := int(records.tad_unlocked(Kickers.BIG_BRUCE))
+	OS.set_environment("FG_SHOTS", "")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 0
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = 0
+	records.kickers[Kickers.BIG_BRUCE]["tad_unlocked"] = 1
+	check(not game.color_skin_unlocked(Kickers.WALK_ON) and game.color_skin_unlocked(Kickers.BIG_BRUCE), "the color skin reads that kicker's tad_unlocked, not another kicker's")
+	game.front.run_mode = "standard"
+	game.open_select()
+	check(game.select_skin == 0, "character select starts the skin side on DEFAULT")
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	check(game.skin_band_label(Kickers.WALK_ON) == "DEFAULT", "the flipped card opens on DEFAULT")
+	var picked := int(records.tad_selected(Kickers.WALK_ON))
+	game._select_input(_key_event(KEY_BRACKETRIGHT))
+	check(game.select_skin == 1 and game.skin_band_label(Kickers.WALK_ON) == "LOCKED" and records.tad_selected(Kickers.WALK_ON) == picked, "brackets on the flipped card show the locked color skin and do not change TAD")
+	game.press_select_go()
+	check(not game.run_color_skin and game._kicker_art_path().find("/skins/") < 0, "GO on a locked look starts in the default idle")
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 2
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = 1
+	game.front.run_mode = "standard"
+	game.open_select()
+	check(game.select_skin == 0, "opening character select again starts on DEFAULT")
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game._select_input(_key_event(KEY_BRACKETRIGHT))
+	check(game.select_skin == 1 and game.skin_band_label(Kickers.WALK_ON) == "SKIN" and records.tad_selected(Kickers.WALK_ON) == 1, "an unlocked color skin says SKIN and brackets do not change TAD")
+	game.press_select_go()
+	game._pose = "idle"
+	var idle_path: String = game._kicker_art_path()
+	game._pose = "run"
+	var run_path: String = game._kicker_art_path()
+	game._pose = "plant"
+	var plant_path: String = game._kicker_art_path()
+	game._pose = "follow"
+	var follow_path: String = game._kicker_art_path()
+	game._pose = "react_up"
+	var react_path: String = game._kicker_art_path()
+	check(game.run_color_skin and idle_path.ends_with("art/skins/color/walk_on/idle_back.png"), "the tee idle uses the color skin")
+	check(run_path.find("/skins/") < 0 and plant_path.find("/skins/") < 0 and follow_path.find("/skins/") < 0 and react_path.find("/skins/") < 0, "run, plant, follow-through, and reactions stay default")
+	var saved := JSON.stringify(game.run.export_resume())
+	check(saved.find("skin") < 0 and saved.find("idle_back") < 0, "the chosen look is not saved")
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = kept_walk
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = kept_walk_pick
+	records.kickers[Kickers.BIG_BRUCE]["tad_unlocked"] = kept_bruce
 	game.free()
 
 

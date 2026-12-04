@@ -57,6 +57,9 @@ var tad_card_done := false
 var tad_picker_slot := -1
 const SELECT_FLIP_SEC := 0.3
 var select_back_slot := -1
+var select_skin := 0
+var run_color_skin := false
+var _pending_color_skin := false
 var select_flip_age := -1.0
 var select_flip_to_back := true
 var meter_time := 0.0
@@ -635,6 +638,7 @@ func begin_select_flip(to_back: bool) -> void:
 		if highlight < 0:
 			return
 		select_back_slot = highlight
+		select_skin = 0
 		select_flip_to_back = true
 	else:
 		if select_back_slot < 0:
@@ -657,7 +661,21 @@ func tick_select_flip(delta: float) -> void:
 func press_select_go() -> void:
 	if not select_back_showing() or select_flip_age >= 0.0:
 		return
+	var id := Kickers.id_for_slot(highlight)
+	_pending_color_skin = select_skin == 1 and id != "" and SaveData.tad_unlocked(id) >= 1
 	confirm_kicker()
+
+
+func color_skin_unlocked(id: String) -> bool:
+	return SaveData.tad_unlocked(id) >= 1
+
+
+func skin_band_label(id: String) -> String:
+	if select_skin != 1:
+		return "DEFAULT"
+	if color_skin_unlocked(id):
+		return "SKIN"
+	return "LOCKED"
 
 
 func _start_run(id: String, mode: String) -> void:
@@ -675,6 +693,9 @@ func _start_run(id: String, mode: String) -> void:
 	end_age = -1.0
 	end_choice = 0
 	_cue("select")
+	run_color_skin = _pending_color_skin
+	_pending_color_skin = false
+	select_skin = 0
 	run.start_with_kicker(id)
 	run.run_mode = mode
 	var picked := 0
@@ -698,6 +719,7 @@ func open_select() -> void:
 	end_age = -1.0
 	tad_picker_slot = -1
 	select_back_slot = -1
+	select_skin = 0
 	select_flip_age = -1.0
 	front.screen = FrontEnd.Screen.SELECT
 	highlight = Kickers.slot_for(Kickers.WALK_ON)
@@ -832,6 +854,10 @@ func _select_back_input(event: InputEvent) -> void:
 		return
 	if key.keycode == KEY_ESCAPE or Settings.pressed_event(event, "back"):
 		begin_select_flip(false)
+		refresh_view()
+		return
+	if key.keycode == KEY_BRACKETLEFT or key.keycode == KEY_BRACKETRIGHT:
+		select_skin = 1 - select_skin
 		refresh_view()
 		return
 	if Settings.pressed_event(event, "confirm"):
@@ -4964,6 +4990,10 @@ func _kicker_art_path() -> String:
 		pose = "plant"
 	elif _pose == "follow":
 		pose = "follow"
+	if pose == "idle" and run_color_skin:
+		var skin := Kickers.color_skin_idle(run.kicker_id)
+		if skin != "":
+			return skin
 	return Kickers.field_frame(run.kicker_id, pose)
 
 
