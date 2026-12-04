@@ -144,6 +144,7 @@ func _finish_live() -> void:
 	_check_legendary_look()
 	_check_sideline_benches()
 	_check_snow_ground()
+	_check_endless_castle_field()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -17853,5 +17854,302 @@ func _check_pt32a() -> void:
 	var practice_time := float(game._twist_time)
 	game.tick_kick_clock(2.0)
 	check(is_equal_approx(game._twist_time, practice_time) and game.logic.phase == KickLogic.Phase.AIMING, "PT3-2A Practice does not run a ready beat")
+	game.free()
+
+
+func _castle_luma(red: int, green: int, blue: int) -> float:
+	return 0.299 * float(red) + 0.587 * float(green) + 0.114 * float(blue)
+
+
+func _castle_fract(value: float) -> float:
+	return value - floor(value)
+
+
+func _castle_hash(x: float, y: float) -> float:
+	return _castle_fract(sin(x * 127.1 + y * 311.7) * 43758.5453)
+
+
+func _castle_steps(x: float, y: float, now: float) -> float:
+	var phase := _castle_hash(x, y)
+	var t := _castle_fract((now + phase * 3.2) / 3.2) * 3.2
+	if t >= 0.8:
+		return 0.0
+	var along := sin(t / 0.8 * 3.14159265)
+	return floor(along * 2.0 + 0.5)
+
+
+func _stand_tile_variants(game, wall_name: String, along_z: bool) -> Array:
+	var wall := game._stands.get_node(wall_name) as MeshInstance3D
+	var mesh := wall.mesh as ArrayMesh
+	var tiles: Array = []
+	if mesh == null:
+		return tiles
+	for surface in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(surface) as ShaderMaterial
+		if mat == null or not mat.has_meta("stand_variant"):
+			tiles.append({"at": 0.0, "variant": -1})
+			continue
+		var variant := int(mat.get_meta("stand_variant"))
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var seen := {}
+		for index in verts.size():
+			if verts[index].y > 0.05 or uvs[index].x > 0.001:
+				continue
+			var at := verts[index].z if along_z else verts[index].x
+			var key := "%d:%.2f" % [variant, at]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			tiles.append({"at": at, "variant": variant})
+	tiles.sort_custom(func(a, b): return float(a["at"]) < float(b["at"]))
+	var variants: Array = []
+	for tile in tiles:
+		variants.append(int(tile["variant"]))
+	return variants
+
+
+func _stand_order_matches(got: Array, pattern: Array) -> bool:
+	if got.is_empty():
+		return false
+	for index in got.size():
+		if int(got[index]) != int(pattern[index % pattern.size()]):
+			return false
+	return true
+
+
+func _stands_match(game, shader: Shader, file_prefix: String) -> bool:
+	if game._stand_mats.is_empty():
+		return false
+	for paint in game._stand_mats:
+		if paint.shader != shader:
+			return false
+		var tex := paint.get_shader_parameter("stand_tex") as Texture2D
+		if tex == null or not str(tex.resource_path).begins_with(file_prefix):
+			return false
+	for wall_name in ["Left", "Right", "Bowl"]:
+		var wall := game._stands.get_node(wall_name) as MeshInstance3D
+		var mesh := wall.mesh as ArrayMesh
+		if mesh == null or mesh.get_surface_count() == 0:
+			return false
+		for surface in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(surface) as ShaderMaterial
+			if mat == null or mat.shader != shader:
+				return false
+	return true
+
+
+func _check_endless_castle_field() -> void:
+	var files := {
+		"endless-wall-strip-a.png": "19dda1759b822d6b2020ec242f272aa9",
+		"endless-wall-strip-b.png": "39eaaa3be32f952f5cd42883ed3fae89",
+		"endless-wall-strip-c.png": "f156683bedcc7624e5ab862c0a269e2b",
+		"endless-floor-tile.png": "f8e1e0a70eb8edf60df33becb3b4dfa2",
+	}
+	for file_name in files:
+		var path: String = "res://art/field/endless/" + str(file_name)
+		check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == str(files[file_name]), "endless art %s is the locked file" % file_name)
+	var unchanged := {
+		"grass-tile.png": "c0db24ff57d39aacad3531d9e695e82c",
+		"crowd-stand-strip-a.png": "7aa784866f43c43c3932a89913b2f82b",
+		"crowd-stand-strip-b.png": "0b2baf1f40ade2a56794c8cd8c2a0e9c",
+		"crowd-stand-strip-c.png": "8a5508bb738ed5ebc4261a88fbb040d9",
+	}
+	for file_name in unchanged:
+		var path: String = "res://art/field/" + str(file_name)
+		check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == str(unchanged[file_name]), "%s is unchanged" % file_name)
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	var standard_grass: bool = game.ground_texture_path(RunLogic.CLEAR) == game.GRASS_PATH and game.ground_texture_path(RunLogic.RAIN) == game.GRASS_PATH and game.ground_texture_path(RunLogic.MUD) == game.GRASS_PATH and game.ground_texture_path(RunLogic.SNOW) == game.SNOW_GROUND_PATH and game.ground_texture_path(RunLogic.ICED) == game.SNOW_GROUND_PATH
+	check(standard_grass and game.ground_texture_path(RunLogic.CLEAR, "standard") == game.GRASS_PATH and game.ground_texture_path(RunLogic.RAIN, "standard") == game.GRASS_PATH and game.ground_texture_path(RunLogic.MUD, "standard") == game.GRASS_PATH and game.ground_texture_path(RunLogic.SNOW, "standard") == game.SNOW_GROUND_PATH and game.ground_texture_path(RunLogic.ICED, "standard") == game.SNOW_GROUND_PATH, "standard ground stays grass except snow and the iced boss")
+	var endless_floor: bool = game.ground_texture_path(RunLogic.CLEAR, "endless") == game.CASTLE_FLOOR_PATH and game.ground_texture_path(RunLogic.RAIN, "endless") == game.CASTLE_FLOOR_PATH and game.ground_texture_path(RunLogic.MUD, "endless") == game.CASTLE_FLOOR_PATH and game.ground_texture_path(RunLogic.SNOW, "endless") == game.SNOW_GROUND_PATH and game.ground_texture_path(RunLogic.ICED, "endless") == game.SNOW_GROUND_PATH
+	check(endless_floor, "endless ground uses cobbles except snow and the iced boss")
+	check(game._STAND_LEFT == [0, 2, 1] and game._STAND_RIGHT == [1, 0, 2] and game._STAND_BOWL == [0, 1, 2], "stand order stays left A C B, right B A C, bowl A B C")
+	game.run.run_mode = "standard"
+	game.run.weather = RunLogic.CLEAR
+	game._place_world()
+	var standard_code: String = game._stand_shader.code
+	check(_stands_match(game, game._stand_shader, "res://art/field/crowd-stand-strip-") and _ground_uses(game, "grass-tile.png") and standard_code.find("lin_to_srgb") < 0 and standard_code.find("ALPHA_SCISSOR_THRESHOLD") < 0, "standard stands use today's strips and shader, and the grass is unchanged")
+	var standard_left := _stand_tile_variants(game, "Left", true)
+	var standard_right := _stand_tile_variants(game, "Right", true)
+	var standard_bowl := _stand_tile_variants(game, "Bowl", false)
+	check(_stand_order_matches(standard_left, game._STAND_LEFT) and _stand_order_matches(standard_right, game._STAND_RIGHT) and _stand_order_matches(standard_bowl, game._STAND_BOWL), "standard walls keep A C B, B A C, and A B C, got %s | %s | %s" % [standard_left, standard_right, standard_bowl])
+	var span: float = game._field_distance
+	game.run.run_mode = "endless"
+	game._place_world()
+	check(is_equal_approx(game._field_distance, span) and _stands_match(game, game._castle_stand_shader, "res://art/field/endless/endless-wall-strip-") and _ground_uses(game, "endless-floor-tile.png"), "endless swaps castle walls and cobbles without rebuilding the field")
+	var endless_left := _stand_tile_variants(game, "Left", true)
+	var endless_right := _stand_tile_variants(game, "Right", true)
+	var endless_bowl := _stand_tile_variants(game, "Bowl", false)
+	check(_stand_order_matches(endless_left, game._STAND_LEFT) and _stand_order_matches(endless_right, game._STAND_RIGHT) and _stand_order_matches(endless_bowl, game._STAND_BOWL), "endless walls keep the same A C B, B A C, and A B C order, got %s | %s | %s" % [endless_left, endless_right, endless_bowl])
+	game.run.run_mode = "standard"
+	game._place_world()
+	check(is_equal_approx(game._field_distance, span) and _stands_match(game, game._stand_shader, "res://art/field/crowd-stand-strip-") and _ground_uses(game, "grass-tile.png"), "leaving endless restores the stands and the grass in place")
+	game.run.run_mode = "endless"
+	game.run.weather = RunLogic.CLEAR
+	game._ensure_field(200.0)
+	var rebuilt_left := _stand_tile_variants(game, "Left", true)
+	check(_stands_match(game, game._castle_stand_shader, "res://art/field/endless/endless-wall-strip-") and _ground_uses(game, "endless-floor-tile.png") and _stand_order_matches(rebuilt_left, game._STAND_LEFT), "a field rebuilt in endless starts on castle walls and cobbles, left %s" % [str(rebuilt_left)])
+	var left_benches := 0
+	var right_benches := 0
+	var bench_ok := true
+	for child in game._benches.get_children():
+		var sprite := child as Sprite3D
+		if sprite == null:
+			bench_ok = false
+			continue
+		if sprite.position.x < 0.0:
+			left_benches += 1
+			if sprite.flip_h or not is_equal_approx(sprite.position.x, -game.BENCH_X):
+				bench_ok = false
+		else:
+			right_benches += 1
+			if not sprite.flip_h or not is_equal_approx(sprite.position.x, game.BENCH_X):
+				bench_ok = false
+	check(bench_ok and left_benches > 0 and left_benches == right_benches, "endless keeps the sideline bench on both aprons")
+	var yellow := Color(0.95, 0.82, 0.16)
+	var posts_yellow := true
+	for post in [game._post_l, game._post_r, game._crossbar, game._goal_stem]:
+		var paint := post.material_override as StandardMaterial3D
+		if paint == null or not paint.albedo_color.is_equal_approx(yellow):
+			posts_yellow = false
+	check(posts_yellow, "the goalposts stay yellow in endless")
+	for paint in game._stand_mats:
+		paint.set_shader_parameter("dusk_tint", Vector3(0.2, 0.3, 0.4))
+	game._apply_lights_look()
+	var tint_ok: bool = not game._stand_mats.is_empty()
+	var expect := Vector3.ONE
+	if game.lights_show():
+		var stands: Color = game.DUSK_STAND
+		expect = Vector3(stands.r, stands.g, stands.b)
+	for paint in game._stand_mats:
+		var tint: Vector3 = paint.get_shader_parameter("dusk_tint")
+		if not tint.is_equal_approx(expect):
+			tint_ok = false
+	check(tint_ok, "castle materials stay in the stand list so the lights tint reaches them")
+	game.run.run_mode = "standard"
+	game.run.weather = RunLogic.CLEAR
+	game._ensure_field(35.0)
+	check(_stands_match(game, game._stand_shader, "res://art/field/crowd-stand-strip-") and _ground_uses(game, "grass-tile.png"), "a field rebuilt in standard starts on stands and grass")
+	game.run.run_mode = "endless"
+	game.run.weather = RunLogic.SNOW
+	game._place_world()
+	check(_ground_uses(game, "snow-ground-tile.png") and _stands_match(game, game._castle_stand_shader, "res://art/field/endless/endless-wall-strip-"), "endless snow uses the snow tile with the castle walls still up")
+	game.run.weather = RunLogic.CLEAR
+	game._place_world()
+	check(_ground_uses(game, "endless-floor-tile.png") and _stands_match(game, game._castle_stand_shader, "res://art/field/endless/endless-wall-strip-"), "clear weather in endless brings the cobbles back")
+	game.run.weather = RunLogic.ICED
+	game._place_world()
+	check(_ground_uses(game, "snow-ground-tile.png") and _stands_match(game, game._castle_stand_shader, "res://art/field/endless/endless-wall-strip-"), "the iced boss in endless uses the snow tile with the castle walls still up")
+	game.run.weather = RunLogic.CLEAR
+	game.run.curse_ids.append(Loadout.ICED)
+	game._place_world()
+	check(game.run.has_curse(Loadout.ICED) and game.run.weather == RunLogic.CLEAR and _ground_uses(game, "endless-floor-tile.png") and _stands_match(game, game._castle_stand_shader, "res://art/field/endless/endless-wall-strip-"), "the iced curse in endless stays on cobbles")
+	var castle_code: String = game._castle_stand_shader.code
+	var gap := Color(48.0 / 255.0, 45.0 / 255.0, 41.0 / 255.0).srgb_to_linear()
+	var dot_min := Color(52.0 / 255.0, 0.0, 0.0).srgb_to_linear().r
+	var shader_ok: bool = castle_code.find("filter_nearest") >= 0 and castle_code.find("shimmer_clock >= 0.0 ? shimmer_clock : TIME") >= 0 and castle_code.find("3.2") >= 0 and castle_code.find("0.8") >= 0 and castle_code.find("* 2.0") >= 0 and castle_code.find("160.0") >= 0 and castle_code.find("0.299") >= 0 and castle_code.find("row < 18.0") >= 0 and castle_code.find("row >= 459.0") >= 0 and castle_code.find("ALPHA_SCISSOR_THRESHOLD") >= 0 and castle_code.find("ALPHA = sampled.a") >= 0 and castle_code.find(String.num(gap.r, 6)) >= 0 and castle_code.find(String.num(gap.g, 6)) >= 0 and castle_code.find(String.num(gap.b, 6)) >= 0 and castle_code.find(String.num(dot_min, 6)) >= 0 and castle_code.find("row < 3.0") < 0 and castle_code.find("row >= 152.0") < 0
+	check(shader_ok, "the castle shader bobs only bright balcony pixels, writes strip alpha, and leaves the stadium shader alone")
+	var boxes := {
+		"a": [Rect2i(125, 46, 135, 43), Rect2i(660, 229, 76, 35)],
+		"b": [Rect2i(412, 395, 77, 35)],
+		"c": [Rect2i(509, 46, 133, 43), Rect2i(793, 229, 82, 35), Rect2i(148, 395, 86, 35)],
+	}
+	var expected_counts := {"a": 532, "b": 90, "c": 680}
+	var clocks: Array[float] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.1]
+	for key in ["a", "b", "c"]:
+		var tex := load("res://art/field/endless/endless-wall-strip-%s.png" % key) as Texture2D
+		var image := tex.get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		var width := image.get_width()
+		var height := image.get_height()
+		var raw := image.get_data()
+		var crowd := PackedByteArray()
+		crowd.resize(width * height)
+		var count := 0
+		var outside := 0
+		var transparent := 0
+		var transparent_elsewhere := 0
+		var partial := 0
+		var cursor := 0
+		var crowd_points: Array[Vector2i] = []
+		for y in height:
+			for x in width:
+				var red := int(raw[cursor])
+				var green := int(raw[cursor + 1])
+				var blue := int(raw[cursor + 2])
+				var alpha := int(raw[cursor + 3])
+				cursor += 4
+				if alpha != 0 and alpha != 255:
+					partial += 1
+				if alpha == 0:
+					transparent += 1
+					if y > 11:
+						transparent_elsewhere += 1
+					continue
+				if _castle_luma(red, green, blue) < 160.0:
+					continue
+				crowd[y * width + x] = 1
+				crowd_points.append(Vector2i(x, y))
+				count += 1
+				var inside := false
+				for box in boxes[key]:
+					var rect: Rect2i = box
+					if rect.has_point(Vector2i(x, y)):
+						inside = true
+				if not inside:
+					outside += 1
+		var moved := 0
+		for point in crowd_points:
+			var did_move := false
+			for now in clocks:
+				var steps := _castle_steps(float(point.x), float(point.y), now)
+				if steps < 1.0:
+					continue
+				var dest_y := point.y - int(steps)
+				if dest_y < 18 or dest_y >= 459:
+					continue
+				var dest_i := (dest_y * width + point.x) * 4
+				var dest_peak := maxi(int(raw[dest_i]), maxi(int(raw[dest_i + 1]), int(raw[dest_i + 2])))
+				var dest_crowd := crowd[dest_y * width + point.x] == 1
+				# Stone, awnings, rails, and banners block the hop. Only a recess or another crowd pixel counts.
+				if not dest_crowd and dest_peak >= 52:
+					continue
+				did_move = true
+			if did_move:
+				moved += 1
+		check(count == int(expected_counts[key]) and outside == 0 and partial == 0 and transparent > 0 and transparent_elsewhere == 0 and moved > 0, "castle strip %s bright %d outside %d partial %d trans %d elsewhere %d moved %d" % [key, count, outside, partial, transparent, transparent_elsewhere, moved])
+	var aliases: PackedStringArray = ["bruce", "walk_on", "walkon", "pharmacist", "phil", "gary", "goat", "vex", "cole", "lang", "bigshot", "big_shot", "willow", "sunshine", "reed", "carlos", "hernandez"]
+	var endless_paths: Array = []
+	Kickers._walk_pngs("res://art/field/endless", endless_paths)
+	var names_ok := endless_paths.size() == 4
+	var alias_free := true
+	for endless_path in endless_paths:
+		var file_name := str(endless_path).get_file()
+		if file_name != "endless-wall-strip-a.png" and file_name != "endless-wall-strip-b.png" and file_name != "endless-wall-strip-c.png" and file_name != "endless-floor-tile.png":
+			names_ok = false
+		var hay := "_" + str(endless_path).to_lower().replace("/", "_").replace("-", "_") + "_"
+		for alias in aliases:
+			if hay.find("_" + alias + "_") >= 0:
+				alias_free = false
+	var ball_rows: Dictionary = Kickers.match_balls(endless_paths)
+	var ball_free := true
+	for id in [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]:
+		var row: Dictionary = ball_rows.get(id, {})
+		if str(row.get("any", "")) != "" or str(row.get("tee", "")) != "" or str(row.get("air", "")) != "":
+			ball_free = false
+	Kickers._art_ready = false
+	Kickers._balls_ready = false
+	var art_free := true
+	for id in [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]:
+		for pose in ["idle", "run", "plant", "follow", "portrait", "react_front", "react_up", "react_down", "react_hands", "react_slump"]:
+			if Kickers.field_frame(id, pose).find("art/field/endless") >= 0:
+				art_free = false
+		if Kickers.ball_sprite(id).find("art/field/endless") >= 0:
+			art_free = false
+	check(names_ok and alias_free and ball_free and art_free, "the endless folder is not picked up as kicker art or as a ball")
 	game.free()
 

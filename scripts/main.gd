@@ -136,6 +136,7 @@ var _beam_tee_x := 0.0
 var _beam_tee_z := -1.0
 var _stand_mats: Array[ShaderMaterial] = []
 var _stand_shader: Shader
+var _castle_stand_shader: Shader
 var lights_look := {
 	"on": false,
 	"beams": 0,
@@ -279,6 +280,12 @@ const _STAND_PATHS: Array[String] = [
 	"res://art/field/crowd-stand-strip-a.png",
 	"res://art/field/crowd-stand-strip-b.png",
 	"res://art/field/crowd-stand-strip-c.png",
+]
+const CASTLE_FLOOR_PATH := "res://art/field/endless/endless-floor-tile.png"
+const _CASTLE_STAND_PATHS: Array[String] = [
+	"res://art/field/endless/endless-wall-strip-a.png",
+	"res://art/field/endless/endless-wall-strip-b.png",
+	"res://art/field/endless/endless-wall-strip-c.png",
 ]
 # Left A-C-B, right B-A-C, bowl A-B-C. Not mirrored.
 const _STAND_LEFT: Array[int] = [0, 2, 1]
@@ -3172,15 +3179,18 @@ func _paint_grass(half_x: float, z0: float, z1: float) -> void:
 	grass_bounds = {"min_z": z0, "max_z": z1, "half_x": half_x, "tile": GRASS_TILE_YARDS}
 
 
-func ground_texture_path(weather: String) -> String:
+func ground_texture_path(weather: String, mode: String = "standard") -> String:
+	# Snow and the Iced boss win in both modes. Endless otherwise uses the cobbles.
 	if weather == RunLogic.SNOW or weather == RunLogic.ICED:
 		if ResourceLoader.exists(SNOW_GROUND_PATH):
 			return SNOW_GROUND_PATH
+	if mode == "endless" and ResourceLoader.exists(CASTLE_FLOOR_PATH):
+		return CASTLE_FLOOR_PATH
 	return GRASS_PATH
 
 
 func _load_ground_texture(weather: String) -> Texture2D:
-	var path := ground_texture_path(weather)
+	var path := ground_texture_path(weather, run.run_mode)
 	var texture := load(path) as Texture2D
 	if texture == null and path != GRASS_PATH:
 		texture = load(GRASS_PATH) as Texture2D
@@ -3200,6 +3210,16 @@ func _apply_ground_texture(weather: String) -> void:
 				paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	if _skirt_mat != null:
 		_skirt_mat.set_shader_parameter("grass_tex", texture)
+
+
+func _apply_field_look() -> void:
+	# Span often stays the same between runs, so swap the built field in place.
+	_apply_ground_texture(run.weather)
+	for paint in _stand_mats:
+		var tint = paint.get_shader_parameter("dusk_tint")
+		_apply_stand_look(paint)
+		if tint != null:
+			paint.set_shader_parameter("dusk_tint", tint)
 
 
 func _grass_material() -> StandardMaterial3D:
@@ -3960,14 +3980,131 @@ func _ensure_stand_shader() -> Shader:
 
 func _stand_material(variant: int) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
-	paint.shader = _ensure_stand_shader()
+	paint.set_meta("stand_variant", variant)
+	_apply_stand_look(paint)
 	paint.set_shader_parameter("dusk_tint", Vector3.ONE)
-	var path := _STAND_PATHS[variant]
+	_stand_mats.append(paint)
+	return paint
+
+
+func _apply_stand_look(paint: ShaderMaterial) -> void:
+	var variant := clampi(int(paint.get_meta("stand_variant", 0)), 0, _STAND_PATHS.size() - 1)
+	var castle := run.run_mode == "endless"
+	var path := _CASTLE_STAND_PATHS[variant]
+	var use_castle := castle and ResourceLoader.exists(path)
+	if not use_castle:
+		path = _STAND_PATHS[variant]
+	paint.shader = _ensure_castle_stand_shader() if use_castle else _ensure_stand_shader()
 	var texture := load(path) as Texture2D
 	if texture != null:
 		paint.set_shader_parameter("stand_tex", texture)
-	_stand_mats.append(paint)
-	return paint
+
+
+func _ensure_castle_stand_shader() -> Shader:
+	if _castle_stand_shader != null:
+		return _castle_stand_shader
+	_castle_stand_shader = Shader.new()
+	_castle_stand_shader.code = _castle_stand_shader_code()
+	return _castle_stand_shader
+
+
+func _castle_stand_shader_code() -> String:
+	# Stone tops out near 155. Balcony crowd starts near 170. 160 keeps the stone still.
+	var dot_min := Color(float(STAND_DOT_MIN) / 255.0, 0.0, 0.0).srgb_to_linear().r
+	var gap := Color(48.0 / 255.0, 45.0 / 255.0, 41.0 / 255.0).srgb_to_linear()
+	var lines := PackedStringArray()
+	lines.append("shader_type spatial;")
+	lines.append("render_mode unshaded, cull_disabled;")
+	lines.append("uniform sampler2D stand_tex : source_color, filter_nearest, repeat_enable;")
+	lines.append("uniform vec3 dusk_tint = vec3(1.0);")
+	lines.append("uniform float shimmer_clock = -1.0;")
+	lines.append("uniform vec3 crowd_gap = vec3(%s, %s, %s);" % [String.num(gap.r, 6), String.num(gap.g, 6), String.num(gap.b, 6)])
+	lines.append("varying vec3 local_pos;")
+	lines.append("void vertex() {")
+	lines.append("\tlocal_pos = VERTEX;")
+	lines.append("}")
+	lines.append("float lin_to_srgb(float c) {")
+	lines.append("\tif (c <= 0.0031308) {")
+	lines.append("\t\treturn c * 12.92;")
+	lines.append("\t}")
+	lines.append("\treturn 1.055 * pow(max(c, 0.0), 1.0 / 2.4) - 0.055;")
+	lines.append("}")
+	lines.append("float srgb_luma(vec3 linear_rgb) {")
+	lines.append("\tfloat r = lin_to_srgb(linear_rgb.r);")
+	lines.append("\tfloat g = lin_to_srgb(linear_rgb.g);")
+	lines.append("\tfloat b = lin_to_srgb(linear_rgb.b);")
+	lines.append("\treturn dot(vec3(r, g, b), vec3(0.299, 0.587, 0.114)) * 255.0;")
+	lines.append("}")
+	lines.append("bool hard_row(float row) {")
+	lines.append("\treturn row < 18.0 || row >= 459.0;")
+	lines.append("}")
+	lines.append("bool is_crowd(vec3 c, float row) {")
+	lines.append("\tif (hard_row(row)) {")
+	lines.append("\t\treturn false;")
+	lines.append("\t}")
+	lines.append("\treturn srgb_luma(c) >= 160.0;")
+	lines.append("}")
+	lines.append("bool is_recess(vec3 c) {")
+	lines.append("\treturn max(c.r, max(c.g, c.b)) < %s;" % String.num(dot_min, 6))
+	lines.append("}")
+	lines.append("bool hop_lands(vec3 dest_col, float dest_row) {")
+	lines.append("\tif (hard_row(dest_row)) {")
+	lines.append("\t\treturn false;")
+	lines.append("\t}")
+	lines.append("\treturn is_recess(dest_col) || is_crowd(dest_col, dest_row);")
+	lines.append("}")
+	lines.append("float stand_hash(vec2 texel, vec2 cell) {")
+	lines.append("\tvec2 p = texel + cell * vec2(19.0, 47.0);")
+	lines.append("\treturn fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);")
+	lines.append("}")
+	lines.append("float bob_steps(vec2 texel, vec2 cell, float now) {")
+	lines.append("\tfloat phase = stand_hash(texel, cell);")
+	lines.append("\tfloat t = mod(now + phase * %s, %s);" % [String.num(STAND_BOB_CYCLE, 1), String.num(STAND_BOB_CYCLE, 1)])
+	lines.append("\tif (t >= %s) {" % String.num(STAND_BOB_SEC, 1))
+	lines.append("\t\treturn 0.0;")
+	lines.append("\t}")
+	lines.append("\tfloat along = sin(t / %s * 3.14159265);" % String.num(STAND_BOB_SEC, 1))
+	lines.append("\treturn floor(along * %s + 0.5);" % String.num(STAND_BOB_PIXELS, 1))
+	lines.append("}")
+	lines.append("void fragment() {")
+	lines.append("\tvec4 sampled = texture(stand_tex, UV);")
+	lines.append("\tvec3 home = sampled.rgb;")
+	lines.append("\tfloat row = floor(UV.y * 512.0);")
+	lines.append("\tvec3 color = home;")
+	lines.append("\tif (!hard_row(row)) {")
+	lines.append("\t\tvec2 texel = vec2(floor(UV.x * 1024.0), row);")
+	lines.append("\t\tvec2 cell = floor(local_pos.xz);")
+	lines.append("\t\tfloat now = shimmer_clock >= 0.0 ? shimmer_clock : TIME;")
+	lines.append("\t\tvec2 size = vec2(1024.0, 512.0);")
+	lines.append("\t\tfloat mine = bob_steps(texel, cell, now);")
+	lines.append("\t\tif (is_crowd(home, row) && mine >= 1.0) {")
+	lines.append("\t\t\tvec2 dest = vec2(texel.x, texel.y - mine);")
+	lines.append("\t\t\tbool blocked = dest.y < 0.0;")
+	lines.append("\t\t\tif (!blocked) {")
+	lines.append("\t\t\t\tvec3 dest_col = texture(stand_tex, (dest + vec2(0.5)) / size).rgb;")
+	lines.append("\t\t\t\tif (!hop_lands(dest_col, dest.y)) {")
+	lines.append("\t\t\t\t\tblocked = true;")
+	lines.append("\t\t\t\t}")
+	lines.append("\t\t\t}")
+	lines.append("\t\t\tif (!blocked) {")
+	lines.append("\t\t\t\tcolor = crowd_gap;")
+	lines.append("\t\t\t}")
+	lines.append("\t\t}")
+	lines.append("\t\tfor (int s = 1; s <= 2; s++) {")
+	lines.append("\t\t\tvec2 src = vec2(texel.x, texel.y + float(s));")
+	lines.append("\t\t\tif (src.y <= 511.0) {")
+	lines.append("\t\t\t\tvec3 src_col = texture(stand_tex, (src + vec2(0.5)) / size).rgb;")
+	lines.append("\t\t\t\tif (is_crowd(src_col, src.y) && abs(bob_steps(src, cell, now) - float(s)) <= 0.1 && hop_lands(home, row)) {")
+	lines.append("\t\t\t\t\tcolor = src_col;")
+	lines.append("\t\t\t\t}")
+	lines.append("\t\t\t}")
+	lines.append("\t\t}")
+	lines.append("\t}")
+	lines.append("\tALBEDO = color * dusk_tint;")
+	lines.append("\tALPHA = sampled.a;")
+	lines.append("\tALPHA_SCISSOR_THRESHOLD = 0.5;")
+	lines.append("}")
+	return "\n".join(lines)
 
 
 func _build_uprights() -> void:
@@ -4945,6 +5082,7 @@ func _place_world() -> void:
 	_apply_sky(run.weather)
 	_apply_weather(run.weather)
 	_apply_ground_texture(run.weather)
+	_apply_field_look()
 	_apply_ball_sprite()
 	# The cone and the kicker read the spot directly. The ball reads ball_lateral_yards,
 	# which stays on the previous mark until sync_tee(). A teed ball has to follow the spot.
