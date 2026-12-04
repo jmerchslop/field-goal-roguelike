@@ -257,6 +257,7 @@ const INNER_ZONE_EDGE_ALPHA := 0.75
 const INNER_ZONE_FIRE := Color(1.0, 0.55, 0.1)
 const GRASS_TILE_YARDS := 12.0
 const GRASS_PATH := "res://art/field/grass-tile.png"
+const SNOW_GROUND_PATH := "res://art/field/snow-ground-tile.png"
 const SKY_CLEAR_PATH := "res://art/field/sky-clear.png"
 const SKY_OVERCAST_PATH := "res://art/field/sky-overcast.png"
 const SUN_ENERGY := 1.25
@@ -3154,12 +3155,42 @@ func _paint_grass(half_x: float, z0: float, z1: float) -> void:
 	grass_bounds = {"min_z": z0, "max_z": z1, "half_x": half_x, "tile": GRASS_TILE_YARDS}
 
 
+func ground_texture_path(weather: String) -> String:
+	if weather == RunLogic.SNOW or weather == RunLogic.ICED:
+		if ResourceLoader.exists(SNOW_GROUND_PATH):
+			return SNOW_GROUND_PATH
+	return GRASS_PATH
+
+
+func _load_ground_texture(weather: String) -> Texture2D:
+	var path := ground_texture_path(weather)
+	var texture := load(path) as Texture2D
+	if texture == null and path != GRASS_PATH:
+		texture = load(GRASS_PATH) as Texture2D
+	return texture
+
+
+func _apply_ground_texture(weather: String) -> void:
+	var texture := _load_ground_texture(weather)
+	if texture == null:
+		return
+	if _marks != null:
+		var grass := _marks.get_node_or_null("Grass") as MeshInstance3D
+		if grass != null:
+			var paint := grass.material_override as StandardMaterial3D
+			if paint != null:
+				paint.albedo_texture = texture
+				paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if _skirt_mat != null:
+		_skirt_mat.set_shader_parameter("grass_tex", texture)
+
+
 func _grass_material() -> StandardMaterial3D:
 	var paint := _mat(Color.WHITE, 1.0)
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	paint.texture_repeat = true
-	var texture := load(GRASS_PATH) as Texture2D
+	var texture := _load_ground_texture(run.weather)
 	if texture != null:
 		paint.albedo_texture = texture
 	return paint
@@ -3248,11 +3279,11 @@ func _ensure_skirt_material(cover: Dictionary) -> void:
 		shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nuniform sampler2D grass_tex : source_color, filter_nearest, repeat_enable;\nuniform vec3 edge_color = vec3(0.64, 0.80, 0.95);\nuniform float play_half = 27.0;\nuniform float cover_half = 80.0;\nuniform float play_z = -8.0;\nuniform float cover_z = -80.0;\nuniform float tile = 12.0;\nvarying vec3 world_pos;\nvoid vertex() {\n\tworld_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n}\nvoid fragment() {\n\tvec3 grass = texture(grass_tex, world_pos.xz / tile).rgb;\n\tfloat fade_x = smoothstep(play_half, cover_half, abs(world_pos.x));\n\tfloat fade_z = 0.0;\n\tif (world_pos.z < play_z) {\n\t\tfloat t = clamp((play_z - world_pos.z) / max(play_z - cover_z, 0.001), 0.0, 1.0);\n\t\tfade_z = t * t * (3.0 - 2.0 * t);\n\t}\n\tfloat fade = max(fade_x, fade_z);\n\tALBEDO = mix(grass, edge_color, fade);\n}\n"
 		_skirt_mat = ShaderMaterial.new()
 		_skirt_mat.shader = shader
-		var texture := load(GRASS_PATH) as Texture2D
-		if texture != null:
-			_skirt_mat.set_shader_parameter("grass_tex", texture)
 		_skirt_mat.set_shader_parameter("tile", GRASS_TILE_YARDS)
 		_skirt_mat.set_shader_parameter("edge_color", Vector3(CLEAR_EDGE.r, CLEAR_EDGE.g, CLEAR_EDGE.b))
+	var texture := _load_ground_texture(run.weather)
+	if texture != null:
+		_skirt_mat.set_shader_parameter("grass_tex", texture)
 	_skirt_mat.set_shader_parameter("play_half", PLAY_HALF)
 	_skirt_mat.set_shader_parameter("cover_half", float(cover["half_x"]))
 	_skirt_mat.set_shader_parameter("play_z", PLAY_Z)
@@ -4896,6 +4927,7 @@ func _place_world() -> void:
 	_ensure_field(logic.kick_distance)
 	_apply_sky(run.weather)
 	_apply_weather(run.weather)
+	_apply_ground_texture(run.weather)
 	_apply_ball_sprite()
 	# The cone and the kicker read the spot directly. The ball reads ball_lateral_yards,
 	# which stays on the previous mark until sync_tee(). A teed ball has to follow the spot.

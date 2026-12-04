@@ -142,6 +142,7 @@ func _finish_live() -> void:
 	_check_wind_gust()
 	_check_skin_unlock()
 	_check_sideline_benches()
+	_check_snow_ground()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -6671,6 +6672,53 @@ func _check_wind_gust() -> void:
 	ear._pools["windgust"] = saved_gust
 	ear.kick_gust = false
 	game._gust_owed = false
+	game.free()
+
+
+func _ground_uses(game, file_name: String) -> bool:
+	var grass := game._marks.get_node_or_null("Grass") as MeshInstance3D
+	if grass == null:
+		return false
+	var paint := grass.material_override as StandardMaterial3D
+	if paint == null or paint.albedo_texture == null or paint.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+		return false
+	if not str(paint.albedo_texture.resource_path).ends_with(file_name):
+		return false
+	var skirt_tex: Texture2D = game._skirt_mat.get_shader_parameter("grass_tex")
+	return skirt_tex != null and str(skirt_tex.resource_path).ends_with(file_name)
+
+
+func _check_snow_ground() -> void:
+	check(FileAccess.file_exists("res://art/field/snow-ground-tile.png") and FileAccess.get_md5("res://art/field/snow-ground-tile.png") == "5b4b91d03a8d20825bdcaebe6a1f03bc", "the snow ground is the locked tile")
+	check(FileAccess.file_exists("res://art/field/grass-tile.png") and FileAccess.get_md5("res://art/field/grass-tile.png") == "c0db24ff57d39aacad3531d9e695e82c", "grass-tile.png is unchanged")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	check(game.ground_texture_path(RunLogic.CLEAR) == game.GRASS_PATH and game.ground_texture_path(RunLogic.RAIN) == game.GRASS_PATH and game.ground_texture_path(RunLogic.MUD) == game.GRASS_PATH, "clear, rain, and mud stay on the grass tile")
+	check(game.ground_texture_path(RunLogic.SNOW) == game.SNOW_GROUND_PATH and game.ground_texture_path(RunLogic.ICED) == game.SNOW_GROUND_PATH, "snow and iced ask for the snow tile")
+	game.run.weather = RunLogic.CLEAR
+	game._place_world()
+	check(_ground_uses(game, "grass-tile.png"), "clear weather uses the grass tile on the field and the skirt")
+	var span: float = game._field_distance
+	game.run.weather = RunLogic.SNOW
+	game._place_world()
+	check(is_equal_approx(game._field_distance, span) and _ground_uses(game, "snow-ground-tile.png"), "snow swaps the ground without rebuilding the field")
+	game.run.weather = RunLogic.CLEAR
+	game._place_world()
+	check(_ground_uses(game, "grass-tile.png"), "leaving snow puts the grass tile back")
+	game.run.weather = RunLogic.ICED
+	game._ensure_field(200.0)
+	check(_ground_uses(game, "snow-ground-tile.png"), "a field rebuilt during iced starts on the snow tile")
+	game.run.weather = RunLogic.RAIN
+	game._place_world()
+	check(_ground_uses(game, "grass-tile.png"), "rain keeps the grass tile")
+	game.run.weather = RunLogic.CLEAR
+	game.run.curse_ids.append(Loadout.ICED)
+	game._place_world()
+	var skirt: ShaderMaterial = game._skirt_mat
+	check(game.run.has_curse(Loadout.ICED) and game.run.weather == RunLogic.CLEAR and _ground_uses(game, "grass-tile.png"), "the iced curse without snow weather stays on grass")
+	check(skirt != null and is_equal_approx(float(skirt.get_shader_parameter("tile")), 12.0) and skirt.shader.code.find("filter_nearest") >= 0 and skirt.shader.code.find("edge_color") >= 0, "the skirt still repeats every 12 yards, nearest, and fades to the sky")
 	game.free()
 
 
