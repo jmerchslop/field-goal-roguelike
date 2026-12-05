@@ -12,6 +12,12 @@ func _ready() -> void:
 		print("Could not create ", shot_dir)
 		get_tree().quit(1)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "night":
+		if not await _capture_night_sky():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "extras":
 		if not await _capture_sideline_extras():
 			get_tree().quit(1)
@@ -9021,6 +9027,42 @@ func _rs1_flight(slot: int, distance: float, posts_name: String, late_name: Stri
 		board.logic.advance(remain)
 	board.refresh_view()
 	return await _capture(late_name)
+
+
+func _capture_night_sky() -> bool:
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.front.run_mode = "endless"
+	board.selecting = true
+	board.confirm_kicker()
+	board.run.distance_override = 35.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	if not await _capture("endless_night_clear_35.png"):
+		return false
+	board.force_weather(RunLogic.SNOW)
+	await _settle_weather()
+	if not await _capture("endless_night_snow_35.png"):
+		return false
+	board.force_weather(RunLogic.LIGHTS)
+	await _settle_weather()
+	if not await _capture("endless_night_lights_35.png"):
+		return false
+	board.run.distance_override = 200.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	if not await _capture("endless_night_clear_200.png"):
+		return false
+	board.run.distance_override = 1000.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	if not await _capture("endless_night_clear_1000.png"):
+		return false
+	board.run.run_mode = "standard"
+	board.front.run_mode = "standard"
+	board.run.distance_override = 35.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	return await _capture("standard_clear_35.png")
 
 
 func _capture_sideline_extras() -> bool:

@@ -146,6 +146,7 @@ func _finish_live() -> void:
 	_check_snow_ground()
 	_check_endless_castle_field()
 	_check_sideline_extras()
+	_check_endless_night_sky()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -18126,11 +18127,11 @@ func _check_endless_castle_field() -> void:
 	var aliases: PackedStringArray = ["bruce", "walk_on", "walkon", "pharmacist", "phil", "gary", "goat", "vex", "cole", "lang", "bigshot", "big_shot", "willow", "sunshine", "reed", "carlos", "hernandez"]
 	var endless_paths: Array = []
 	Kickers._walk_pngs("res://art/field/endless", endless_paths)
-	var names_ok := endless_paths.size() == 4
+	var names_ok := endless_paths.size() == 5
 	var alias_free := true
 	for endless_path in endless_paths:
 		var file_name := str(endless_path).get_file()
-		if file_name != "endless-wall-strip-a.png" and file_name != "endless-wall-strip-b.png" and file_name != "endless-wall-strip-c.png" and file_name != "endless-floor-tile.png":
+		if file_name != "endless-wall-strip-a.png" and file_name != "endless-wall-strip-b.png" and file_name != "endless-wall-strip-c.png" and file_name != "endless-floor-tile.png" and file_name != "endless-night-sky.png":
 			names_ok = false
 		var hay := "_" + str(endless_path).to_lower().replace("/", "_").replace("-", "_") + "_"
 		for alias in aliases:
@@ -18319,5 +18320,133 @@ func _check_sideline_extras() -> void:
 		if Kickers.ball_sprite(id).find("bench-extra") >= 0:
 			art_free = false
 	check(alias_free and ball_free and art_free, "the sideline extras are not picked up as kicker art or as a ball")
+	game.free()
+
+
+func _night_edge_matches(game) -> bool:
+	var edge: Variant = game._skirt_mat.get_shader_parameter("edge_color")
+	var want: Color = game.NIGHT_EDGE.srgb_to_linear()
+	if edge is Vector3:
+		var got: Vector3 = edge
+		return is_equal_approx(got.x, want.r) and is_equal_approx(got.y, want.g) and is_equal_approx(got.z, want.b)
+	return false
+
+
+func _skirt_blue(game) -> float:
+	var edge: Variant = game._skirt_mat.get_shader_parameter("edge_color")
+	if edge is Vector3:
+		return (edge as Vector3).z
+	return -1.0
+
+
+func _check_endless_night_sky() -> void:
+	var night_path := "res://art/field/endless/endless-night-sky.png"
+	check(FileAccess.file_exists(night_path) and FileAccess.get_md5(night_path) == "ca1229bd2070fe3cfe7112903c5351f6", "the endless night sky is the locked painting")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	var endless_ok := true
+	for weather in ["", RunLogic.CLEAR, RunLogic.RAIN, RunLogic.SNOW, RunLogic.MUD, RunLogic.THIN_AIR, RunLogic.SQUEEZE, RunLogic.MONSOON, RunLogic.BIG_GAME, RunLogic.ICED, RunLogic.LIGHTS]:
+		if not str(game.sky_path_for(weather, "endless")).ends_with("endless-night-sky.png"):
+			endless_ok = false
+	check(endless_ok, "endless uses the night sky for every weather")
+	var clear_ok := true
+	for weather in [RunLogic.CLEAR, RunLogic.THIN_AIR, RunLogic.MUD, RunLogic.SQUEEZE, RunLogic.BIG_GAME, "", RunLogic.LIGHTS]:
+		if not str(game.sky_path_for(weather)).ends_with("sky-clear.png") or not str(game.sky_path_for(weather, "standard")).ends_with("sky-clear.png"):
+			clear_ok = false
+	var grey_ok := true
+	for weather in [RunLogic.RAIN, RunLogic.SNOW, RunLogic.MONSOON, RunLogic.ICED]:
+		if not str(game.sky_path_for(weather)).ends_with("sky-overcast.png") or not str(game.sky_path_for(weather, "standard")).ends_with("sky-overcast.png"):
+			grey_ok = false
+	check(clear_ok and grey_ok, "standard skies stay clear or overcast, including one-argument calls")
+	game.run.run_mode = "endless"
+	game._apply_sky(RunLogic.RAIN)
+	var night_tex: Texture2D = game._sky_mat.get_shader_parameter("sky_tex")
+	check(str(game.sky_texture_path).ends_with("endless-night-sky.png") and night_tex != null and str(night_tex.resource_path).ends_with("endless-night-sky.png"), "endless rain puts the night texture on the sky")
+	game.run.run_mode = "standard"
+	game._apply_sky(RunLogic.RAIN)
+	var overcast_tex: Texture2D = game._sky_mat.get_shader_parameter("sky_tex")
+	check(str(game.sky_texture_path).ends_with("sky-overcast.png") and overcast_tex != null and str(overcast_tex.resource_path).ends_with("sky-overcast.png"), "standard rain puts the overcast texture back")
+	var image := (load(night_path) as Texture2D).get_image()
+	var row_ok := image != null and image.get_width() == 1920 and image.get_height() == 1080
+	if row_ok:
+		var last_y := image.get_height() - 1
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, last_y)
+			if int(round(pixel.r * 255.0)) != 42 or int(round(pixel.g * 255.0)) != 55 or int(round(pixel.b * 255.0)) != 100:
+				row_ok = false
+				break
+	check(row_ok, "the night painting is 1920 by 1080 and its last row is RGB 42, 55, 100")
+	game.run.run_mode = "endless"
+	game.run.phase = RunLogic.Phase.PLAYING
+	game.run.practicing = false
+	game.run.awaiting_offer = false
+	game.run.awaiting_shop = false
+	var skirt_ok := true
+	for weather in [RunLogic.CLEAR, RunLogic.SNOW, RunLogic.LIGHTS]:
+		game.run.weather = weather
+		game._place_world()
+		if not _night_edge_matches(game):
+			skirt_ok = false
+	check(skirt_ok, "the endless skirt fades to the night horizon for clear, snow, and under the lights")
+	var night_tint_ok := true
+	for paint in game._stand_mats:
+		var stand_tint: Vector3 = paint.get_shader_parameter("dusk_tint")
+		if not stand_tint.is_equal_approx(Vector3.ONE):
+			night_tint_ok = false
+	var sky_tint: Vector3 = game._sky_mat.get_shader_parameter("dusk_tint")
+	var look_sky: Color = game.lights_look["sky"]
+	var look_stands: Color = game.lights_look["stands"]
+	check(game.run.weather == RunLogic.LIGHTS and night_tint_ok and sky_tint.is_equal_approx(Vector3.ONE) and look_sky.is_equal_approx(Color.WHITE) and look_stands.is_equal_approx(Color.WHITE) and bool(game.lights_look["on"]) and int(game.lights_look["beams"]) > 0 and game._beams != null and game._beams.visible, "endless under the lights keeps the night sky untinted and still turns the beams on")
+	game.run.run_mode = "standard"
+	game.run.weather = RunLogic.CLEAR
+	game._place_world()
+	var clear_blue := _skirt_blue(game)
+	game.run.weather = RunLogic.LIGHTS
+	game._place_world()
+	var dusk_blue := _skirt_blue(game)
+	var standard_sky: Vector3 = game._sky_mat.get_shader_parameter("dusk_tint")
+	var standard_stand: Vector3 = game._stand_mats[0].get_shader_parameter("dusk_tint")
+	var want_sky: Color = game.DUSK_SKY
+	var want_stand: Color = game.DUSK_STAND
+	check(clear_blue > 0.9 and dusk_blue > 0.7 and dusk_blue < 0.86 and is_equal_approx(standard_sky.x, want_sky.r) and is_equal_approx(standard_sky.y, want_sky.g) and is_equal_approx(standard_sky.z, want_sky.b) and is_equal_approx(standard_stand.x, want_stand.r) and is_equal_approx(standard_stand.y, want_stand.g) and is_equal_approx(standard_stand.z, want_stand.b), "standard clear stays day blue and under the lights still uses the dusk tint")
+	var aliases: PackedStringArray = ["bruce", "big_bruce", "walk_on", "walkon", "pharmacist", "phil", "gary", "goat", "vex", "cole", "lang", "bigshot", "big_shot", "willow", "sunshine", "reed", "carlos", "hernandez"]
+	var hay := "_" + night_path.to_lower().replace("/", "_").replace("-", "_") + "_"
+	var alias_free := true
+	for alias in aliases:
+		if hay.find("_" + alias + "_") >= 0:
+			alias_free = false
+	var ball_rows: Dictionary = Kickers.match_balls([night_path])
+	var ball_free := true
+	for id in [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]:
+		var row: Dictionary = ball_rows.get(id, {})
+		if str(row.get("any", "")) != "" or str(row.get("tee", "")) != "" or str(row.get("air", "")) != "":
+			ball_free = false
+	Kickers._art_ready = false
+	Kickers._balls_ready = false
+	var art_free := true
+	for id in [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]:
+		for pose in ["portrait", "idle", "run", "plant", "follow", "react_front", "react_up", "react_down", "react_hands", "react_slump"]:
+			if Kickers.field_frame(id, pose).find("endless-night-sky") >= 0:
+				art_free = false
+		if Kickers.ball_sprite(id).find("endless-night-sky") >= 0:
+			ball_free = false
+	check(alias_free and ball_free and art_free, "the night sky is not picked up as kicker art or as a ball")
+	var records = get_root().get_node("SaveData")
+	var old_path: String = str(records.file_path)
+	records.file_path = "user://fg_night_sky_save_check.cfg"
+	records.save_file()
+	var cfg := ConfigFile.new()
+	var loaded: bool = cfg.load(records.file_path) == OK
+	var night_key := false
+	if loaded:
+		for section in cfg.get_sections():
+			for key in cfg.get_section_keys(section):
+				var key_name := str(key).to_lower()
+				if key_name.find("night") >= 0 or key_name.find("endless_sky") >= 0:
+					night_key = true
+	check(loaded and int(cfg.get_value("meta", "version", 0)) == 1 and not night_key, "the night sky keeps save version 1 and writes no new key")
+	records.file_path = old_path
 	game.free()
 

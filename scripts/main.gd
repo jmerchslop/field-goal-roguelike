@@ -231,6 +231,8 @@ const GLARE_RADIUS := 2.0
 const PLAY_HALF := 27.0
 const PLAY_Z := -8.0
 const CLEAR_EDGE := Color(0.64, 0.80, 0.95)
+# Horizon band of the Endless night painting, RGB 42, 55, 100.
+const NIGHT_EDGE := Color8(42, 55, 100)
 # About 35% darker than white, pulled toward cool navy. Stands are about 20% darker.
 const DUSK_SKY := Color(0.58, 0.66, 0.82)
 const DUSK_STAND := Color(0.78, 0.80, 0.84)
@@ -278,6 +280,7 @@ const GRASS_PATH := "res://art/field/grass-tile.png"
 const SNOW_GROUND_PATH := "res://art/field/snow-ground-tile.png"
 const SKY_CLEAR_PATH := "res://art/field/sky-clear.png"
 const SKY_OVERCAST_PATH := "res://art/field/sky-overcast.png"
+const SKY_NIGHT_PATH := "res://art/field/endless/endless-night-sky.png"
 const SUN_ENERGY := 1.25
 const AMBIENT_ENERGY := 0.7
 const OVERCAST_DIM := 0.74
@@ -3332,17 +3335,28 @@ func _ensure_skirt_material(cover: Dictionary) -> void:
 		_skirt_mat = ShaderMaterial.new()
 		_skirt_mat.shader = shader
 		_skirt_mat.set_shader_parameter("tile", GRASS_TILE_YARDS)
-		_skirt_mat.set_shader_parameter("edge_color", Vector3(CLEAR_EDGE.r, CLEAR_EDGE.g, CLEAR_EDGE.b))
 	var texture := _load_ground_texture(run.weather)
 	if texture != null:
 		_skirt_mat.set_shader_parameter("grass_tex", texture)
+	var edge := _skirt_edge_color()
+	_skirt_mat.set_shader_parameter("edge_color", Vector3(edge.r, edge.g, edge.b))
 	_skirt_mat.set_shader_parameter("play_half", PLAY_HALF)
 	_skirt_mat.set_shader_parameter("cover_half", float(cover["half_x"]))
 	_skirt_mat.set_shader_parameter("play_z", PLAY_Z)
 	_skirt_mat.set_shader_parameter("cover_z", float(cover["min_z"]))
 
 
-func sky_path_for(weather: String) -> String:
+func _skirt_edge_color() -> Color:
+	if run.run_mode == "endless":
+		return NIGHT_EDGE.srgb_to_linear()
+	if lights_show():
+		return DUSK_SKY
+	return CLEAR_EDGE
+
+
+func sky_path_for(weather: String, mode: String = "standard") -> String:
+	if mode == "endless" and ResourceLoader.exists(SKY_NIGHT_PATH):
+		return SKY_NIGHT_PATH
 	if weather == RunLogic.RAIN or weather == RunLogic.SNOW or weather == RunLogic.MONSOON or weather == RunLogic.ICED:
 		return SKY_OVERCAST_PATH
 	return SKY_CLEAR_PATH
@@ -3364,7 +3378,10 @@ func _build_sky() -> void:
 
 
 func _apply_sky(weather: String) -> void:
-	var path := sky_path_for(weather)
+	var mode := "standard"
+	if run != null:
+		mode = run.run_mode
+	var path := sky_path_for(weather, mode)
 	sky_texture_path = path
 	if _sky_mat == null:
 		return
@@ -4496,7 +4513,8 @@ func _apply_lights_look() -> void:
 		_beams.visible = on
 	var sky := Color.WHITE
 	var stands := Color.WHITE
-	if on:
+	# Endless keeps the night painting. Under the Lights does not dusk-tint it.
+	if on and run.run_mode != "endless":
 		sky = DUSK_SKY
 		stands = DUSK_STAND
 	if _sky_mat != null:
@@ -4504,7 +4522,7 @@ func _apply_lights_look() -> void:
 	for paint in _stand_mats:
 		paint.set_shader_parameter("dusk_tint", Vector3(stands.r, stands.g, stands.b))
 	if _skirt_mat != null:
-		var edge := DUSK_SKY if on else CLEAR_EDGE
+		var edge := _skirt_edge_color()
 		_skirt_mat.set_shader_parameter("edge_color", Vector3(edge.r, edge.g, edge.b))
 	var shown := 0
 	if on and _beams != null:
