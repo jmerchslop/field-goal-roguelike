@@ -145,6 +145,7 @@ func _finish_live() -> void:
 	_check_sideline_benches()
 	_check_snow_ground()
 	_check_endless_castle_field()
+	_check_sideline_extras()
 	_check_markings()
 	_check_live_field()
 	_check_live_kick_sounds()
@@ -18151,5 +18152,172 @@ func _check_endless_castle_field() -> void:
 		if Kickers.ball_sprite(id).find("art/field/endless") >= 0:
 			art_free = false
 	check(names_ok and alias_free and ball_free and art_free, "the endless folder is not picked up as kicker art or as a ball")
+	game.free()
+
+
+func _extra_left_rows(spots: Array) -> Array:
+	var rows: Array = []
+	for spot in spots:
+		if str(spot.get("side", "")) == "left":
+			rows.append(spot)
+	return rows
+
+
+func _check_sideline_extras() -> void:
+	var locked := {
+		"bench-extra-1-helmet.png": "cc419988e76d2864a71439c028d0e94e",
+		"bench-extra-2-kneel.png": "c0171c456690c347c845913b00f59f18",
+		"bench-extra-3-stretch.png": "b01206969f22f0311e49927bfceac21e",
+		"bench-extra-4-trainer.png": "14aa70ee78f73652e32b3bafebdca6e0",
+		"bench-extra-5-lineman.png": "aadcde3855f09127b08115ae4538fccb",
+	}
+	for file_name in locked:
+		var path: String = "res://art/field/" + str(file_name)
+		check(FileAccess.file_exists(path) and FileAccess.get_md5(path) == str(locked[file_name]), "sideline extra %s is the locked file" % file_name)
+	check(FileAccess.file_exists("res://art/field/sideline-bench-group.png") and FileAccess.get_md5("res://art/field/sideline-bench-group.png") == "1ad18818c9c50a231cc231a6b95560d1", "the bench group md5 is unchanged")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	var short: Array = game.sideline_extra_placements(35.0)
+	var short_left: Array = _extra_left_rows(short)
+	var short_z_ok: bool = short_left.size() == 2 and is_equal_approx(float(short_left[0]["z"]), 8.5) and is_equal_approx(float(short_left[1]["z"]), 6.5)
+	var short_files_ok: bool = str(short_left[0]["file"]).ends_with("bench-extra-1-helmet.png") and str(short_left[1]["file"]).ends_with("bench-extra-2-kneel.png")
+	var short_sides: bool = short.size() == 4
+	var seen_z := {}
+	for spot in short:
+		var key := "%.2f:%s" % [float(spot["z"]), str(spot["side"])]
+		seen_z[key] = true
+		if str(spot["side"]) == "left" and str(spot["file"]) != str(short_left[0]["file"]) and str(spot["file"]) != str(short_left[1]["file"]):
+			short_sides = false
+	check(short_z_ok and short_files_ok and short_sides and seen_z.size() == 4, "35 yards places helmet then kneel at 8.5 and 6.5, two sprites per z")
+	var mid_left: Array = _extra_left_rows(game.sideline_extra_placements(50.0))
+	var long_left: Array = _extra_left_rows(game.sideline_extra_placements(200.0))
+	check(mid_left.size() == 6 and game.sideline_extra_placements(50.0).size() == 12, "50 yards has 6 extras per side")
+	check(long_left.size() == 32 and game.sideline_extra_placements(200.0).size() == 64, "200 yards has 32 extras per side")
+	var cycle := ["bench-extra-1-helmet.png", "bench-extra-2-kneel.png", "bench-extra-3-stretch.png", "bench-extra-4-trainer.png", "bench-extra-5-lineman.png"]
+	var cycle_ok := true
+	var spaced_ok := true
+	for index in long_left.size():
+		if not str(long_left[index]["file"]).ends_with(cycle[index % cycle.size()]):
+			cycle_ok = false
+		var gap := float(long_left[index]["bench_z"]) - float(long_left[index]["z"])
+		if not (is_equal_approx(gap, 2.5) or is_equal_approx(gap, 4.5)):
+			spaced_ok = false
+		if index % 2 == 1 and not is_equal_approx(float(long_left[index - 1]["z"]) - float(long_left[index]["z"]), game.EXTRA_SPACING):
+			spaced_ok = false
+	check(cycle_ok and spaced_ok and is_equal_approx(game.EXTRA_FIRST_OFFSET, 2.5) and is_equal_approx(game.EXTRA_SPACING, 2.0), "extras cycle helmet, kneel, stretch, trainer, lineman, 2.5 then 2.0 yards after each bench")
+	game.run.run_mode = "standard"
+	game.run.weather = RunLogic.CLEAR
+	game._ensure_field(200.0)
+	var bench_zs: Array[float] = game.sideline_bench_zs(200.0)
+	var bench_left := 0
+	var bench_right := 0
+	for child in game._benches.get_children():
+		var bench := child as Sprite3D
+		if bench == null:
+			continue
+		if bench.position.x < 0.0:
+			bench_left += 1
+		else:
+			bench_right += 1
+	var extra_parent: Node = game._extras.get_parent()
+	var sibling: bool = extra_parent == game._benches.get_parent() and game._extras != game._benches and str(game._extras.name) == "SidelineExtras"
+	check(sibling and bench_left == bench_zs.size() and bench_right == bench_zs.size() and game._benches.get_child_count() == bench_zs.size() * 2, "extras are a sibling of the benches, and the bench counts stay one pair per z")
+	var placed_ok := true
+	var feet_ok := true
+	var scale_ok := true
+	var stretch_h := 0.0
+	var helmet_h := 0.0
+	var kneel_h := 0.0
+	var cam_z: float = float(game.camera_rig(200.0, 0.0)["position"].z)
+	for child in game._extras.get_children():
+		var sprite := child as Sprite3D
+		if sprite == null or sprite.texture == null:
+			placed_ok = false
+			continue
+		var mat := sprite.material_override as StandardMaterial3D
+		var on_right: bool = sprite.position.x > 0.0
+		if not is_equal_approx(absf(sprite.position.x), game.BENCH_X):
+			placed_ok = false
+		if on_right != sprite.flip_h:
+			placed_ok = false
+		if sprite.position.z <= game.STAND_BOWL_Z or sprite.position.z >= cam_z - 1.0:
+			placed_ok = false
+		for bench_z in bench_zs:
+			if absf(sprite.position.z - bench_z) < game.EXTRA_BENCH_CLEAR - 0.001:
+				placed_ok = false
+		if mat == null or mat.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST or sprite.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST:
+			placed_ok = false
+		if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or not is_equal_approx(mat.alpha_scissor_threshold, 0.45):
+			placed_ok = false
+		if not is_equal_approx(sprite.pixel_size, game.BENCH_PIXEL_SIZE):
+			scale_ok = false
+		var tex_h := float(sprite.texture.get_height())
+		var world_h := tex_h * sprite.pixel_size
+		var foot := tex_h - 9.0
+		var foot_y := sprite.position.y - (foot - tex_h * 0.5) * sprite.pixel_size
+		if not is_equal_approx(foot_y, game.BENCH_FOOT_Y):
+			feet_ok = false
+		var file := str(sprite.texture.resource_path)
+		if file.ends_with("bench-extra-3-stretch.png"):
+			stretch_h = world_h
+		elif file.ends_with("bench-extra-1-helmet.png"):
+			helmet_h = world_h
+		elif file.ends_with("bench-extra-2-kneel.png"):
+			kneel_h = world_h
+	check(placed_ok and game._extras.get_child_count() == 64, "extra sprites sit at plus or minus the bench x, flip on the right, and stay off the benches and out of the bowl")
+	check(scale_ok and stretch_h > helmet_h and helmet_h > kneel_h and feet_ok, "every extra uses the bench pixel size, stretch is taller, kneel is shorter, and the feet share the bench height")
+	var standard_rows: Array = []
+	for spot in game.sideline_extra_placements(200.0):
+		standard_rows.append("%.3f|%s|%s" % [float(spot["z"]), str(spot["side"]), str(spot["file"])])
+	game.run.run_mode = "endless"
+	game.run.weather = RunLogic.SNOW
+	var endless_rows: Array = []
+	for spot in game.sideline_extra_placements(200.0):
+		endless_rows.append("%.3f|%s|%s" % [float(spot["z"]), str(spot["side"]), str(spot["file"])])
+	game._ensure_field(35.0)
+	game._ensure_field(200.0)
+	var live_match: bool = int(game._extras.get_child_count()) == 64
+	var live_i := 0
+	for child in game._extras.get_children():
+		var sprite := child as Sprite3D
+		var spot: Dictionary = game.sideline_extra_placements(200.0)[live_i]
+		if sprite == null or not is_equal_approx(sprite.position.z, float(spot["z"])) or str(sprite.texture.resource_path) != str(spot["file"]):
+			live_match = false
+		live_i += 1
+	game.logic.kick_distance = 200.0
+	game._place_world()
+	check(str(standard_rows) == str(endless_rows) and live_match and int(game._extras.get_child_count()) == 64 and _ground_uses(game, "snow-ground-tile.png"), "endless and snow keep the same extra z list and file cycle")
+	game.run.weather = RunLogic.CLEAR
+	game._place_world()
+	check(game.run.run_mode == "endless" and _ground_uses(game, "endless-floor-tile.png") and int(game._extras.get_child_count()) == 64, "cobbles in endless do not move the sideline extras")
+	check(Kickers.ALL.size() == 8, "character select still lists exactly 8 kickers")
+	var aliases: PackedStringArray = ["bruce", "big_bruce", "walk_on", "walkon", "pharmacist", "phil", "gary", "goat", "vex", "cole", "lang", "bigshot", "big_shot", "willow", "sunshine", "reed", "carlos", "hernandez"]
+	var extra_paths: Array = []
+	for file_name in locked:
+		extra_paths.append("res://art/field/" + str(file_name))
+	var alias_free := true
+	for extra_path in extra_paths:
+		var hay := "_" + str(extra_path).to_lower().replace("/", "_").replace("-", "_") + "_"
+		for alias in aliases:
+			if hay.find("_" + alias + "_") >= 0:
+				alias_free = false
+	var ball_rows: Dictionary = Kickers.match_balls(extra_paths)
+	var ball_free := true
+	for id in [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]:
+		var row: Dictionary = ball_rows.get(id, {})
+		if str(row.get("any", "")) != "" or str(row.get("tee", "")) != "" or str(row.get("air", "")) != "":
+			ball_free = false
+	Kickers._art_ready = false
+	Kickers._balls_ready = false
+	var art_free := true
+	for id in [Kickers.BIG_BRUCE, Kickers.WALK_ON, Kickers.PHIL, Kickers.GARY, Kickers.VEX, Kickers.COLE, Kickers.WILLOW, Kickers.CARLOS]:
+		for pose in ["portrait", "idle", "run", "plant", "follow", "react_front", "react_up", "react_down", "react_hands", "react_slump"]:
+			if Kickers.field_frame(id, pose).find("bench-extra") >= 0:
+				art_free = false
+		if Kickers.ball_sprite(id).find("bench-extra") >= 0:
+			art_free = false
+	check(alias_free and ball_free and art_free, "the sideline extras are not picked up as kicker art or as a ball")
 	game.free()
 

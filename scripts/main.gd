@@ -107,6 +107,7 @@ var _mud: MeshInstance3D
 var _marks: Node3D
 var _stands: Node3D
 var _benches: Node3D
+var _extras: Node3D
 var _floods: Node3D
 var _ring: Sprite3D
 var _ring_glow: Sprite3D
@@ -185,6 +186,20 @@ const BENCH_PERSON_PX := 364.0
 # At fov 58 and 720 px, 40 screen pixels is 1.88 yards of person.
 const BENCH_PIXEL_SIZE := 1.88 / BENCH_PERSON_PX
 const BENCH_FOOT_Y := 0.06
+# Two static figures in the gap after each bench, toward the posts.
+const EXTRA_FIRST_OFFSET := 2.5
+const EXTRA_SPACING := 2.0
+# Exactly 2.5 yards is the designed gap, so only a closer figure counts as overlap.
+const EXTRA_BENCH_CLEAR := 2.5
+const EXTRA_PATHS: Array[String] = [
+	"res://art/field/bench-extra-1-helmet.png",
+	"res://art/field/bench-extra-2-kneel.png",
+	"res://art/field/bench-extra-3-stretch.png",
+	"res://art/field/bench-extra-4-trainer.png",
+	"res://art/field/bench-extra-5-lineman.png",
+]
+const EXTRA_FOOT_ROWS: Array[float] = [375.0, 295.0, 407.0, 375.0, 375.0]
+const EXTRA_CANVAS_H: Array[float] = [384.0, 304.0, 416.0, 384.0, 384.0]
 const STAND_HEIGHT := 14.0
 const STAND_TILE := 28.0
 const STAND_BOWL_Z := -2.4
@@ -3788,6 +3803,7 @@ func _layout_stands(span: float) -> void:
 	_paint_stand(_stands.get_node("Right"), STAND_X, far_z, near_z, _STAND_RIGHT, true)
 	_paint_stand(_stands.get_node("Bowl"), 0.0, -STAND_X, STAND_X, _STAND_BOWL, false)
 	_layout_sideline_benches(span)
+	_layout_sideline_extras(span)
 	_layout_floodlights(span)
 	_pulse_floodlights()
 
@@ -3846,6 +3862,79 @@ func _add_sideline_bench(x: float, y: float, z: float, flip: bool, texture: Text
 	sprite.material_override = paint
 	sprite.position = Vector3(x, y, z)
 	_benches.add_child(sprite)
+
+
+func sideline_extra_placements(span: float) -> Array:
+	# Same order as the benches: i = 0 is closest to the tee. Two extras per gap.
+	var benches := sideline_bench_zs(span)
+	var cam_z: float = float(camera_rig(span, 0.0)["position"].z)
+	var spots: Array = []
+	for i in benches.size():
+		var bench_z: float = benches[i]
+		for slot in 2:
+			var z := bench_z - EXTRA_FIRST_OFFSET - float(slot) * EXTRA_SPACING
+			if z <= STAND_BOWL_Z or z >= cam_z - 1.0:
+				continue
+			var crowded := false
+			for other in benches:
+				if absf(z - float(other)) < EXTRA_BENCH_CLEAR:
+					crowded = true
+					break
+			if crowded:
+				continue
+			var which := (i * 2 + slot) % EXTRA_PATHS.size()
+			var path := EXTRA_PATHS[which]
+			spots.append({"z": z, "side": "left", "file": path, "bench_z": bench_z})
+			spots.append({"z": z, "side": "right", "file": path, "bench_z": bench_z})
+	return spots
+
+
+func _layout_sideline_extras(span: float) -> void:
+	if _extras == null:
+		_extras = Node3D.new()
+		_extras.name = "SidelineExtras"
+		_world.add_child(_extras)
+	for child in _extras.get_children():
+		child.free()
+	for spot in sideline_extra_placements(span):
+		var path := str(spot["file"])
+		if not ResourceLoader.exists(path):
+			continue
+		var texture := load(path) as Texture2D
+		if texture == null:
+			continue
+		var which := EXTRA_PATHS.find(path)
+		if which < 0:
+			continue
+		var lift := BENCH_FOOT_Y + (EXTRA_FOOT_ROWS[which] - EXTRA_CANVAS_H[which] * 0.5) * BENCH_PIXEL_SIZE
+		var flip := str(spot["side"]) == "right"
+		var x := BENCH_X if flip else -BENCH_X
+		_add_sideline_extra(x, lift, float(spot["z"]), flip, texture)
+
+
+func _add_sideline_extra(x: float, y: float, z: float, flip: bool, texture: Texture2D) -> void:
+	var sprite := Sprite3D.new()
+	sprite.name = "ExtraRight" if flip else "ExtraLeft"
+	sprite.texture = texture
+	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite.transparent = true
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.pixel_size = BENCH_PIXEL_SIZE
+	sprite.centered = true
+	sprite.flip_h = flip
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	paint.alpha_scissor_threshold = 0.45
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_texture = texture
+	sprite.material_override = paint
+	sprite.position = Vector3(x, y, z)
+	_extras.add_child(sprite)
 
 
 func _stand_tiers() -> Array:

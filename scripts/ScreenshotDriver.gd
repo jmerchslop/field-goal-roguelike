@@ -12,6 +12,12 @@ func _ready() -> void:
 		print("Could not create ", shot_dir)
 		get_tree().quit(1)
 		return
+	if OS.get_environment("FG_SHOT_PART") == "extras":
+		if not await _capture_sideline_extras():
+			get_tree().quit(1)
+			return
+		get_tree().quit(0)
+		return
 	if OS.get_environment("FG_SHOT_PART") == "castle":
 		if not await _capture_castle_field():
 			get_tree().quit(1)
@@ -9015,6 +9021,29 @@ func _rs1_flight(slot: int, distance: float, posts_name: String, late_name: Stri
 		board.logic.advance(remain)
 	board.refresh_view()
 	return await _capture(late_name)
+
+
+func _capture_sideline_extras() -> bool:
+	board.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	board.front.run_mode = "standard"
+	board.selecting = true
+	board.confirm_kicker()
+	board.run.distance_override = 35.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	if not await _capture("standard_sideline_35.png"):
+		return false
+	board.run.distance_override = 50.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	if not await _capture("standard_sideline_50.png"):
+		return false
+	board.front.run_mode = "endless"
+	board.run.run_mode = "endless"
+	board.run.distance_override = 35.0
+	board.load_current_kick()
+	board.force_weather(RunLogic.CLEAR)
+	return await _capture("endless_sideline_35.png")
 
 
 func _capture_castle_field() -> bool:
