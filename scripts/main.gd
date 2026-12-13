@@ -395,6 +395,13 @@ var _trail_points := PackedVector3Array()
 var _trail_alpha := 1.0
 var _trail_fade := 0.0
 var _hud
+const LOADING_LAYER := 50
+const LOADING_MIN_SEC := 0.3
+const LOADING_READY_STATUS := "LINING UP THE KICK..."
+var loading_instant := DisplayServer.get_name() == "headless"
+var loading_log: Array = []
+var _loading_count := 0
+var _veil: LoadingVeil
 
 
 func _ready() -> void:
@@ -404,6 +411,7 @@ func _ready() -> void:
 	_camera = $Camera3D
 	_hud = $HUD/Overlay
 	_hud.game = self
+	_add_loading_veil()
 	_style_world()
 	_build_field()
 	_build_uprights()
@@ -776,6 +784,10 @@ func skin_band_label(id: String) -> String:
 
 
 func _start_run(id: String, mode: String) -> void:
+	_load_then("start", mode, _start_run_now.bind(id, mode))
+
+
+func _start_run_now(id: String, mode: String) -> void:
 	tad_picker_slot = -1
 	select_back_slot = -1
 	select_flip_age = -1.0
@@ -1528,6 +1540,9 @@ func _notification(what: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _taking_pictures:
+		return
+	if loading_active():
+		get_viewport().set_input_as_handled()
 		return
 	if paused:
 		_pause_input(event)
@@ -2452,6 +2467,10 @@ func _continue_mode(mode: String) -> void:
 	var data := SaveData.run_slot(mode)
 	if str(data.get("kicker_id", "")) == "":
 		return
+	_load_then("continue", str(data.get("run_mode", mode)), _continue_now.bind(data))
+
+
+func _continue_now(data: Dictionary) -> void:
 	run.import_resume(data)
 	paused = false
 	selecting = false
@@ -2463,6 +2482,85 @@ func _continue_mode(mode: String) -> void:
 	_preview_step = 0
 	_tint_ball()
 	load_current_kick()
+
+
+func _add_loading_veil() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "LoadingLayer"
+	layer.layer = LOADING_LAYER
+	add_child(layer)
+	_veil = LoadingVeil.new()
+	layer.add_child(_veil)
+
+
+func loading_active() -> bool:
+	return _veil != null and _veil.blocking()
+
+
+func loading_skips_wait() -> bool:
+	return loading_instant or _taking_pictures or not is_inside_tree()
+
+
+static func loading_status(kind: String, mode: String) -> String:
+	if kind == "continue":
+		return "RESUMING RUN..."
+	if mode == "endless":
+		return "ENTERING ENDLESS..."
+	return "BUILDING STADIUM..."
+
+
+func loading_tips() -> Array:
+	return [
+		"TIP  PRESS %s ON CHARACTER SELECT FOR THE TROPHY ROOM" % _loading_key("trophy"),
+		"TIP  PRESS %s DURING A RUN TO PAUSE" % _loading_key("back"),
+		"TIP  SKIP TAKES NOTHING. REROLLS BRING NEW OFFERS",
+	]
+
+
+func _loading_key(action_id: String) -> String:
+	var upper := Settings.key_label(action_id).to_upper()
+	var kept := ""
+	for i in upper.length():
+		var ch := upper.substr(i, 1)
+		if BitmapFonts.ui_allows(ch):
+			kept += ch
+	return kept
+
+
+func loading_tip(index: int) -> String:
+	var tips := loading_tips()
+	return str(tips[posmod(index, tips.size())])
+
+
+func _load_then(kind: String, mode: String, work: Callable) -> void:
+	if loading_active():
+		return
+	var status := loading_status(kind, mode)
+	var shown_tip := loading_tip(_loading_count)
+	_loading_count += 1
+	loading_log.append(status)
+	if _veil != null:
+		_veil.open(status, shown_tip)
+	if loading_skips_wait():
+		work.call()
+		loading_log.append(LOADING_READY_STATUS)
+		if _veil != null:
+			_veil.set_status(LOADING_READY_STATUS)
+			_veil.close(true)
+		return
+	var started := Time.get_ticks_msec()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	work.call()
+	loading_log.append(LOADING_READY_STATUS)
+	if _veil != null:
+		_veil.set_status(LOADING_READY_STATUS)
+	await get_tree().process_frame
+	var hold_ms := int(LOADING_MIN_SEC * 1000.0)
+	while Time.get_ticks_msec() - started < hold_ms:
+		await get_tree().process_frame
+	if _veil != null:
+		_veil.close(false)
 
 
 func _leave_character_select() -> void:

@@ -184,6 +184,8 @@ func _finish_live() -> void:
 	_check_ps1a()
 	_check_ps2()
 	_check_ps3()
+	_check_ps6()
+	await _check_ps6_live()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -18930,4 +18932,111 @@ func _check_ps3() -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
 	check(source.find("return 90.0 * (1.0 - _cam_smooth(progress))") < 0, "PS3 the old 90 degree orbit is gone")
 	far.free()
+
+
+func _ps6_game(instant: bool):
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = false
+	game.loading_instant = instant
+	game.open_select()
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	return game
+
+
+func _check_ps6() -> void:
+	var records = get_root().get_node("SaveData")
+	var old_path := str(records.file_path)
+	var kept_kickers: Dictionary = records.kickers.duplicate(true)
+	var kept_slots: Dictionary = records.run_slots.duplicate(true)
+	records.file_path = "user://ps6_live.cfg"
+	check(LoadingVeil.status_frame("BUILDING STADIUM...", 0.0) == "BUILDING STADIUM" and LoadingVeil.status_frame("BUILDING STADIUM...", 0.26) == "BUILDING STADIUM." and LoadingVeil.status_frame("BUILDING STADIUM...", 0.76) == "BUILDING STADIUM..." and LoadingVeil.status_frame("BUILDING STADIUM...", 1.01) == "BUILDING STADIUM", "PS6 the status dots cycle 0, 1, 3, 0")
+	check(LoadingVeil.lit_segment(0.0) == 0 and LoadingVeil.lit_segment(0.17) == 2 and LoadingVeil.lit_segment(0.81) == 0, "PS6 the scoreboard light steps 0, 2, 0")
+	var segs: Array = LoadingVeil.segment_rects()
+	var segs_inside := segs.size() == 10
+	for item in segs:
+		var seg: Rect2 = item
+		if not LoadingVeil.PLATE_RECT.encloses(seg):
+			segs_inside = false
+	check(segs_inside, "PS6 all 10 light segments sit inside the plate")
+	var bounce_ok := true
+	for step in 41:
+		var off: float = LoadingVeil.ball_offset(float(step) * 0.05)
+		if off > 0.001 or off < -18.001:
+			bounce_ok = false
+	var screen := Rect2(0, 0, 1280, 720)
+	check(bounce_ok and screen.encloses(LoadingVeil.PLATE_RECT), "PS6 the ball stays in the hop and the plate fits the screen")
+	var bare = load("res://scripts/main.gd").new()
+	check(bare.loading_instant and bare.loading_status("start", "standard") == "BUILDING STADIUM..." and bare.loading_status("start", "endless") == "ENTERING ENDLESS..." and bare.loading_status("continue", "endless") == "RESUMING RUN...", "PS6 headless loading is instant and the three statuses are set")
+	bare.free()
+	var game = _ps6_game(true)
+	var layer := game._veil.get_parent() as CanvasLayer
+	var hud_layer := game.get_node("HUD") as CanvasLayer
+	check(layer != null and layer.layer == 50 and hud_layer != null and layer.layer > hud_layer.layer and not game._veil.visible and game._veil.mouse_filter == Control.MOUSE_FILTER_IGNORE, "PS6 the veil starts hidden on a layer above the HUD")
+	var lines_ok := BitmapFonts.ui_allows(game.LOADING_READY_STATUS) and BitmapFonts.ui_allows(game.loading_status("start", "standard")) and BitmapFonts.ui_allows(game.loading_status("start", "endless")) and BitmapFonts.ui_allows(game.loading_status("continue", "standard"))
+	var tips: Array = game.loading_tips()
+	for tip_item in tips:
+		var tip := str(tip_item)
+		if not BitmapFonts.ui_allows(tip) or BitmapFonts.measure_px("ui", tip, LoadingVeil.TIP_PX) >= int(LoadingVeil.PLATE_RECT.size.x) - 24:
+			lines_ok = false
+	check(lines_ok and str(tips[0]).find(game._loading_key("trophy")) >= 0 and str(tips[1]).find(game._loading_key("back")) >= 0 and game.loading_tip(3) == game.loading_tip(0), "PS6 every status and tip fits Pixel Gothic, and the tips use the bound keys")
+	var started := Time.get_ticks_msec()
+	game.confirm_kicker()
+	var elapsed := Time.get_ticks_msec() - started
+	check(elapsed < 1000 and game.front.screen == FrontEnd.Screen.PLAY and game.run.kicker_id == Kickers.WALK_ON and not game.selecting, "PS6 instant GO reaches PLAY with The Walk-On in the same call")
+	check(game.loading_log.size() == 2 and str(game.loading_log[0]) == "BUILDING STADIUM..." and str(game.loading_log[1]) == "LINING UP THE KICK..." and not game._veil.visible and game._veil.mouse_filter == Control.MOUSE_FILTER_IGNORE, "PS6 instant GO logs the stadium line then the kick line and hides the card")
+	var logged: int = game.loading_log.size()
+	game.play_again()
+	check(str(game.loading_log[logged]) == "BUILDING STADIUM..." and game.run.run_mode == "standard", "PS6 play again logs BUILDING STADIUM")
+	game._save_and_quit()
+	var resumed: int = game.loading_log.size()
+	game._continue_mode("standard")
+	check(str(game.loading_log[resumed]) == "RESUMING RUN..." and game.front.screen == FrontEnd.Screen.PLAY and game.run.kicker_id == Kickers.WALK_ON, "PS6 continue logs RESUMING RUN and lands on PLAY")
+	game.free()
+	var endless = _ps6_game(true)
+	endless._start_run(Kickers.WALK_ON, "endless")
+	check(str(endless.loading_log[0]) == "ENTERING ENDLESS..." and endless.run.run_mode == "endless" and endless.front.screen == FrontEnd.Screen.PLAY, "PS6 an Endless start logs ENTERING ENDLESS first")
+	endless.free()
+	var shots = _ps1a_game()
+	check(shots.front.screen == FrontEnd.Screen.PLAY and not shots.loading_active(), "PS6 a screenshot run is on PLAY right away with no card up")
+	shots.free()
+	records.kickers = kept_kickers
+	records.run_slots = kept_slots
+	records.file_path = old_path
+
+
+func _check_ps6_live() -> void:
+	var records = get_root().get_node("SaveData")
+	var old_path := str(records.file_path)
+	var kept_kickers: Dictionary = records.kickers.duplicate(true)
+	var kept_slots: Dictionary = records.run_slots.duplicate(true)
+	records.file_path = "user://ps6_live.cfg"
+	var game = _ps6_game(false)
+	var started := Time.get_ticks_msec()
+	game.confirm_kicker()
+	check(game.loading_active() and game._veil.mouse_filter == Control.MOUSE_FILTER_STOP and game._veil.status == "BUILDING STADIUM..." and game.selecting and game.front.screen == FrontEnd.Screen.SELECT, "PS6 the card is up on Character Select right after GO")
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	game._unhandled_input(_mouse_click(Vector2(640, 360)))
+	game.confirm_kicker()
+	check(game.selecting and game.loading_active() and game.loading_log.size() == 1, "PS6 Esc, a click, and a second GO do nothing while the card is up")
+	var frames := 0
+	while game.front.screen != FrontEnd.Screen.PLAY and frames < 30:
+		await process_frame
+		frames += 1
+	check(frames >= 2 and frames <= 3 and game.loading_active() and game._veil.status == "LINING UP THE KICK...", "PS6 the field is ready after %d frames and the card says LINING UP THE KICK" % frames)
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(not game.paused and game.loading_active(), "PS6 Esc does not pause while the card is still up")
+	var spins := 0
+	while game.loading_active() and spins < 240 and Time.get_ticks_msec() - started < 3000:
+		await process_frame
+		spins += 1
+	var elapsed := Time.get_ticks_msec() - started
+	check(not game._veil.visible and game._veil.mouse_filter == Control.MOUSE_FILTER_IGNORE and elapsed >= 300 and elapsed < 1200, "PS6 the card is gone after %d ms" % elapsed)
+	game._unhandled_input(_key_event(KEY_ESCAPE))
+	check(game.paused and game.front.screen == FrontEnd.Screen.PLAY, "PS6 Esc pauses once the card is gone")
+	game.free()
+	records.kickers = kept_kickers
+	records.run_slots = kept_slots
+	records.file_path = old_path
 
