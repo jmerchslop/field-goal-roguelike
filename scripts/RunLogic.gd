@@ -576,8 +576,9 @@ func _roll_allowed() -> bool:
 
 func _sync_rung_choice(id: String) -> void:
 	if id == SpecialKicks.LONG_OR_SAFE and not rungs.has(kick_number):
-		awaiting_rung = true
-		rung_highlight = 0
+		if not awaiting_rung:
+			awaiting_rung = true
+			rung_highlight = 0
 	else:
 		awaiting_rung = false
 
@@ -3030,7 +3031,7 @@ static func format_score_line(distance: float, mult: float, boss: bool, perfect:
 	var product := distance * (mult + storm + hero + curse_add + drill + pre)
 	var core := _two_decimals(streak_mult)
 	if factor > 1.001:
-		core += " × %d ring" % int(round(factor))
+		core += " × %d zone" % int(round(factor))
 	var text := "%s yd × %s" % [_whole(distance), core]
 	if storm > 0.001 or hero > 0.001 or curse_add > 0.001 or drill > 0.001 or pre > 0.001:
 		text = "%s yd × (%s" % [_whole(distance), core]

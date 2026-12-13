@@ -181,6 +181,7 @@ func _finish_live() -> void:
 	_check_pt35b()
 	_check_pt35c()
 	_check_pt35d()
+	_check_ps1a()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -834,7 +835,7 @@ func _check_run_spots_and_attempts() -> void:
 
 func _check_run_score_and_endings() -> void:
 	var line := RunLogic.format_score_line(56.0, 3.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0)
-	check(line == "56 yd × 1.50 × 2 ring = 168 (+5 Perfect)", "score line reads '%s'" % line)
+	check(line == "56 yd × 1.50 × 2 zone = 168 (+5 Perfect)", "score line reads '%s'" % line)
 	check(RunLogic.points_for(56.0, 3.0, false, true) == 173, "that line is worth 168 + 5 = 173")
 	check(RunLogic.points_for(35.0, 1.25, false, false) == 44, "35 × 1.25 = 43.75 rounds to 44")
 	check(RunLogic.points_for(38.0, 1.25, false, false) == 48, "38 × 1.25 = 47.5 rounds to 48")
@@ -844,7 +845,7 @@ func _check_run_score_and_endings() -> void:
 	middle.new_run()
 	middle.resolve_kick("GOOD", 0.0, true, true)
 	check(is_equal_approx(middle.ring_factor, 2.0), "check 7 a ring hit doubles the stored factor")
-	check(middle.score_line == "35 yd × 1.00 × 2 ring = 70 (+5 Perfect)", "check 7 math reads '%s'" % middle.score_line)
+	check(middle.score_line == "35 yd × 1.00 × 2 zone = 70 (+5 Perfect)", "check 7 math reads '%s'" % middle.score_line)
 	check(middle.score == 75, "check 7 score is 75, got %d" % middle.score)
 	check(middle.attempt_note == "" and middle.attempts == 2, "check 7 a make does not add an attempt")
 	var edge := RunLogic.new()
@@ -1692,7 +1693,7 @@ func _check_ui_copy() -> void:
 	])
 	for sample in broadcast:
 		check(BitmapFonts.ui_allows(str(sample)), "broadcast copy stays in Pixel Gothic, got %s" % sample)
-	var stamps: PackedStringArray = PackedStringArray(["GOOD", "DOINK", "SHORT", "WIDE LEFT", "WIDE RIGHT", "BANK SHOT", "INSURED", "INNER RING", "PERFECT", "SHANK", "BONUS RING", "PAUSE", "POWER 100", "ACCURACY PERFECT", "ACCURACY GOOD", "ACCURACY BAD"])
+	var stamps: PackedStringArray = PackedStringArray(["GOOD", "DOINK", "SHORT", "WIDE LEFT", "WIDE RIGHT", "BANK SHOT", "INSURED", "INNER ZONE", "PERFECT", "SHANK", "BONUS RING", "PAUSE", "POWER 100", "ACCURACY PERFECT", "ACCURACY GOOD", "ACCURACY BAD"])
 	for stamp in stamps:
 		var callout := stamp == "POWER 100" or stamp.begins_with("ACCURACY")
 		if callout:
@@ -5994,11 +5995,11 @@ func _check_result_stamps() -> void:
 	var saved := ResultStamp.words(false, "GOOD", false, true, true, true)
 	check(saved.size() == 1 and saved[0] == "INSURED", "an insured doink is only INSURED")
 	var both := ResultStamp.words(false, "GOOD", false, false, true, true)
-	check(both.size() == 2 and both[0] == "INNER RING" and both[1] == "PERFECT", "a perfect ring hit stacks PERFECT under INNER RING")
+	check(both.size() == 2 and both[0] == "INNER ZONE" and both[1] == "PERFECT", "a perfect zone hit stacks PERFECT under INNER ZONE")
 	check(ResultStamp.words(false, "GOOD", false, false, true, false)[0] == "PERFECT", "a perfect make that misses the ring stamps PERFECT")
 	check(ResultStamp.words(false, "GOOD", false, false, false, false)[0] == "GOOD", "any other make stamps GOOD")
-	check(ResultStamp.primary_lines("INNER RING")[0] == "INNER" and ResultStamp.primary_lines("INNER RING")[1] == "RING", "INNER RING splits onto two lines")
-	for word in ["PERFECT", "INNER RING", "BANK SHOT", "INSURED", "GOOD", "SHANK"]:
+	check(ResultStamp.primary_lines("INNER ZONE")[0] == "INNER" and ResultStamp.primary_lines("INNER ZONE")[1] == "ZONE", "INNER ZONE splits onto two lines")
+	for word in ["PERFECT", "INNER ZONE", "BANK SHOT", "INSURED", "GOOD", "SHANK"]:
 		check(word.find("!") < 0, "stamp words have no exclamation point")
 	check(ResultStamp.power_line(true, 0.0, 0.0) == "POWER 100" and ResultStamp.accuracy_line(true, false, 15.0, 1.5, 6.0) == "", "a shank line is only POWER 100")
 	check(ResultStamp.power_line(false, 50.0, 80.0) == "POWER 80", "Farm Strength shows the effective power")
@@ -6402,9 +6403,9 @@ func _check_six_icons() -> void:
 	check(Loadout.effect_line(Loadout.DRIVE_LID, 1) == "+4 yd", "Drive Lid card text is unchanged")
 	check(Loadout.effect_line(Loadout.TRUE_LID, 1) == "Hook ×0.90", "True Lid card text is unchanged")
 	check(Loadout.effect_line(Loadout.SHELTER_LID, 1) == "Headwind loss ×0.90", "Shelter Lid I reads x0.90")
-	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 1) == "Inner ring +0.04 yd", "Guide Gloves I says Inner ring +0.04 yd")
-	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 3) == "Inner ring +0.12 yd", "Guide Gloves III says Inner ring +0.12 yd")
-	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 14) == "Inner ring +0.48 yd and +4 yd", "Guide Gloves XIV says Inner ring +0.48 yd and +4 yd")
+	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 1) == "Inner zone +0.04 yd", "Guide Gloves I says Inner zone +0.04 yd")
+	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 3) == "Inner zone +0.12 yd", "Guide Gloves III says Inner zone +0.12 yd")
+	check(Loadout.effect_line(Loadout.GUIDE_GLOVES, 14) == "Inner zone +0.48 yd and +4 yd", "Guide Gloves XIV says Inner zone +0.48 yd and +4 yd")
 	check(Loadout.effect_line(Loadout.PATIENT_GLOVES, 1).begins_with("Accuracy needle"), "Patient Gloves names the accuracy needle")
 	check(Loadout.effect_line(Loadout.HUSH_GLOVES, 1) == "Wind -1 mph", "Hush Gloves I says Wind -1 mph")
 	check(Loadout.is_power_item(Loadout.DRIVE_LID) and not Loadout.is_power_item(Loadout.TRUE_LID), "Drive Lid stays a power item and True Lid does not")
@@ -10486,13 +10487,13 @@ func _check_ring1a() -> void:
 	check(worst.last_points == 58085, "×8 on that stack scores 58,085, got %d" % worst.last_points)
 	check(RunLogic.points_for(40.0, 2.0, false, false) == 80, "a plain ×2 hit on 40 yd scores 80")
 	var plain_line := RunLogic.format_score_line(40.0, 2.0, false, false, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0)
-	check(plain_line == "40 yd × 1.00 × 2 ring = 80", "the plain ring line reads '%s'" % plain_line)
+	check(plain_line == "40 yd × 1.00 × 2 zone = 80", "the plain ring line reads '%s'" % plain_line)
 	var sample := RunLogic.format_score_line(63.0, 7.0, true, false, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 4.0)
-	check(sample == "63 yd × (1.75 × 4 ring + 0.50 wind) × 1.5 = 708.75", "the ring score line reads '%s'" % sample)
+	check(sample == "63 yd × (1.75 × 4 zone + 0.50 wind) × 1.5 = 708.75", "the ring score line reads '%s'" % sample)
 	var once := RunLogic.new()
 	once.new_run()
 	once.resolve_kick("GOOD", 2.08, false, true)
-	check(once.score == 70 and once.score_line.find("× 2 ring") >= 0 and once.score_line.find("× 2 ring × 2") < 0, "a ring hit does not apply a second ×2, got %s" % once.score_line)
+	check(once.score == 70 and once.score_line.find("× 2 zone") >= 0 and once.score_line.find("× 2 zone × 2") < 0, "a ring hit does not apply a second ×2, got %s" % once.score_line)
 	var constants := FileAccess.get_file_as_string("res://scripts/KickConstants.gd")
 	check(constants.find("MIDDLE_YARDS") < 0 and constants.find("MIDDLE_MULTIPLIER") < 0, "MIDDLE_YARDS and MIDDLE_MULTIPLIER are gone")
 	check(RunLogic.cash_payout(true, false, true, false) == 3, "a ring hit with no perfect or boss pays $3")
@@ -10501,7 +10502,7 @@ func _check_ring1a() -> void:
 	chip.new_run()
 	chip.ring_factor = 4.0
 	check(near(chip.kick_mult_preview(), 4.0), "the MULT chip preview includes the ring factor")
-	check(BitmapFonts.ui_allows("RING X2") and BitmapFonts.ui_allows("RING X4") and BitmapFonts.ui_allows("RING X8"), "RING X4 passes Pixel Gothic")
+	check(BitmapFonts.ui_allows("ZONE X2") and BitmapFonts.ui_allows("ZONE X4") and BitmapFonts.ui_allows("ZONE X8"), "ZONE X4 passes Pixel Gothic")
 	var gloves := RunLogic.new()
 	gloves.start_with_kicker(Kickers.WALK_ON)
 	gloves.give(Loadout.GUIDE_GLOVES, 1)
@@ -10539,8 +10540,8 @@ func _check_ring1a() -> void:
 	old.import_resume(legacy)
 	check(is_equal_approx(old.ring_factor, 4.0), "an old showtime_mult of 4 loads as ring_factor 4")
 	var records_script = load("res://scripts/SaveData.gd")
-	check(records_script.trophy_condition("bullseye_collector") == "250 lifetime inner ring hits", "Bullseye Collector names inner ring hits")
-	check(str(Kickers.get_def(Kickers.COLE)["ball_description"]) == "A miss halves the stored ring Mult instead of clearing it.", "Cole's ball text is the ring miss")
+	check(records_script.trophy_condition("bullseye_collector") == "250 lifetime inner zone hits", "Bullseye Collector names inner zone hits")
+	check(str(Kickers.get_def(Kickers.COLE)["ball_description"]) == "A miss halves the stored zone Mult instead of clearing it.", "Cole's ball text is the zone miss")
 
 
 func _check_ring1b() -> void:
@@ -12188,10 +12189,11 @@ func _check_ui3_live() -> void:
 	paused_game.run.open_tad(10)
 	paused_game.paused = true
 	var buttons: Array = paused_game._hud._pause_buttons()
-	check(buttons.size() == 3, "pause still has three buttons at TAD 10")
+	check(buttons.size() == 4, "pause has four buttons at TAD 10")
 	check(paused_game._hud.pause_hit((buttons[0] as Rect2).get_center()) == 0, "RESUME takes the first pause click")
-	check(paused_game._hud.pause_hit((buttons[1] as Rect2).get_center()) == 1, "HOW TO PLAY takes the middle pause click")
-	check(paused_game._hud.pause_hit((buttons[2] as Rect2).get_center()) == 2, "SAVE AND QUIT takes the third pause click")
+	check(paused_game._hud.pause_hit((buttons[1] as Rect2).get_center()) == 1, "HOW TO PLAY takes the second pause click")
+	check(paused_game._hud.pause_hit((buttons[2] as Rect2).get_center()) == 2, "SETTINGS takes the third pause click")
+	check(paused_game._hud.pause_hit((buttons[3] as Rect2).get_center()) == 3, "SAVE AND QUIT takes the fourth pause click")
 	check(paused_game._hud._tad_list_px(620.0) == 13 or paused_game._hud._tad_list_px(620.0) == 12, "the pause list uses 13 or 12")
 	print("UI3 live pause px ", paused_game._hud._tad_list_px(620.0))
 	paused_game.free()
@@ -12508,9 +12510,11 @@ func _check_ui5a_live() -> void:
 	game.pause_index = 0
 	game._pause_input(_key_event(KEY_DOWN))
 	game._pause_input(_key_event(KEY_DOWN))
-	check(game.pause_index == 2, "down moves to SAVE AND QUIT")
 	game._pause_input(_key_event(KEY_DOWN))
-	check(game.pause_index == 2, "down stops on the last pause button")
+	check(game.pause_index == 3, "down moves to SAVE AND QUIT")
+	game._pause_input(_key_event(KEY_DOWN))
+	check(game.pause_index == 3, "down stops on the last pause button")
+	game._pause_input(_key_event(KEY_UP))
 	game._pause_input(_key_event(KEY_UP))
 	game._pause_input(_key_event(KEY_UP))
 	game._pause_input(_key_event(KEY_UP))
@@ -12583,7 +12587,7 @@ func _check_ui5a_live() -> void:
 	var kept_path := str(records.file_path)
 	records.file_path = "user://ui5a_quit.cfg"
 	quitting.paused = true
-	quitting.pause_index = 2
+	quitting.pause_index = 3
 	quitting._pause_input(_key_event(KEY_SPACE))
 	check(not quitting.paused and quitting.front.screen == FrontEnd.Screen.MAIN, "confirm on SAVE AND QUIT still leaves the run")
 	records.file_path = kept_path
@@ -13404,7 +13408,7 @@ func _check_tr1() -> void:
 	var closer_line := "In Standard make kicks %d to %d on the first ball" % [RunTable.count() - 4, RunTable.count()]
 	check(records.trophy_name("closer") == "Closer" and records.trophy_condition("closer") == closer_line and closer_line == "In Standard make kicks 6 to 10 on the first ball", "TR1 Closer text")
 	check(records.trophy_name("hot_hand") == "Hot Hand" and records.trophy_condition("hot_hand") == "Reach a streak of 13 in Endless", "TR1 Hot Hand text")
-	check(records.trophy_name("bullseye_collector") == "Bullseye Collector" and records.trophy_condition("bullseye_collector") == "250 lifetime inner ring hits", "TR1 Bullseye Collector text")
+	check(records.trophy_name("bullseye_collector") == "Bullseye Collector" and records.trophy_condition("bullseye_collector") == "250 lifetime inner zone hits", "TR1 Bullseye Collector text")
 	check(records.trophy_name("fifty_club") == "fifty_club" and records.trophy_condition("fifty_club") == "", "TR1 an unknown id has no trophy text")
 	check(records.HOT_HAND_STREAK == 13 and records.BULLSEYE_TARGET == 250, "TR1 thresholds are the named placeholders")
 	var dropped := RunLogic.new()
@@ -13756,7 +13760,7 @@ func _check_tr2() -> void:
 		"weatherproof": ["Weatherproof", "Make a kick in rain + snow + mud + thin air"],
 		"lucky_streak": ["Lucky Streak", "As Gary fill Lucky Ball to its cap"],
 		"house_call": ["House Call", "As Phil make %d kicks in one run with the Gelcap bonus" % RunLogic.HOUSE_CALL_MAKES],
-		"ring_master": ["Ring Master", "Reach the x%d ring Mult in one run" % int(KickConstants.RING_FACTOR_CAP)],
+		"ring_master": ["Zone Master", "Reach the x%d zone Mult in one run" % int(KickConstants.RING_FACTOR_CAP)],
 		"cursed_champion": ["Cursed Champion", "Win Standard holding 2 curses"],
 		"no_frills": ["No Frills", "Win Standard with no Vitamin Shop buys. Cole does not count"],
 		"featherweight": ["Featherweight", "Win Standard as Willow"],
@@ -15355,7 +15359,7 @@ func _check_amb1_live() -> void:
 	game.force_weather(RunLogic.RAIN)
 	game._place_world()
 	check(str(game.weather_state["kind"]) == "rain", "AMB1 rain particles stay rain")
-	check(near(float(beds.weather_target()), beds.WEATHER_RAIN_GAIN), "AMB1 rain bed heads toward 0.55")
+	check(near(float(beds.weather_target()), beds.WEATHER_RAIN_GAIN), "AMB1 rain bed heads toward 0.40")
 	check(game.sky_path_for(RunLogic.RAIN).ends_with("sky-overcast.png") and near(float(game.weather_state["dim"]), 0.74), "AMB1 rain keeps the overcast sky and dim")
 	if ResourceLoader.exists(beds.RAIN_PATH):
 		check(beds.weather_armed_path() == beds.RAIN_PATH and beds.weather_armed_path() != "res://audio/ambience/rain_loop_alt.ogg", "AMB1 the rain player is armed")
@@ -16153,7 +16157,7 @@ func _check_pt33c() -> void:
 func _check_pt33d() -> void:
 	var inner_body := ""
 	for entry in HowToPlay.entries("rings"):
-		if str(entry["name"]) == "INNER RING":
+		if str(entry["name"]) == "INNER ZONE":
 			inner_body = str(entry["body"])
 	check(inner_body.find("glowing green zone") >= 0 and inner_body.find("cyan ring") < 0, "PT3-3D How to Play calls the inner ring a glowing green zone")
 	var logic_src := FileAccess.get_file_as_string("res://scripts/KickLogic.gd")
@@ -16919,6 +16923,7 @@ func _check_pt37c() -> void:
 	game._taking_pictures = true
 	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
 	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
 	game.run.awaiting_rung = false
 	var hud = game.get_node("HUD/Overlay")
 	check(game._shift_weather(KEY_0) == RunLogic.CLEAR and game._shift_weather(KEY_1) == RunLogic.RAIN and game._shift_weather(KEY_5) == RunLogic.ICED and game._shift_weather(KEY_8) == RunLogic.BIG_GAME and game._shift_weather(KEY_9) == RunLogic.LIGHTS and game._boss_force_key(KEY_N) == RunLogic.CLOCK and game._boss_force_key(KEY_G) == RunLogic.MOVING and game._boss_force_key(KEY_H) == "", "PT3-7C the force keys still map to the same weather")
@@ -18448,5 +18453,108 @@ func _check_endless_night_sky() -> void:
 					night_key = true
 	check(loaded and int(cfg.get_value("meta", "version", 0)) == 1 and not night_key, "the night sky keeps save version 1 and writes no new key")
 	records.file_path = old_path
+	game.free()
+
+
+func _check_ps1a() -> void:
+	var beds = get_root().get_node("Beds")
+	var rain_plan: Dictionary = beds.weather_plan(RunLogic.RAIN)
+	var monsoon_plan: Dictionary = beds.weather_plan(RunLogic.MONSOON)
+	var snow_plan: Dictionary = beds.weather_plan(RunLogic.SNOW)
+	check(is_equal_approx(float(beds.WEATHER_RAIN_GAIN), 0.40) and is_equal_approx(float(rain_plan["gain"]), 0.40), "PS1A rain gain is 0.40")
+	check(is_equal_approx(float(beds.WEATHER_MONSOON_GAIN), 0.80) and is_equal_approx(float(monsoon_plan["gain"]), 0.80) and is_equal_approx(float(beds.WEATHER_SNOW_GAIN), 0.45) and is_equal_approx(float(snow_plan["gain"]), 0.45), "PS1A monsoon and snow gains stay 0.80 and 0.45")
+	check(GameSettings.MUSIC_DEFAULT == 35 and GameSettings.CROWD_DEFAULT == 75 and GameSettings.SFX_DEFAULT == 100, "PS1A slider defaults stay 35, 75, and 100")
+	var rules := FileAccess.get_file_as_string("res://scripts/RunLogic.gd")
+	var sync_at := rules.find("func _sync_rung_choice")
+	var sync_body := rules.substr(sync_at, rules.find("\nfunc ", sync_at + 8) - sync_at)
+	check(sync_body.find("if not awaiting_rung:") >= 0, "PS1A the rung highlight resets only when the choice opens")
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = SpecialKicks.LONG_OR_SAFE
+	game.run.rungs.erase(game.run.kick_number)
+	game.run.awaiting_rung = false
+	game.run.rung_highlight = 4
+	game.run.special_for_kick()
+	check(game.run.awaiting_rung and game.run.rung_highlight == 0, "PS1A LONG OR SAFE opens on SAFE")
+	game.run.rung_highlight = 1
+	game.run.special_for_kick()
+	game.run.on_fire()
+	SpecialKicks.banner_lines(game.run.special_for_kick())
+	check(game.run.rung_highlight == 1, "PS1A reading the special keeps LONG highlighted")
+	game.run.rung_highlight = 2
+	game.set_offer_hover(2)
+	game.run.special_for_kick()
+	check(game.run.rung_highlight == 2 and game.offer_hover == 2, "PS1A BOMB hover survives a read")
+	game.run.rung_highlight = 1
+	check(game.run.confirm_rung(game.logic) and str(game.run.rungs[game.run.kick_number]) == "long" and not game.run.awaiting_rung, "PS1A Space on LONG stores long")
+	game.run.special_for_kick()
+	check(not game.run.awaiting_rung, "PS1A a picked LONG OR SAFE choice does not reopen")
+	check(game.PAUSE_BUTTON_COUNT == 4 and FrontEnd.SETTINGS_WORD == "SETTINGS", "PS1A pause has 4 buttons and SETTINGS is the word")
+	for level in [0, 5]:
+		game.run.open_tad(level)
+		var plate: Rect2 = game._hud._pause_plate()
+		var buttons: Array = game._hud._pause_buttons()
+		var inside: bool = buttons.size() == 4 and plate.end.y <= 720.0
+		for button in buttons:
+			if not plate.encloses(button):
+				inside = false
+		check(inside and game._hud.pause_hit((buttons[2] as Rect2).get_center()) == 2, "PS1A all 4 pause buttons sit in the plate at TAD %d" % level)
+	game.paused = true
+	game.pause_settings = false
+	game.pause_index = 0
+	game._pause_input(_key_event(KEY_DOWN))
+	game._pause_input(_key_event(KEY_DOWN))
+	check(game.pause_index == 2, "PS1A two downs from RESUME land on SETTINGS")
+	game._pause_input(_key_event(KEY_SPACE))
+	check(game.paused and game.pause_settings and game.front.screen == FrontEnd.Screen.PLAY and game.front.focus == 0, "PS1A Space opens Settings over the paused run")
+	var settings = get_root().get_node("Settings")
+	var kept_music := int(settings.music)
+	var kept_path := str(settings.file_path)
+	settings.file_path = "user://ps1a_settings.cfg"
+	settings.set_volume("music", 35, false)
+	game._pause_settings_input(_key_event(KEY_RIGHT))
+	check(int(settings.music) == 40, "PS1A right arrow nudges music by 5, got %s" % settings.music)
+	settings.set_volume("music", kept_music, false)
+	settings.file_path = kept_path
+	game._pause_settings_input(_key_event(KEY_ESCAPE))
+	check(not game.pause_settings and game.pause_index == 2 and game.paused and game.front.screen == FrontEnd.Screen.PLAY, "PS1A Esc returns to Pause on SETTINGS")
+	game._pause_input(_key_event(KEY_SPACE))
+	game.front.focus = game.front.focus_index("back")
+	game._pause_settings_input(_key_event(KEY_SPACE))
+	check(not game.pause_settings and game.pause_index == 2 and game.front.screen == FrontEnd.Screen.PLAY, "PS1A BACK confirm returns to Pause, not the main menu")
+	game._pause_input(_key_event(KEY_SPACE))
+	game.front.focus = game.front.focus_index("help")
+	game._pause_settings_input(_key_event(KEY_SPACE))
+	check(game.help_open and game.pause_settings and game.paused and game.front.screen == FrontEnd.Screen.PLAY, "PS1A HOW TO PLAY inside pause Settings opens the book")
+	game._pause_settings_input(_key_event(KEY_ESCAPE))
+	check(not game.help_open and game.pause_settings and game.front.focus == game.front.focus_index("help"), "PS1A Esc in the book returns to pause Settings on HOW TO PLAY")
+	game._close_pause_settings()
+	game.pause_index = 0
+	game._pause_input(_key_event(KEY_SPACE))
+	check(not game.paused and not game.pause_settings, "PS1A RESUME unpauses")
+	game._open_pause()
+	check(game.paused and game.pause_index == 0 and not game.pause_settings, "PS1A reopening Pause starts on RESUME with Settings closed")
+	game.pause_settings = true
+	game._resume_pause()
+	check(not game.paused and not game.pause_settings, "PS1A resume clears pause Settings")
+	check(str(Loadout.effect_line(Loadout.GUIDE_GLOVES, 1)).begins_with("Inner zone"), "PS1A Guide Gloves begins Inner zone")
+	check(ResultStamp.primary_lines("INNER ZONE").size() == 2, "PS1A INNER ZONE splits into two lines")
+	check(BitmapFonts.ui_allows("ZONE X8") and BitmapFonts.callout_allows("INNER ZONE"), "PS1A ZONE X8 and INNER ZONE fit the fonts")
+	var scored := RunLogic.format_score_line(35.0, 2.0, false, false, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0)
+	check(scored.find("× 2 zone") >= 0, "PS1A the score line says zone, got %s" % scored)
+	var records = get_root().get_node("SaveData")
+	check(str(records.trophy_name("ring_master")) == "Zone Master", "PS1A the ring_master trophy is Zone Master")
+	var banned := ["INNER RING", "Inner ring", "inner ring hits", "ring Mult", "\"RING X"]
+	var clean := true
+	for path in ["res://scripts/HowToPlay.gd", "res://scripts/Kickers.gd", "res://scripts/Loadout.gd", "res://scripts/ResultStamp.gd", "res://scripts/SaveData.gd", "res://scripts/hud.gd", "res://scripts/RunLogic.gd"]:
+		var body := FileAccess.get_file_as_string(path)
+		for phrase in banned:
+			if body.find(phrase) >= 0:
+				clean = false
+	check(clean and rules.find("var ring_factor") >= 0 and FileAccess.get_file_as_string("res://scripts/KickConstants.gd").find("RING_FACTOR_CAP") >= 0, "PS1A player copy says zone and the ring factor names stay")
 	game.free()
 

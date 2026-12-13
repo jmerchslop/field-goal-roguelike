@@ -38,6 +38,9 @@ const DRAW_BRIDGE_FIELD_Y := 0.03
 const TUNNEL_CLEAR_MARGIN_PX := 36.0
 const TUNNEL_EDGE_ALPHA := 0.32
 var pause_index := 0
+var pause_settings := false
+const PAUSE_BUTTON_COUNT := 4
+const PAUSE_SETTINGS_INDEX := 2
 var _checkpoint: Dictionary = {}
 var save_note := ""
 var _note_time := 0.0
@@ -2356,12 +2359,14 @@ func _is_confirm(event: InputEvent) -> bool:
 func _open_pause() -> void:
 	paused = true
 	pause_index = 0
+	pause_settings = false
 	refresh_view()
 
 
 func _resume_pause() -> void:
 	paused = false
 	help_open = false
+	pause_settings = false
 	refresh_view()
 
 
@@ -2441,6 +2446,9 @@ func _keep_saved_run() -> void:
 
 
 func _pause_input(event: InputEvent) -> void:
+	if pause_settings:
+		_pause_settings_input(event)
+		return
 	if help_open:
 		_help_input(event)
 		return
@@ -2463,7 +2471,7 @@ func _pause_input(event: InputEvent) -> void:
 	if Settings.pressed_event(event, "menu_up") or Settings.pressed_event(event, "menu_left"):
 		pause_index = maxi(0, pause_index - 1)
 	elif Settings.pressed_event(event, "menu_down") or Settings.pressed_event(event, "menu_right"):
-		pause_index = mini(2, pause_index + 1)
+		pause_index = mini(PAUSE_BUTTON_COUNT - 1, pause_index + 1)
 	elif _is_confirm(event):
 		_activate_pause()
 	refresh_view()
@@ -2474,8 +2482,72 @@ func _activate_pause() -> void:
 		_resume_pause()
 	elif pause_index == 1:
 		_open_help()
+	elif pause_index == PAUSE_SETTINGS_INDEX:
+		_open_pause_settings()
 	else:
 		_save_and_quit()
+
+
+func _open_pause_settings() -> void:
+	pause_settings = true
+	help_open = false
+	front.focus = 0
+	front.rebinding = ""
+	front.dragging = ""
+	front.notice = ""
+	_cue("options")
+	refresh_view()
+
+
+func _close_pause_settings() -> void:
+	pause_settings = false
+	help_open = false
+	front.rebinding = ""
+	front.dragging = ""
+	pause_index = PAUSE_SETTINGS_INDEX
+	_cue("options")
+	refresh_view()
+
+
+func _pause_settings_input(event: InputEvent) -> void:
+	if help_open:
+		_help_input(event)
+		return
+	if event is InputEventMouseMotion:
+		_options_hover(event.position)
+		if front.dragging != "":
+			_drag_slider(event.position)
+		refresh_view()
+		return
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mouse.pressed:
+			var index := _options_index_at(mouse.position)
+			if index >= 0 and front.focus_kind(index) == "back":
+				_close_pause_settings()
+				return
+			_options_click(mouse.position)
+		elif front.dragging != "":
+			Settings.play_preview(front.dragging)
+			front.dragging = ""
+			_cue("options")
+		refresh_view()
+		return
+	if not _is_key(event):
+		return
+	var key := event as InputEventKey
+	if front.rebinding != "":
+		_options_key(event, key)
+		return
+	if _is_back(event):
+		_close_pause_settings()
+		return
+	if _is_confirm(event) and front.focus_kind(front.focus) == "back":
+		_close_pause_settings()
+		return
+	_options_key(event, key)
 
 
 func _open_help() -> void:
@@ -2486,7 +2558,7 @@ func _open_help() -> void:
 
 func _close_help() -> void:
 	help_open = false
-	if front.screen == FrontEnd.Screen.OPTIONS:
+	if front.screen == FrontEnd.Screen.OPTIONS or pause_settings:
 		front.focus = front.focus_index("help")
 	else:
 		pause_index = 1
@@ -2579,6 +2651,7 @@ func _return_to_main_menu() -> void:
 	selecting = false
 	showing_records = false
 	paused = false
+	pause_settings = false
 	end_age = -1.0
 	front.screen = FrontEnd.Screen.MAIN
 	front.menu_index = 0

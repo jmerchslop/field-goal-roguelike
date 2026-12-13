@@ -518,7 +518,7 @@ static func effect_line(id: String, rank: int) -> String:
 		HIGH_AIR:
 			return "+%d yd, tailwind gain ×1.5" % high_air_yards(rank)
 		GUIDE_GLOVES:
-			return _with_late_yards("Inner ring +%s yd" % _two_decimals(guide_ring_yards(rank)), rank)
+			return _with_late_yards("Inner zone +%s yd" % _two_decimals(guide_ring_yards(rank)), rank)
 		PATIENT_GLOVES:
 			return _with_late_yards("Accuracy needle ×%s" % _two_decimals(patient_factor(rank)), rank)
 		HUSH_GLOVES:

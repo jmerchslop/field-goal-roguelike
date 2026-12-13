@@ -35,10 +35,7 @@ func _draw() -> void:
 	if game.run.awaiting_shop:
 		_draw_shop(game.run)
 		if game.paused:
-			if game.help_open:
-				_draw_help_book()
-			else:
-				_draw_pause_panel()
+			_draw_paused_layer()
 		return
 	var logic: KickLogic = game.logic
 	var run: RunLogic = game.run
@@ -75,10 +72,7 @@ func _draw() -> void:
 	_draw_slot_tooltip()
 	_draw_belt_tooltip()
 	if game.paused:
-		if game.help_open:
-			_draw_help_book()
-		else:
-			_draw_pause_panel()
+		_draw_paused_layer()
 
 
 func pause_hit(point: Vector2) -> int:
@@ -118,16 +112,25 @@ func _pause_drop() -> float:
 
 func _pause_plate() -> Rect2:
 	var drop := _pause_drop()
-	var height := (318.0 + drop + 128.0 + 52.0 + 24.0) - 148.0
+	var height := (318.0 + drop + 192.0 + 52.0 + 24.0) - 148.0
 	return Rect2(330, 148, 620, height)
 
 
 func _pause_buttons() -> Array:
 	var drop := _pause_drop()
 	var buttons: Array = []
-	for i in 3:
+	for i in 4:
 		buttons.append(Rect2(390, 318.0 + drop + 64.0 * float(i), 500, 52))
 	return buttons
+
+
+func _draw_paused_layer() -> void:
+	if game.pause_settings:
+		_draw_options(game.front)
+	if game.help_open:
+		_draw_help_book()
+	elif not game.pause_settings:
+		_draw_pause_panel()
 
 
 func _gate_buttons(which: String) -> Array:
@@ -149,7 +152,7 @@ func _draw_pause_panel() -> void:
 		for level in range(1, game.run.tad_level + 1):
 			_pg_center(RunLogic.tad_line(level), y, line_px, Color(0.93, 0.91, 0.84))
 			y += 16.0
-	var labels := [FrontEnd.RESUME_WORD, FrontEnd.HOW_TO_PLAY_WORD, FrontEnd.SAVE_QUIT_WORD]
+	var labels := [FrontEnd.RESUME_WORD, FrontEnd.HOW_TO_PLAY_WORD, FrontEnd.SETTINGS_WORD, FrontEnd.SAVE_QUIT_WORD]
 	var buttons := _pause_buttons()
 	for index in buttons.size():
 		_menu_button(buttons[index], str(labels[index]), index == game.pause_index)
@@ -878,7 +881,7 @@ func _draw_score_bug(run: RunLogic) -> void:
 			var px := 22
 			var ring_tag := ""
 			if str(cell["label"]) == "MULT" and run.ring_factor > 1.001:
-				ring_tag = "RING X%d" % int(round(run.ring_factor))
+				ring_tag = "ZONE X%d" % int(round(run.ring_factor))
 				px = mini(_mult_px(shown), 16)
 			elif str(cell["label"]) == "MULT":
 				px = _mult_px(shown)

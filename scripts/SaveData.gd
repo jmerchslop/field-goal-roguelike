@@ -585,7 +585,7 @@ static func trophy_name(id: String) -> String:
 		"house_call":
 			return "House Call"
 		"ring_master":
-			return "Ring Master"
+			return "Zone Master"
 		"cursed_champion":
 			return "Cursed Champion"
 		"no_frills":
@@ -618,7 +618,7 @@ static func trophy_condition(id: String) -> String:
 		"hot_hand":
 			return "Reach a streak of %d in Endless" % HOT_HAND_STREAK
 		"bullseye_collector":
-			return "%d lifetime inner ring hits" % BULLSEYE_TARGET
+			return "%d lifetime inner zone hits" % BULLSEYE_TARGET
 		"halftime_show":
 			return "Make the kick 5 boss in Standard"
 		"on_fire":
@@ -640,7 +640,7 @@ static func trophy_condition(id: String) -> String:
 		"house_call":
 			return "As Phil make %d kicks in one run with the Gelcap bonus" % RunLogic.HOUSE_CALL_MAKES
 		"ring_master":
-			return "Reach the x%d ring Mult in one run" % int(KickConstants.RING_FACTOR_CAP)
+			return "Reach the x%d zone Mult in one run" % int(KickConstants.RING_FACTOR_CAP)
 		"cursed_champion":
 			return "Win Standard holding 2 curses"
 		"no_frills":
