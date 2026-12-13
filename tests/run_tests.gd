@@ -183,6 +183,7 @@ func _finish_live() -> void:
 	_check_pt35d()
 	_check_ps1a()
 	_check_ps2()
+	_check_ps3()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -16305,7 +16306,8 @@ func _check_pt35a() -> void:
 	var ball: Vector3 = game._ball_position()
 	var start: Dictionary = game._ball_cam_pose()
 	var start_at: Vector3 = start["position"]
-	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and near(start_at.x, ball.x + 7.0) and near(start_at.z, ball.z), "PT3-5A at the start the camera is 7 yards to the ball's right")
+	var start_yaw := deg_to_rad(KickConstants.CAM_ORBIT_START_DEG)
+	check(is_equal_approx(game._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG) and near(start_at.x, ball.x + 7.0 * sin(start_yaw)) and near(start_at.z, ball.z + 7.0 * cos(start_yaw)), "PT3-5A at the start the camera is 7 yards out, 45 degrees behind the ball's right")
 	game.logic.flight_elapsed = 2.0
 	game.logic._update_ball()
 	ball = game._ball_position()
@@ -16313,7 +16315,7 @@ func _check_pt35a() -> void:
 	var end_at: Vector3 = end_pose["position"]
 	var behind_z: float = ball.z + KickConstants.CAM_CHASE_BACK
 	check(is_equal_approx(game._ball_cam_orbit_deg(), 0.0) and near(end_at.x, ball.x) and near(end_at.z, maxf(behind_z, KickConstants.CAM_STOP_BEFORE_POSTS)), "PT3-5A at the end the camera is straight behind the ball")
-	var previous := 90.0
+	var previous := KickConstants.CAM_ORBIT_START_DEG
 	var stayed_positive := true
 	var decreased := true
 	var above_posts := true
@@ -16334,7 +16336,7 @@ func _check_pt35a() -> void:
 		var here: Vector3 = game._ball_position()
 		var wanted_y: float = maxf(here.y + KickConstants.CAM_CHASE_UP, KickConstants.CAM_CHASE_MIN_Y)
 		var post_x: float = game._crossbar.position.x
-		var look: Vector3 = Vector3(here.x, here.y, here.z - 6.0).lerp(Vector3(post_x, 3.0, 0.0), 0.35)
+		var look: Vector3 = game.ball_cam_look(here, post_x, orbit)
 		var got_look: Vector3 = pose["look"]
 		check(near(at.y, wanted_y) and got_look.is_equal_approx(look) and is_equal_approx(float(pose["fov"]), KickConstants.CAM_CHASE_FOV), "PT3-5A height, look, and fov stay on the chase rules at progress %s" % progress)
 	check(stayed_positive and decreased and previous <= 0.001, "PT3-5A the orbit swings from the right to behind and never crosses to the left")
@@ -16479,7 +16481,7 @@ func _check_pt35c() -> void:
 	check(near(game._camera.position.z, 4.0, 0.05) and near(_pt35c_upright(game), 0.16), "PT3-5C the ball cam stopped at 4 yards keeps the posts at 0.16")
 	game.logic.flight_elapsed = 0.0
 	game.logic.flight_duration = 2.0
-	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0), "PT3-5C the ball cam still starts on the ball's right")
+	check(is_equal_approx(game._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG), "PT3-5C the ball cam still starts on the ball's right")
 	options.ball_cam = kept_cam
 	game.free()
 
@@ -16555,7 +16557,7 @@ func _check_pt35d() -> void:
 	check(str(game._STAND_LEFT) == "[0, 2, 1]" and str(game._STAND_RIGHT) == "[1, 0, 2]" and str(game._STAND_BOWL) == "[0, 1, 2]", "PT3-5D the A/B/C pattern along each wall is unchanged")
 	game.logic.flight_duration = 2.0
 	game.logic.flight_elapsed = 0.0
-	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0), "PT3-5D the orbit and the 8 yard trail are still in")
+	check(is_equal_approx(game._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0), "PT3-5D the orbit and the 8 yard trail are still in")
 	game.free()
 
 
@@ -16581,7 +16583,7 @@ func _check_pt35e() -> void:
 	board.logic.flight_duration = 2.0
 	board.logic.flight_elapsed = 0.0
 	board.logic.kick_distance = 75.0
-	check(is_equal_approx(board._ball_cam_orbit_deg(), 90.0) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0), "PT3-5E the orbit, trail, posts, and crowd step are still in")
+	check(is_equal_approx(board._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0), "PT3-5E the orbit, trail, posts, and crowd step are still in")
 	board.free()
 
 
@@ -16651,7 +16653,7 @@ func _check_pt35f() -> void:
 	board.logic.flight_duration = 2.0
 	board.logic.flight_elapsed = 0.0
 	board.logic.kick_distance = 75.0
-	check(is_equal_approx(board._ball_cam_orbit_deg(), 90.0) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0), "PT3-5F the orbit, trail, posts, crowd, and short landing are still in")
+	check(is_equal_approx(board._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG) and is_equal_approx(board.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(board.live_post_pole(), 0.16) and is_equal_approx(board.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0), "PT3-5F the orbit, trail, posts, crowd, and short landing are still in")
 	board.free()
 
 
@@ -16894,7 +16896,7 @@ func _check_pt37b() -> void:
 	soar_end.kick_distance = 35.0
 	soar_end.flight_tier = "SOARS"
 	soar_end.shown_travel_yards = 65.0
-	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2), "PT3-7B the orbit, trail, posts, crowd, short landing, and bowl stops are still in")
+	check(is_equal_approx(game._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2), "PT3-7B the orbit, trail, posts, crowd, short landing, and bowl stops are still in")
 	game.free()
 
 
@@ -17023,7 +17025,7 @@ func _check_pt37c() -> void:
 	soar_end.kick_distance = 35.0
 	soar_end.flight_tier = "SOARS"
 	soar_end.shown_travel_yards = 65.0
-	check(is_equal_approx(game._ball_cam_orbit_deg(), 90.0) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2) and near(RunLogic.draw_bridge_top(2.0), 16.0), "PT3-7C the flight looks and Draw Bridge are still in")
+	check(is_equal_approx(game._ball_cam_orbit_deg(), KickConstants.CAM_ORBIT_START_DEG) and is_equal_approx(game.TRAIL_LENGTH_YARDS, 8.0) and is_equal_approx(game.live_post_pole(), 0.16) and is_equal_approx(game.STAND_TIER_STEP, 3.0) and near(KickLogic.drawn_arc_height(20.0, 35.0, 20.0, false, ""), 0.0) and near(soar_end.drawn_end_forward(), 43.2) and near(RunLogic.draw_bridge_top(2.0), 16.0), "PT3-7C the flight looks and Draw Bridge are still in")
 	game.free()
 
 
@@ -18755,4 +18757,177 @@ func _check_ps2() -> void:
 	records.kickers = kept_kickers
 	records.file_path = old_path
 	game.free()
+
+
+func _ps3_flight_game(mode: String, distance: float, spot: float):
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.front.run_mode = mode
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.run.special_kicks[game.run.kick_number] = ""
+	game.run.awaiting_rung = false
+	game.run.practicing = false
+	game.logic.practice_swing = false
+	game.too_weak_age = -1.0
+	game.logic.kick_distance = distance
+	game.logic.start_lateral_yards = spot
+	game.logic.sync_tee()
+	game.logic.phase = KickLogic.Phase.FLIGHT
+	game.logic.reached_uprights = true
+	game.logic.flight_tier = ""
+	game.logic.travel_yards = distance + 8.0
+	game.logic.shown_travel_yards = distance + 8.0
+	game.logic.flight_duration = KickLogic.flight_time_seconds(distance + 8.0)
+	game.logic.flight_elapsed = 0.0
+	game.cam_started = true
+	game.cam_skipped = false
+	return game
+
+
+func _ps3_on_screen(game, point: Vector3, margin: float) -> bool:
+	if game._camera.is_position_behind(point):
+		return false
+	var screen: Vector2 = game._camera.unproject_position(point)
+	var view: Vector2 = game.get_viewport().get_visible_rect().size
+	var inset_x: float = view.x * margin
+	var inset_y: float = view.y * margin
+	return screen.x >= inset_x and screen.y >= inset_y and screen.x <= view.x - inset_x and screen.y <= view.y - inset_y
+
+
+func _ps3_sample_flight(game) -> void:
+	game.logic.flight_elapsed = 0.0
+	game.logic._update_ball()
+	var ball: Vector3 = game._ball_position()
+	var pose: Dictionary = game._ball_cam_pose()
+	var at: Vector3 = pose["position"]
+	var dx: float = at.x - ball.x
+	var dz: float = at.z - ball.z
+	var yaw: float = atan2(dx, dz)
+	check(near(Vector2(dx, dz).length(), KickConstants.CAM_CHASE_BACK) and is_equal_approx(yaw, deg_to_rad(KickConstants.CAM_ORBIT_START_DEG)), "PS3 %s %.0f spot %.0f opens 7 yards out at 45 degrees" % [game.run.run_mode, game.logic.kick_distance, game.logic.start_lateral_yards])
+	game.logic.flight_elapsed = 0.35
+	game.logic._update_ball()
+	game.refresh_view()
+	ball = game._ball_position()
+	check(near(game.cam_w, 1.0) and game._ball_cam_orbit_deg() > 30.0 and _ps3_on_screen(game, ball, 0.15), "PS3 %s %.0f at 0.35s the ball is in the middle of the frame" % [game.run.run_mode, game.logic.kick_distance])
+	if game.run.run_mode == "standard":
+		check(_ps3_on_screen(game, game._crossbar.position, 0.02), "PS3 standard %.0f keeps the crossbar in frame at 0.35s" % game.logic.kick_distance)
+	var framed := true
+	for frac in [0.25, 0.5, 0.75]:
+		game.logic.flight_elapsed = game.logic.flight_duration * float(frac)
+		game.logic._update_ball()
+		game.refresh_view()
+		if not _ps3_on_screen(game, game._ball_position(), 0.05):
+			framed = false
+	check(framed, "PS3 %s %.0f keeps the ball in frame at 25, 50, and 75 percent" % [game.run.run_mode, game.logic.kick_distance])
+	game.logic.flight_elapsed = game.logic.flight_duration * 0.9
+	game.logic._update_ball()
+	game.refresh_view()
+	ball = game._ball_position()
+	var late: Dictionary = game._ball_cam_pose()
+	var late_at: Vector3 = late["position"]
+	check(is_equal_approx(game._ball_cam_orbit_deg(), 0.0) and is_equal_approx(late_at.x, ball.x) and late_at.z >= ball.z and is_equal_approx(game._camera.position.x, ball.x), "PS3 %s %.0f is straight behind at 90 percent" % [game.run.run_mode, game.logic.kick_distance])
+
+
+func _check_ps3() -> void:
+	check(is_equal_approx(KickConstants.CAM_ORBIT_START_DEG, 45.0) and is_equal_approx(KickConstants.CAM_ORBIT_SETTLE_FRACTION, 0.85) and is_equal_approx(KickConstants.CAM_EASE_IN_SEC, 0.35) and is_equal_approx(KickConstants.CAM_LOOK_BALL_WEIGHT, 0.5), "PS3 the orbit starts at 45, settles by 85 percent, and keeps the 0.35 blend")
+	var probe = _ps3_flight_game("standard", 35.0, 0.0)
+	check(is_equal_approx(probe.ball_cam_orbit_at(0.0, 2.0), 45.0), "PS3 the orbit is 45 at launch")
+	check(is_equal_approx(probe.ball_cam_orbit_at(0.85, 2.0), 22.5), "PS3 the orbit is 22.5 halfway through the settle")
+	check(is_equal_approx(probe.ball_cam_orbit_at(1.7, 2.0), 0.0) and is_equal_approx(probe.ball_cam_orbit_at(1.9, 2.0), 0.0) and is_equal_approx(probe.ball_cam_orbit_at(2.0, 2.0), 0.0), "PS3 the orbit is 0 from 85 percent through the end")
+	check(is_equal_approx(probe.ball_cam_orbit_at(1.0, 0.0), 0.0), "PS3 a zero flight duration sits straight behind")
+	var smooth := true
+	var previous := 45.0
+	for step in 81:
+		var sample: float = probe.ball_cam_orbit_at(2.0 * float(step) / 80.0, 2.0)
+		if sample < -0.001 or sample > 45.001 or (step > 0 and sample > previous + 0.001) or (step > 0 and previous - sample > 1.5):
+			smooth = false
+		previous = sample
+	check(smooth, "PS3 the orbit never increases, stays in 0 to 45, and moves at most 1.5 degrees per sample")
+	var sample_ball := Vector3(2.0, 4.0, 30.0)
+	var old_look := Vector3(sample_ball.x, sample_ball.y, sample_ball.z - 6.0).lerp(Vector3(1.0, 3.0, 0.0), 0.35)
+	check(probe.ball_cam_look(sample_ball, 1.0, 0.0).is_equal_approx(old_look), "PS3 straight behind uses the old look point")
+	check(probe.ball_cam_look(sample_ball, 1.0, 45.0).is_equal_approx(sample_ball + Vector3(0.0, 0.0, -3.0)), "PS3 a 45 degree look sits 3 yards ahead of the ball")
+	_ps3_sample_flight(probe)
+	var tiers: Array = probe._stand_tiers()
+	var near_z: float = float(probe.stand_bounds["max_z"])
+	var decks: Array = probe.stand_deck_list
+	var mesh: Mesh = probe._stand_decks.mesh
+	var faces: PackedVector3Array = mesh.get_faces()
+	check(probe._stand_decks.mesh != null and probe._stand_decks.material_override != null and probe._stand_decks.get_parent() != probe._stands, "PS3 the decks have a mesh and a material and are not part of the stand walls")
+	check(decks.size() == 9 and int(probe.stand_bounds["decks"]) == 9 and faces.size() == 54 and probe._stands.get_child_count() == 3, "PS3 nine deck rects make 54 vertices and the walls stay Left, Right, and Bowl")
+	var shaped := true
+	for i in 3:
+		var tier: Dictionary = tiers[i]
+		var step: float = float(tier["step"])
+		var roof: float = step + probe.STAND_ROOF_DEPTH
+		if i + 1 < tiers.size():
+			var above: Dictionary = tiers[i + 1]
+			roof = float(above["step"])
+		var back_z: float = probe.STAND_BOWL_Z - roof
+		var expected: Array = [
+			{"side": "right", "x0": probe.STAND_X + step, "x1": probe.STAND_X + roof, "z1": near_z},
+			{"side": "left", "x0": -(probe.STAND_X + roof), "x1": -(probe.STAND_X + step), "z1": near_z},
+			{"side": "bowl", "x0": -(probe.STAND_X + roof), "x1": probe.STAND_X + roof, "z1": probe.STAND_BOWL_Z - step},
+		]
+		for want_item in expected:
+			var want: Dictionary = want_item
+			var found := false
+			for deck_item in decks:
+				var deck: Dictionary = deck_item
+				if int(deck["tier"]) != i or str(deck["side"]) != str(want["side"]):
+					continue
+				found = is_equal_approx(float(deck["y"]), float(tier["y1"])) and is_equal_approx(float(deck["z0"]), back_z) and is_equal_approx(float(deck["x0"]), float(want["x0"])) and is_equal_approx(float(deck["x1"]), float(want["x1"])) and is_equal_approx(float(deck["z1"]), float(want["z1"]))
+			if not found:
+				shaped = false
+	check(shaped, "PS3 each deck uses its tier top, the next step or the 16 yard roof, and closes the corners")
+	var holes := 0
+	for i in 3:
+		var tier: Dictionary = tiers[i]
+		var step: float = float(tier["step"])
+		var roof: float = step + probe.STAND_ROOF_DEPTH
+		if i + 1 < tiers.size():
+			var above: Dictionary = tiers[i + 1]
+			roof = float(above["step"])
+		var back_z: float = probe.STAND_BOWL_Z - roof
+		var bands: Array = [
+			{"x0": probe.STAND_X + step, "x1": probe.STAND_X + roof, "z0": back_z, "z1": near_z},
+			{"x0": -(probe.STAND_X + roof), "x1": -(probe.STAND_X + step), "z0": back_z, "z1": near_z},
+			{"x0": -(probe.STAND_X + roof), "x1": probe.STAND_X + roof, "z0": back_z, "z1": probe.STAND_BOWL_Z - step},
+		]
+		for band_item in bands:
+			var band: Dictionary = band_item
+			for ix in 9:
+				for iz in 25:
+					var x: float = lerpf(float(band["x0"]), float(band["x1"]), float(ix) / 8.0)
+					var z: float = lerpf(float(band["z0"]), float(band["z1"]), float(iz) / 24.0)
+					var covered := false
+					for deck_item in decks:
+						var deck: Dictionary = deck_item
+						if int(deck["tier"]) != i:
+							continue
+						if x >= float(deck["x0"]) - 0.001 and x <= float(deck["x1"]) + 0.001 and z >= float(deck["z0"]) - 0.001 and z <= float(deck["z1"]) + 0.001:
+							covered = true
+					if not covered:
+						holes += 1
+	check(holes == 0, "PS3 every tread and roof sample, including the corners, sits on a deck")
+	var aim: Dictionary = probe.camera_rig(35.0, 0.0)
+	var aim_at: Vector3 = aim["position"]
+	var first_tier: Dictionary = tiers[0]
+	check(aim_at.y < float(first_tier["y1"]) and probe.deck_color() == probe.DECK_STADIUM, "PS3 the aim camera stays under the first tread and Standard decks are stadium paint")
+	probe.force_weather(RunLogic.LIGHTS)
+	var dusk: Vector3 = probe._deck_mat.get_shader_parameter("dusk_tint")
+	var want_dusk := Vector3(probe.DUSK_STAND.r, probe.DUSK_STAND.g, probe.DUSK_STAND.b)
+	check(probe.lights_show() and dusk.is_equal_approx(want_dusk), "PS3 Under the Lights dims the decks with the stands")
+	probe.free()
+	var far = _ps3_flight_game("endless", 200.0, 0.0)
+	_ps3_sample_flight(far)
+	far.run.distance_override = 200.0
+	far.load_current_kick()
+	check(far.run.run_mode == "endless" and far.deck_color() == far.DECK_CASTLE and far.stand_deck_list.size() == 9 and float(far.stand_bounds["max_z"]) > 200.0, "PS3 Endless decks are castle stone and the stands still pass the tee")
+	var source := FileAccess.get_file_as_string("res://scripts/main.gd")
+	check(source.find("return 90.0 * (1.0 - _cam_smooth(progress))") < 0, "PS3 the old 90 degree orbit is gone")
+	far.free()
 

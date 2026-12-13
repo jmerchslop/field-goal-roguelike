@@ -140,6 +140,9 @@ var _beam_span := -1.0
 var _beam_tee_x := 0.0
 var _beam_tee_z := -1.0
 var _stand_mats: Array[ShaderMaterial] = []
+var _stand_decks: MeshInstance3D
+var _deck_mat: ShaderMaterial
+var stand_deck_list: Array = []
 var _stand_shader: Shader
 var _castle_stand_shader: Shader
 var lights_look := {
@@ -208,6 +211,9 @@ const STAND_HEIGHT := 14.0
 const STAND_TILE := 28.0
 const STAND_BOWL_Z := -2.4
 const STAND_TIER_STEP := 3.0
+const STAND_ROOF_DEPTH := 16.0
+const DECK_STADIUM := Color8(20, 21, 25)
+const DECK_CASTLE := Color8(46, 43, 48)
 # Lamp underside sits on the 14-yard roof. Empty canvas padding is not steel.
 const LIGHT_SIDE_PIXEL := 14.0 / 569.0
 const LIGHT_END_PIXEL := 14.0 / 370.0
@@ -3358,6 +3364,7 @@ func _apply_field_look() -> void:
 		_apply_stand_look(paint)
 		if tint != null:
 			paint.set_shader_parameter("dusk_tint", tint)
+	_apply_deck_look()
 
 
 func _grass_material() -> StandardMaterial3D:
@@ -3919,6 +3926,10 @@ func _build_stadium() -> void:
 		wall.name = node_name
 		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_stands.add_child(wall)
+	_stand_decks = MeshInstance3D.new()
+	_stand_decks.name = "StandDecks"
+	_stand_decks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world.add_child(_stand_decks)
 
 
 func _layout_stands(span: float) -> void:
@@ -3939,6 +3950,7 @@ func _layout_stands(span: float) -> void:
 	_paint_stand(_stands.get_node("Left"), -STAND_X, far_z, near_z, _STAND_LEFT, true)
 	_paint_stand(_stands.get_node("Right"), STAND_X, far_z, near_z, _STAND_RIGHT, true)
 	_paint_stand(_stands.get_node("Bowl"), 0.0, -STAND_X, STAND_X, _STAND_BOWL, false)
+	_paint_stand_decks(near_z)
 	_layout_sideline_benches(span)
 	_layout_sideline_extras(span)
 	_layout_floodlights(span)
@@ -4072,6 +4084,81 @@ func _add_sideline_extra(x: float, y: float, z: float, flip: bool, texture: Text
 	sprite.material_override = paint
 	sprite.position = Vector3(x, y, z)
 	_extras.add_child(sprite)
+
+
+static func stand_deck_rects(near_z: float, tiers: Array) -> Array:
+	var rects: Array = []
+	for i in tiers.size():
+		var tier: Dictionary = tiers[i]
+		var step: float = float(tier["step"])
+		var y: float = float(tier["y1"])
+		var out: float = step + STAND_ROOF_DEPTH
+		if i + 1 < tiers.size():
+			var above: Dictionary = tiers[i + 1]
+			out = float(above["step"])
+		var back_z: float = STAND_BOWL_Z - out
+		rects.append({
+			"side": "right",
+			"tier": i,
+			"x0": STAND_X + step,
+			"x1": STAND_X + out,
+			"z0": back_z,
+			"z1": near_z,
+			"y": y,
+		})
+		rects.append({
+			"side": "left",
+			"tier": i,
+			"x0": -(STAND_X + out),
+			"x1": -(STAND_X + step),
+			"z0": back_z,
+			"z1": near_z,
+			"y": y,
+		})
+		rects.append({
+			"side": "bowl",
+			"tier": i,
+			"x0": -(STAND_X + out),
+			"x1": STAND_X + out,
+			"z0": back_z,
+			"z1": STAND_BOWL_Z - step,
+			"y": y,
+		})
+	return rects
+
+
+func deck_color() -> Color:
+	if run != null and run.run_mode == "endless":
+		return DECK_CASTLE
+	return DECK_STADIUM
+
+
+func _apply_deck_look() -> void:
+	if _deck_mat == null:
+		return
+	var color := deck_color().srgb_to_linear()
+	_deck_mat.set_shader_parameter("deck_color", Vector3(color.r, color.g, color.b))
+
+
+func _paint_stand_decks(near_z: float) -> void:
+	if _stand_decks == null:
+		return
+	stand_deck_list = stand_deck_rects(near_z, _stand_tiers())
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for item in stand_deck_list:
+		var deck: Dictionary = item
+		_add_skirt_quad(tool, float(deck["x0"]), float(deck["x1"]), float(deck["z0"]), float(deck["z1"]), float(deck["y"]))
+	_stand_decks.mesh = tool.commit()
+	if _deck_mat == null:
+		var shader := Shader.new()
+		shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nuniform vec3 deck_color;\nuniform vec3 dusk_tint = vec3(1.0);\nvoid fragment() {\n\tALBEDO = deck_color * dusk_tint;\n}\n"
+		_deck_mat = ShaderMaterial.new()
+		_deck_mat.shader = shader
+		_deck_mat.set_shader_parameter("dusk_tint", Vector3.ONE)
+	_apply_deck_look()
+	_stand_decks.material_override = _deck_mat
+	stand_bounds["decks"] = stand_deck_list.size()
 
 
 func _stand_tiers() -> Array:
@@ -4641,6 +4728,8 @@ func _apply_lights_look() -> void:
 		_sky_mat.set_shader_parameter("dusk_tint", Vector3(sky.r, sky.g, sky.b))
 	for paint in _stand_mats:
 		paint.set_shader_parameter("dusk_tint", Vector3(stands.r, stands.g, stands.b))
+	if _deck_mat != null:
+		_deck_mat.set_shader_parameter("dusk_tint", Vector3(stands.r, stands.g, stands.b))
 	if _skirt_mat != null:
 		var edge := _skirt_edge_color()
 		_skirt_mat.set_shader_parameter("edge_color", Vector3(edge.r, edge.g, edge.b))
@@ -6336,11 +6425,24 @@ func _skip_ball_cam() -> void:
 
 
 func _ball_cam_orbit_deg() -> float:
-	var duration := logic.flight_duration
-	var progress := 1.0
-	if duration > 0.0:
-		progress = clampf(logic.flight_elapsed / duration, 0.0, 1.0)
-	return 90.0 * (1.0 - _cam_smooth(progress))
+	return ball_cam_orbit_at(logic.flight_elapsed, logic.flight_duration)
+
+
+static func ball_cam_orbit_at(elapsed: float, duration: float) -> float:
+	if duration <= 0.0:
+		return 0.0
+	var settle := maxf(duration * KickConstants.CAM_ORBIT_SETTLE_FRACTION, 0.001)
+	var t := clampf(elapsed / settle, 0.0, 1.0)
+	var eased := t * t * (3.0 - 2.0 * t)
+	return KickConstants.CAM_ORBIT_START_DEG * (1.0 - eased)
+
+
+static func ball_cam_look(ball: Vector3, post_x: float, orbit_deg: float) -> Vector3:
+	var ahead := Vector3(ball.x, ball.y, ball.z - 6.0)
+	var posts := Vector3(post_x, 3.0, 0.0)
+	var side := clampf(orbit_deg / KickConstants.CAM_ORBIT_START_DEG, 0.0, 1.0)
+	var look := ahead.lerp(posts, 0.35 * (1.0 - side))
+	return look.lerp(ball, KickConstants.CAM_LOOK_BALL_WEIGHT * side)
 
 
 func _ball_cam_pose() -> Dictionary:
@@ -6348,16 +6450,15 @@ func _ball_cam_pose() -> Dictionary:
 	var post_x := 0.0
 	if _crossbar != null:
 		post_x = _crossbar.position.x
-	var orbit := deg_to_rad(_ball_cam_orbit_deg())
+	var orbit_deg := _ball_cam_orbit_deg()
+	var orbit := deg_to_rad(orbit_deg)
 	var back := KickConstants.CAM_CHASE_BACK
 	var chase_pos := Vector3(
 		ball.x + back * sin(orbit),
 		maxf(ball.y + KickConstants.CAM_CHASE_UP, KickConstants.CAM_CHASE_MIN_Y),
 		maxf(ball.z + back * cos(orbit), KickConstants.CAM_STOP_BEFORE_POSTS)
 	)
-	var ahead := Vector3(ball.x, ball.y, ball.z - 6.0)
-	var posts := Vector3(post_x, 3.0, 0.0)
-	var look: Vector3 = ahead.lerp(posts, 0.35)
+	var look := ball_cam_look(ball, post_x, orbit_deg)
 	return {"position": chase_pos, "look": look, "fov": KickConstants.CAM_CHASE_FOV}
 
 

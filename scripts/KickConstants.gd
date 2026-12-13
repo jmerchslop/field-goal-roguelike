@@ -83,6 +83,9 @@ const FLIGHT_ROOF_YARDS := 14.0
 # Ball cam. Visual only. The flight time and the result do not change.
 const END_INPUT_BLOCK_SEC := 0.6
 const CAM_EASE_IN_SEC := 0.35
+const CAM_ORBIT_START_DEG := 45.0
+const CAM_ORBIT_SETTLE_FRACTION := 0.85
+const CAM_LOOK_BALL_WEIGHT := 0.5
 const CAM_RESULT_HOLD_SEC := 0.40
 const CAM_CUT_SEC := 0.12
 const CAM_CHASE_BACK := 7.0
