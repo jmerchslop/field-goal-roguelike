@@ -354,6 +354,8 @@ static func _tad_rundown(cap: int, picked: int) -> PackedStringArray:
 	var level := clampi(picked, 0, cap)
 	lines.append("Two-a-days %d: %s." % [level, RunLogic.tad_name(level)])
 	lines.append(RunLogic.tad_sentence(level))
+	if level <= RunLogic.TAD_MAX:
+		lines.append(RunLogic.tad_score_sentence(level))
 	if level >= 2:
 		lines.append("Also on:")
 		for below in range(level - 1, 0, -1):

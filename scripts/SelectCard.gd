@@ -129,6 +129,10 @@ static func every_line() -> PackedStringArray:
 		lines.append(RunLogic.tad_summary(level))
 		if level >= 1:
 			lines.append(RunLogic.tad_line(level))
+			lines.append(RunLogic.tad_header(level))
+		var score_tag := RunLogic.tad_score_tag(level)
+		if score_tag != "":
+			lines.append(score_tag)
 	lines.append("TAD 1 UNLOCKED")
 	for id in order():
 		lines.append(card_name(id))

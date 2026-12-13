@@ -146,7 +146,7 @@ func _draw_pause_panel() -> void:
 	_pg_center(FrontEnd.PAUSE_WORD, 168, 42, Color(0.96, 0.94, 0.88), "callout")
 	if game.run != null and game.run.tad_active(1):
 		var y := 214.0
-		_pg_center("TWO A DAYS %d" % game.run.tad_level, y, 16, Color(0.95, 0.78, 0.28))
+		_pg_center(RunLogic.tad_header(game.run.tad_level), y, 16, Color(0.95, 0.78, 0.28))
 		y += 22.0
 		var line_px := _tad_list_px(plate.size.x)
 		for level in range(1, game.run.tad_level + 1):
@@ -714,7 +714,7 @@ func _draw_tad_card(run: RunLogic) -> void:
 	if alpha <= 0.001 or not run.tad_active(1):
 		return
 	var count := run.tad_level
-	var header := "TWO A DAYS %d" % count
+	var header := RunLogic.tad_header(count)
 	var size := 13
 	var widest := BitmapFonts.measure_px("ui", header, 16)
 	for level in range(1, count + 1):

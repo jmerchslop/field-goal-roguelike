@@ -37,6 +37,7 @@ const NO_HUDDLE_SEC := 5.0
 const POST_SWING := 3.0
 const POST_PERIOD := 4.0
 const TAD_MAX := 5
+const TAD_SCORE_MULTS: Array[float] = [1.00, 1.00, 1.05, 1.10, 1.20, 1.25]
 const HOUSE_CALL_MAKES := 3
 const HALFWAY_KICK := 50
 const LUCKY_BALL_FULL_STACKS := 6
@@ -389,6 +390,35 @@ func tad_active(level: int) -> bool:
 	return run_mode != "endless" and tad_level >= level
 
 
+static func tad_score_mult(level: int) -> float:
+	return TAD_SCORE_MULTS[clampi(level, 0, TAD_MAX)]
+
+
+func tad_score_factor() -> float:
+	if run_mode == "endless":
+		return 1.0
+	return tad_score_mult(tad_level)
+
+
+static func tad_score_tag(level: int) -> String:
+	var factor := tad_score_mult(level)
+	if factor <= 1.0001:
+		return ""
+	return "SCORE X%s" % _two_decimals(factor)
+
+
+static func tad_header(level: int) -> String:
+	var header := "TWO A DAYS %d" % level
+	var tag := tad_score_tag(level)
+	if tag == "":
+		return header
+	return "%s  %s" % [header, tag]
+
+
+static func tad_score_sentence(level: int) -> String:
+	return "Makes score ×%s." % _two_decimals(tad_score_mult(level))
+
+
 func open_tad(level: int) -> void:
 	tad_level = 0 if run_mode == "endless" else clampi(level, 0, TAD_MAX)
 	if tad_active(3) and kick_number <= 1:
@@ -734,6 +764,7 @@ func kick_mult_preview() -> float:
 		mult *= SUDDEN_DEATH_MULT
 	if str(rungs.get(kick_number, "")) == "long":
 		mult *= KickConstants.LONG_MULT
+	mult *= tad_score_factor()
 	return mult
 
 
@@ -820,9 +851,11 @@ func resolve_kick(result_text: String, _offset: float, perfect: bool, ring_hit: 
 		if str(rungs.get(kick_number, "")) == "long":
 			long_factor = KickConstants.LONG_MULT
 			mult *= long_factor
+		var tad_factor := tad_score_factor()
+		mult *= tad_factor
 		last_points = points_for(distance, mult, boss, score_perfect)
 		score += last_points
-		score_line = format_score_line(distance, base_mult, boss, score_perfect, storm, hero, curse_add, drill, pre + gel, sudden, ring_factor, long_factor)
+		score_line = format_score_line(distance, base_mult, boss, score_perfect, storm, hero, curse_add, drill, pre + gel, sudden, ring_factor, long_factor, tad_factor)
 		kicks_made += 1
 		if distance > longest_make:
 			longest_make = distance
@@ -3023,7 +3056,7 @@ static func raw_points(distance: float, mult: float, boss: bool, perfect: bool) 
 	return total
 
 
-static func format_score_line(distance: float, mult: float, boss: bool, perfect: bool, storm: float = 0.0, hero: float = 0.0, curse_add: float = 0.0, drill: float = 0.0, pre: float = 0.0, sudden: float = 1.0, ring_factor: float = 1.0, long_factor: float = 1.0) -> String:
+static func format_score_line(distance: float, mult: float, boss: bool, perfect: bool, storm: float = 0.0, hero: float = 0.0, curse_add: float = 0.0, drill: float = 0.0, pre: float = 0.0, sudden: float = 1.0, ring_factor: float = 1.0, long_factor: float = 1.0, tad_factor: float = 1.0) -> String:
 	var factor := 1.0
 	if ring_factor > 1.001:
 		factor = ring_factor
@@ -3052,6 +3085,9 @@ static func format_score_line(distance: float, mult: float, boss: bool, perfect:
 	if long_factor > 1.001:
 		product *= long_factor
 		text += " ×2 LONG"
+	if tad_factor > 1.0001:
+		product *= tad_factor
+		text += " × %s TAD" % _two_decimals(tad_factor)
 	if boss:
 		product *= KickConstants.BOSS_MULTIPLIER
 		text += " × 1.5"

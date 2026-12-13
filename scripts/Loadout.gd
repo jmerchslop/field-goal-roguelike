@@ -34,6 +34,7 @@ const HOT_STREAK := "hot_streak"
 const STORM_CHASER := "storm_chaser"
 const HERO_BALL := "hero_ball"
 const GLASS_LEG := "glass_leg"
+const GLASS_LEG_ENDLESS_MAX := 8
 const TWO_MINUTE := "two_minute_drill"
 const RAIN_DANCE := "rain_dance"
 const SECOND_LOOK := "second_look"
@@ -336,6 +337,8 @@ static func max_rank(id: String, mode: String = "standard") -> int:
 	# Three gear types, so three passes is the cap in both modes.
 	if id == GEAR_MANAGER:
 		return 3
+	if id == GLASS_LEG:
+		return GLASS_LEG_ENDLESS_MAX if mode == "endless" else 3
 	if PERK_IDS.has(id):
 		return 6 if mode == "endless" else 3
 	if CURSE_IDS.has(id):
@@ -586,7 +589,11 @@ static func effect_line(id: String, rank: int) -> String:
 				return "+32 yd total, no extra cap loss"
 			if rank == 5:
 				return "+40 yd total, no extra cap loss"
-			return "+48 yd total, no extra cap loss"
+			if rank == 6:
+				return "+48 yd total, no extra cap loss"
+			if rank == 7:
+				return "+56 yd total, no extra cap loss"
+			return "+64 yd total, no extra cap loss"
 		TWO_MINUTE:
 			if rank <= 1:
 				return "Boss kicks +0.5 Mult, on top of ×1.5"
@@ -735,7 +742,7 @@ static func hero_bonus_for(rank: int) -> float:
 
 
 static func glass_yards(rank: int) -> float:
-	return 8.0 * float(maxi(rank, 0))
+	return 8.0 * float(clampi(rank, 0, GLASS_LEG_ENDLESS_MAX))
 
 
 static func drill_bonus_for(rank: int) -> float:

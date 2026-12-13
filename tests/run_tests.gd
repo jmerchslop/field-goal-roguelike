@@ -185,6 +185,7 @@ func _finish_live() -> void:
 	_check_ps2()
 	_check_ps3()
 	_check_ps6()
+	_check_ps4()
 	await _check_ps6_live()
 	_check_ps5()
 	_release_sfx()
@@ -10790,7 +10791,7 @@ func _check_en1() -> void:
 	maxed.give(Loadout.CANNON, 24)
 	maxed.give(Loadout.DRIVE_LID, 24)
 	maxed.give(Loadout.HIGH_AIR, 24)
-	maxed.give(Loadout.GLASS_LEG, 6)
+	maxed.give(Loadout.GLASS_LEG, Loadout.max_rank(Loadout.GLASS_LEG, "endless"))
 	maxed.give(Loadout.HEAVY)
 	maxed.give(Loadout.NARROW)
 	maxed.offers_without_power = 2
@@ -19164,4 +19165,179 @@ func _check_ps5() -> void:
 	check(sfx.bridge_state == "idle", "PS5 leaving for the menu stops the grind")
 	game.free()
 	sfx.bridge_stop()
+
+
+func _ps4_tad_run(level: int, distance: float, kick: int = 3):
+	var run := RunLogic.new()
+	run.start_with_kicker(Kickers.WALK_ON)
+	run.open_tad(level)
+	run.kick_number = kick
+	run.distance_override = distance
+	run.streak = 0
+	run.ring_factor = 1.0
+	if run.attempts < 1:
+		run.attempts = 1
+	run.phase = RunLogic.Phase.PLAYING
+	run.kick_resolved = false
+	run.practicing = false
+	return run
+
+
+func _ps4_glass_run(mode: String, hype: int, glass: int):
+	var run := RunLogic.new()
+	run.start_with_kicker(Kickers.WALK_ON)
+	run.run_mode = mode
+	if hype > 0:
+		run.give(Loadout.HYPE_MAN, hype)
+	if glass > 0:
+		run.give(Loadout.GLASS_LEG, glass)
+	run.prepare_kick_stats()
+	return run
+
+
+func _ps4_has_glass(cards: Array, rank: int) -> bool:
+	for card in cards:
+		if str(card.get("id", "")) == Loadout.GLASS_LEG and int(card.get("rank", 0)) == rank:
+			return true
+	return false
+
+
+func _check_ps4() -> void:
+	check(Loadout.GLASS_LEG_ENDLESS_MAX == 8 and Loadout.max_rank(Loadout.GLASS_LEG, "standard") == 3 and Loadout.max_rank(Loadout.GLASS_LEG, "endless") == 8, "PS4 Glass Leg caps at III in Standard and VIII in Endless")
+	check(Loadout.max_rank(Loadout.HOT_STREAK, "endless") == 6 and Loadout.max_rank(Loadout.HYPE_MAN, "endless") == 6 and Loadout.max_rank(Loadout.TEAM_DOCTOR, "endless") == 6 and Loadout.max_rank(Loadout.GEAR_MANAGER, "endless") == 3 and Loadout.max_rank(Loadout.GEAR_MANAGER) == 3, "PS4 other perks stay at VI in Endless and Gear Manager stays at III")
+	var yards_ok := true
+	var lines_ok := true
+	var glass_lines: Array = [
+		"+8 yd, attempt cap -1",
+		"+16 yd total, no extra cap loss",
+		"+24 yd total, no extra cap loss",
+		"+32 yd total, no extra cap loss",
+		"+40 yd total, no extra cap loss",
+		"+48 yd total, no extra cap loss",
+		"+56 yd total, no extra cap loss",
+		"+64 yd total, no extra cap loss",
+	]
+	for rank in range(1, 9):
+		if not is_equal_approx(Loadout.glass_yards(rank), 8.0 * float(rank)):
+			yards_ok = false
+		if Loadout.effect_line(Loadout.GLASS_LEG, rank) != str(glass_lines[rank - 1]):
+			lines_ok = false
+	check(yards_ok and lines_ok and Loadout.rank_label(7) == "VII" and Loadout.rank_label(8) == "VIII", "PS4 Glass Leg I through VIII is 8 yards a rank, and VII and VIII say 56 and 64")
+	var standard_glass = _ps4_glass_run("standard", 0, 3)
+	var standard_plain = _ps4_glass_run("standard", 0, 0)
+	var refused := RunLogic.new()
+	refused.start_with_kicker(Kickers.WALK_ON)
+	refused.give(Loadout.GLASS_LEG, 4)
+	var standard_cards: Array = Loadout.legal_perks(standard_glass.loadout_state(), standard_glass.attempt_cap)
+	check(is_equal_approx(standard_glass.stats.range_bonus - standard_plain.stats.range_bonus, 24.0) and refused._perk_rank(Loadout.GLASS_LEG) == 0 and not _ps4_has_glass(standard_cards, 4), "PS4 Standard Glass Leg III is +24, IV is refused, and III is not offered again")
+	var base_cap := 0
+	var climb_ok := true
+	for rank in range(1, 9):
+		var stepped = _ps4_glass_run("endless", 0, rank)
+		if base_cap == 0:
+			base_cap = _ps4_glass_run("endless", 0, 0).attempt_cap
+		if not is_equal_approx(stepped.stats.range_bonus - _ps4_glass_run("endless", 0, 0).stats.range_bonus, 8.0 * float(rank)) or stepped.attempt_cap != base_cap - 1:
+			climb_ok = false
+	var climbed = _ps4_glass_run("endless", 0, 0)
+	var climbed_base: int = climbed.attempt_cap
+	for rank in range(1, 9):
+		climbed.give(Loadout.GLASS_LEG, rank)
+	climbed.give(Loadout.GLASS_LEG, 9)
+	var six = _ps4_glass_run("endless", 0, 6)
+	var eight = _ps4_glass_run("endless", 0, 8)
+	var tight := RunLogic.new()
+	tight.start_with_kicker(Kickers.WALK_ON)
+	tight.run_mode = "endless"
+	tight.attempt_cap = 2
+	tight.give(Loadout.GLASS_LEG, 7)
+	check(climb_ok and climbed._perk_rank(Loadout.GLASS_LEG) == 8 and climbed.attempt_cap == climbed_base - 1, "PS4 Endless Glass Leg I through VIII adds 8 yards a rank and the cap drops only once")
+	check(_ps4_has_glass(Loadout.legal_perks(six.loadout_state(), six.attempt_cap), 7) and not _ps4_has_glass(Loadout.legal_perks(eight.loadout_state(), eight.attempt_cap), 9) and tight._perk_rank(Loadout.GLASS_LEG) == 0 and not _ps4_has_glass(Loadout.legal_perks(tight.loadout_state(), 2), 7), "PS4 VI is offered VII, VIII is finished, and a cap of 2 cannot take Glass Leg")
+	var hype_ok := true
+	var hype_cases: Array = [[1, 7, 84.0], [6, 7, 112.0], [1, 8, 96.0], [6, 8, 128.0]]
+	for item in hype_cases:
+		var row: Array = item
+		var hype_rank: int = int(row[0])
+		var glass_rank: int = int(row[1])
+		var wanted: float = float(row[2])
+		var boosted = _ps4_glass_run("endless", hype_rank, glass_rank)
+		var twin = _ps4_glass_run("endless", hype_rank, 0)
+		var lived := boosted.lived_effect_line(Loadout.GLASS_LEG, glass_rank)
+		if not is_equal_approx(boosted.stats.range_bonus - twin.stats.range_bonus, wanted) or lived != "+%s yd total, no extra cap loss" % str(int(wanted)) or boosted.attempt_cap != twin.attempt_cap - 1:
+			hype_ok = false
+	check(hype_ok, "PS4 Hype I and VI scale Glass Leg VII and VIII, and the cap still drops once")
+	var table: Array = [1.00, 1.00, 1.05, 1.10, 1.20, 1.25]
+	var points: Array = [40, 40, 42, 44, 48, 50]
+	var table_ok := true
+	check(is_equal_approx(RunLogic.tad_score_mult(-1), 1.00) and is_equal_approx(RunLogic.tad_score_mult(9), 1.25), "PS4 the TAD factor clamps below 0 and above 5")
+	for level in 6:
+		var scored = _ps4_tad_run(level, 40.0, 3)
+		var preview: float = scored.kick_mult_preview()
+		scored.resolve_kick("GOOD", 0.0, false)
+		if not is_equal_approx(RunLogic.tad_score_mult(level), float(table[level])) or not is_equal_approx(scored.tad_score_factor(), float(table[level])) or not is_equal_approx(preview, float(table[level])) or scored.last_points != int(points[level]):
+			table_ok = false
+	check(table_ok, "PS4 TAD 0 through 5 scores 40, 40, 42, 44, 48, and 50")
+	var tad2 = _ps4_tad_run(2, 40.0, 3)
+	tad2.resolve_kick("GOOD", 0.0, false)
+	var tad0 = _ps4_tad_run(0, 40.0, 3)
+	tad0.resolve_kick("GOOD", 0.0, false)
+	var tad1 = _ps4_tad_run(1, 40.0, 3)
+	tad1.resolve_kick("GOOD", 0.0, false)
+	check(tad2.score_line == "40 yd × 1.00 × 1.05 TAD = 42" and tad0.score_line.find("TAD") < 0 and tad1.score_line.find("TAD") < 0 and tad0.last_points == 40 and tad1.last_points == 40, "PS4 the TAD 2 line names the factor, and TAD 0 and 1 stay untagged")
+	var perfect = _ps4_tad_run(5, 40.0, 3)
+	perfect.resolve_kick("GOOD", 0.0, true)
+	var boss = _ps4_tad_run(5, 40.0, 5)
+	boss.resolve_kick("GOOD", 0.0, true)
+	check(perfect.last_points == 55 and perfect.score_line == "40 yd × 1.00 × 1.25 TAD = 50 (+5 Perfect)", "PS4 a TAD 5 Perfect is 55")
+	check(boss.last_points == 80 and boss.score_line == "40 yd × 1.00 × 1.25 TAD × 1.5 = 75 (+5 Perfect)", "PS4 a TAD 5 boss Perfect is 80")
+	var stacked = _ps4_tad_run(5, 40.0, 3)
+	stacked.give(Loadout.SUDDEN_DEATH)
+	stacked.rungs[stacked.kick_number] = "long"
+	stacked.kick_resolved = false
+	stacked.phase = RunLogic.Phase.PLAYING
+	var long_distance: float = stacked.distance_yards()
+	var stacked_points: int = int(round(long_distance * 5.0 * 2.0 * 1.25 + 5.0))
+	var stacked_mult: float = stacked.kick_mult_preview()
+	stacked.resolve_kick("GOOD", 0.0, true)
+	var plain_long = _ps4_tad_run(0, 40.0, 3)
+	plain_long.give(Loadout.SUDDEN_DEATH)
+	plain_long.rungs[plain_long.kick_number] = "long"
+	plain_long.kick_resolved = false
+	plain_long.phase = RunLogic.Phase.PLAYING
+	var plain_points: int = int(round(plain_long.distance_yards() * 5.0 * 2.0 + 5.0))
+	plain_long.resolve_kick("GOOD", 0.0, true)
+	check(is_equal_approx(stacked_mult, 12.5) and stacked.last_points == stacked_points and stacked.score_line.find("× 5 ×2 LONG × 1.25 TAD = ") >= 0 and stacked.score_line.ends_with("(+5 Perfect)") and plain_long.last_points == plain_points and plain_long.score_line.find("TAD") < 0, "PS4 Sudden Death, LONG, and TAD 5 multiply in that order")
+	var endless = _ps4_tad_run(0, 40.0, 3)
+	endless.run_mode = "endless"
+	endless.tad_level = 5
+	endless.resolve_kick("GOOD", 0.0, false)
+	var reopened := RunLogic.new()
+	reopened.start_with_kicker(Kickers.WALK_ON)
+	reopened.run_mode = "endless"
+	reopened.open_tad(5)
+	check(is_equal_approx(endless.tad_score_factor(), 1.0) and endless.last_points == 40 and endless.score_line.find("TAD") < 0 and reopened.tad_level == 0 and RunLogic.format_score_line(40.0, 1.0, false, false) == "40 yd × 1.00 = 40", "PS4 Endless ignores a forced TAD 5, and the default score line is unchanged")
+	var tags: Array = ["", "", "SCORE X1.05", "SCORE X1.10", "SCORE X1.20", "SCORE X1.25"]
+	var copy_ok := true
+	var widest := 0
+	for level in 6:
+		var tag := RunLogic.tad_score_tag(level)
+		var header := RunLogic.tad_header(level)
+		if tag != str(tags[level]) or not BitmapFonts.ui_allows(header) or (tag != "" and not BitmapFonts.ui_allows(tag)):
+			copy_ok = false
+		widest = maxi(widest, BitmapFonts.measure_px("ui", header, 16))
+	var lines: PackedStringArray = SelectCard.every_line()
+	var hud_text := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	var needle := "RunLogic.tad_header("
+	var hits := 0
+	var at := 0
+	while true:
+		var next := hud_text.find(needle, at)
+		if next < 0:
+			break
+		hits += 1
+		at = next + needle.length()
+	var five_text := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 5, 5))
+	var two_text := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 5, 2))
+	var zero_text := " ".join(Kickers.rundown_lines(Kickers.WALK_ON, true, 5, 0))
+	check(copy_ok and RunLogic.tad_header(1) == "TWO A DAYS 1" and RunLogic.tad_header(5) == "TWO A DAYS 5  SCORE X1.25" and widest + 32 <= 850 and widest <= 588, "PS4 the headers and SCORE tags fit Pixel Gothic, the card, and the pause plate")
+	check(five_text.find("Makes score ×1.25.") >= 0 and two_text.find("Makes score ×1.05.") >= 0 and zero_text.find("Makes score ×1.00.") >= 0 and lines.has("TWO A DAYS 5  SCORE X1.25") and lines.has("SCORE X1.05") and hits == 2, "PS4 the rundown, the glyph list, and the HUD header use the TAD factor")
 
