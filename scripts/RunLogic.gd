@@ -3327,6 +3327,18 @@ static func draw_bridge_top(seconds: float) -> float:
 	return 0.0
 
 
+# True when the wall starts a rise or a fall inside (before, after].
+static func draw_bridge_starts_moving(before: float, after: float) -> bool:
+	if after <= before:
+		return false
+	var rise_at := DRAW_BRIDGE_DOWN_SEC
+	var fall_at := DRAW_BRIDGE_DOWN_SEC + DRAW_BRIDGE_RISE_SEC + DRAW_BRIDGE_UP_SEC
+	for start in [rise_at, fall_at]:
+		if floorf((after - start) / DRAW_BRIDGE_CYCLE_SEC) > floorf((before - start) / DRAW_BRIDGE_CYCLE_SEC):
+			return true
+	return false
+
+
 func lights_active() -> bool:
 	return not practicing and weather == LIGHTS
 

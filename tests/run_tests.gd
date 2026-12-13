@@ -186,6 +186,7 @@ func _finish_live() -> void:
 	_check_ps3()
 	_check_ps6()
 	await _check_ps6_live()
+	_check_ps5()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -9483,7 +9484,7 @@ func _check_cam1() -> void:
 	check(KickSfx.crowd_pick("WIDE RIGHT", true, false, false) == "" and KickSfx.crowd_pick("GOOD", false, false, true) == "", "a shank and a practice swing pick no reaction")
 	var sfx: KickSfx = get_root().get_node("Sfx")
 	sfx.scan()
-	check(sfx.files_of("cheer").size() == 2 and sfx.files_of("groan").size() == 2 and sfx.files_of("ooh").size() == 1, "the cheer, groan, and ooh pools found their files")
+	check(sfx.files_of("cheer").size() == 4 and sfx.files_of("groan").size() == 2 and sfx.files_of("ooh").size() == 1, "the cheer, groan, and ooh pools found their files")
 	var cheer_file := sfx.play_crowd_reaction("GOOD", false, false, false)
 	var groan_file := sfx.play_crowd_reaction("SHORT", false, false, false)
 	var ooh_file := sfx.play_crowd_reaction("DOINK", false, false, false)
@@ -19039,4 +19040,128 @@ func _check_ps6_live() -> void:
 	records.kickers = kept_kickers
 	records.run_slots = kept_slots
 	records.file_path = old_path
+
+
+func _check_ps5() -> void:
+	var names: Array = KickSfx.POOL_NAMES["cheer"]
+	var cheer_names := true
+	var expected: Array = ["crowdcheer1", "crowdcheer2", "crowdcheer3", "crowdcheer4"]
+	if names.size() != 4:
+		cheer_names = false
+	else:
+		for i in 4:
+			if str(names[i]) != str(expected[i]):
+				cheer_names = false
+	var lengths_ok := true
+	for n in 4:
+		var cheer := load("res://audio/sfx/crowdcheer%d.ogg" % [n + 1]) as AudioStreamOggVorbis
+		if cheer == null or cheer.get_length() < 2.0 or cheer.get_length() > 3.0:
+			lengths_ok = false
+	check(cheer_names and lengths_ok, "PS5 the four crowd cheers are the pool and each lasts 2 to 3 seconds")
+	var grind := load("res://audio/sfx/wallslide_c.ogg") as AudioStreamOggVorbis
+	var slide_names: Array = KickSfx.POOL_NAMES["wallslide"]
+	check(grind != null and near(grind.get_length(), 2.0, 0.05) and slide_names.size() == 1 and str(slide_names[0]) == "wallslide_c", "PS5 wallslide_c is a 2 second ogg and the only wallslide file")
+	var sfx: KickSfx = get_root().get_node("Sfx")
+	sfx.scan()
+	check(sfx.files_of("cheer").size() == 4 and sfx.files_of("wallslide").size() == 1, "PS5 scan finds four cheers and one wallslide")
+	sfx._rng.seed = 2026
+	sfx._last.erase("cheer")
+	var counts := {"crowdcheer1.ogg": 0, "crowdcheer2.ogg": 0, "crowdcheer3.ogg": 0, "crowdcheer4.ogg": 0}
+	var previous := ""
+	var repeats := 0
+	var known := true
+	for _i in 200:
+		var file := str(sfx.play_crowd_reaction("GOOD", false, false, false))
+		if not counts.has(file):
+			known = false
+		else:
+			counts[file] = int(counts[file]) + 1
+		if previous != "" and file == previous:
+			repeats += 1
+		previous = file
+	var spread := true
+	for key in counts.keys():
+		if int(counts[key]) < 25:
+			spread = false
+	var wide := str(sfx.play_crowd_reaction("WIDE LEFT", false, false, false))
+	var practice := str(sfx.play_crowd_reaction("GOOD", false, false, true))
+	check(known and spread and repeats == 0 and wide.begins_with("crowdgroan") and practice == "", "PS5 200 makes use all four cheers with no repeat, and a wide groans while practice stays quiet")
+	sfx._ensure_players()
+	var slide: AudioStreamPlayer = sfx._players["wallslide"]
+	check(slide != null and slide.bus == "SFX" and slide.max_polyphony == KickSfx.BRIDGE_VOICES and sfx.player_bus("cheer") == "Crowd", "PS5 the grind is on SFX with two voices and the cheer stays on Crowd")
+	check(RunLogic.draw_bridge_starts_moving(1.0, 1.1) and not RunLogic.draw_bridge_starts_moving(1.1, 1.2) and RunLogic.draw_bridge_starts_moving(2.6, 2.7) and not RunLogic.draw_bridge_starts_moving(0.0, 1.09) and RunLogic.draw_bridge_starts_moving(4.9, 5.2) and not RunLogic.draw_bridge_starts_moving(2.71, 5.0) and not RunLogic.draw_bridge_starts_moving(1.2, 1.2), "PS5 a rise or a fall inside the step starts the wall, and a dwell does not")
+	var starts := 0
+	for step in 480:
+		var before := float(step) / 60.0
+		var after := float(step + 1) / 60.0
+		if RunLogic.draw_bridge_starts_moving(before, after):
+			starts += 1
+	check(starts == 4, "PS5 eight seconds of frames start the wall exactly four times")
+	var idle_slides: int = int(sfx.bridge_slides)
+	sfx.bridge_hold(true)
+	check(sfx.bridge_state == "idle" and int(sfx.bridge_slides) == idle_slides, "PS5 holding an idle wall does nothing")
+	var played := sfx.bridge_slide()
+	check(played == "wallslide_c.ogg" and sfx.bridge_state == "sliding" and int(sfx.bridge_slides) == idle_slides + 1 and slide.playing, "PS5 a slide plays wallslide_c and marks the wall sliding")
+	sfx.bridge_hold(true)
+	check(sfx.bridge_state == "held" and slide.stream_paused, "PS5 pause holds the grind")
+	sfx.bridge_hold(false)
+	check(sfx.bridge_state == "sliding" and not slide.stream_paused, "PS5 resume continues the grind")
+	sfx.bridge_hold(true)
+	sfx.bridge_stop()
+	check(sfx.bridge_state == "idle" and not slide.stream_paused and not slide.playing, "PS5 stopping the wall clears the grind")
+	var settings: GameSettings = get_root().get_node("Settings")
+	var kept_sfx := int(settings.sfx)
+	settings.set_volume("sfx", 0, false)
+	check(settings.bus_is_muted(slide.bus), "PS5 SFX at 0 mutes the grind bus")
+	settings.set_volume("sfx", 50, false)
+	check(is_equal_approx(settings.bus_volume_db(slide.bus), linear_to_db(0.5)), "PS5 SFX at 50 sets the grind bus to half volume")
+	settings.set_volume("sfx", kept_sfx, false)
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	game.force_weather(RunLogic.DRAW_BRIDGE)
+	game.run.awaiting_rung = false
+	game._clock_ready = game.CLOCK_READY_DELAY_S
+	game._clock_holding_beat = true
+	game.logic.phase = KickLogic.Phase.AIMING
+	check(sfx.bridge_state == "idle" and is_equal_approx(game._bridge_time, 0.0), "PS5 a Draw Bridge kick starts idle at the bottom")
+	var before_slides: int = int(sfx.bridge_slides)
+	var frame := 1.0 / 60.0
+	for _step in 480:
+		game.tick_draw_bridge(0.0, 0.0, frame)
+	check(int(sfx.bridge_slides) == before_slides + 4 and sfx.bridge_state == "sliding" and near(game._bridge_time, 8.0), "PS5 eight seconds of aiming grinds four times and ends sliding")
+	var held_time: float = game._bridge_time
+	game._open_pause()
+	check(sfx.bridge_state == "held" and slide.stream_paused, "PS5 opening pause holds the grind")
+	game._resume_pause()
+	check(sfx.bridge_state == "sliding" and not slide.stream_paused and is_equal_approx(game._bridge_time, held_time), "PS5 resuming pause continues the grind without moving the wall")
+	game.logic.phase = KickLogic.Phase.RESULT
+	game.tick_draw_bridge(0.0, 0.0, frame)
+	check(sfx.bridge_state == "idle" and not slide.playing, "PS5 the result stops the grind")
+	var quiet: int = int(sfx.bridge_slides)
+	game.logic.practice_swing = true
+	game.logic.phase = KickLogic.Phase.AIMING
+	for _swing in 300:
+		game.tick_draw_bridge(0.0, 0.0, frame)
+	check(int(sfx.bridge_slides) == quiet, "PS5 a Practice Swing does not grind")
+	game.logic.practice_swing = false
+	game.force_weather(RunLogic.CLEAR)
+	game.logic.phase = KickLogic.Phase.AIMING
+	for _clear in 300:
+		game.tick_draw_bridge(0.0, 0.0, frame)
+	check(int(sfx.bridge_slides) == quiet, "PS5 clear weather does not grind")
+	game.force_weather(RunLogic.DRAW_BRIDGE)
+	game.logic.phase = KickLogic.Phase.AIMING
+	game.run.awaiting_rung = false
+	game.logic.practice_swing = false
+	for _back in 80:
+		game.tick_draw_bridge(0.0, 0.0, frame)
+	check(sfx.bridge_state == "sliding", "PS5 the wall grinds again when Draw Bridge returns")
+	game._return_to_main_menu()
+	check(sfx.bridge_state == "idle", "PS5 leaving for the menu stops the grind")
+	game.free()
+	sfx.bridge_stop()
 

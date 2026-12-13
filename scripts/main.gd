@@ -788,6 +788,7 @@ func _start_run(id: String, mode: String) -> void:
 
 
 func _start_run_now(id: String, mode: String) -> void:
+	Sfx.bridge_stop()
 	tad_picker_slot = -1
 	select_back_slot = -1
 	select_flip_age = -1.0
@@ -1834,6 +1835,7 @@ func _arm_boss_twist() -> void:
 	_bridge_time = 0.0
 	_bridge_judged = false
 	_bridge_hold = -1.0
+	Sfx.bridge_stop()
 	_clock_ready = CLOCK_READY_DELAY_S
 	_clock_held = false
 	var clock := run.clock_seconds() > 0.0 and not run.practicing
@@ -2126,22 +2128,28 @@ func _draw_bridge_on() -> bool:
 
 func tick_draw_bridge(before: float, after: float, delta: float) -> void:
 	if not _draw_bridge_on():
+		Sfx.bridge_stop()
 		if _bridge != null:
 			_bridge.visible = false
 		return
 	if _twist_blocked() or _shot_cam_hold:
+		Sfx.bridge_stop()
 		_pose_bridge()
 		return
 	var phase := logic.phase
 	if phase == KickLogic.Phase.FLIGHT or phase == KickLogic.Phase.RESULT:
 		_note_wall(before, after, delta)
 	if phase == KickLogic.Phase.RESULT:
+		Sfx.bridge_stop()
 		if _bridge_hold >= 0.0:
 			_bridge_time = _bridge_hold
 		_pose_bridge()
 		return
 	if phase == KickLogic.Phase.AIMING or phase == KickLogic.Phase.POWER or phase == KickLogic.Phase.ACCURACY or phase == KickLogic.Phase.FLIGHT:
+		var was := _bridge_time
 		_bridge_time += delta
+		if RunLogic.draw_bridge_starts_moving(was, _bridge_time):
+			Sfx.bridge_slide()
 	_pose_bridge()
 
 
@@ -2422,6 +2430,7 @@ func _is_confirm(event: InputEvent) -> bool:
 
 func _open_pause() -> void:
 	paused = true
+	Sfx.bridge_hold(true)
 	pause_index = 0
 	pause_settings = false
 	refresh_view()
@@ -2429,6 +2438,7 @@ func _open_pause() -> void:
 
 func _resume_pause() -> void:
 	paused = false
+	Sfx.bridge_hold(false)
 	help_open = false
 	pause_settings = false
 	refresh_view()
@@ -2472,6 +2482,7 @@ func _continue_mode(mode: String) -> void:
 
 func _continue_now(data: Dictionary) -> void:
 	run.import_resume(data)
+	Sfx.bridge_stop()
 	paused = false
 	selecting = false
 	showing_records = false
@@ -2795,6 +2806,7 @@ func _is_key(event: InputEvent) -> bool:
 
 
 func _return_to_main_menu() -> void:
+	Sfx.bridge_stop()
 	selecting = false
 	showing_records = false
 	paused = false

@@ -16,10 +16,11 @@ const POOL_NAMES := {
 	"air_perfect": ["perfectaccuracykick", "perfectaccuracykick2"],
 	"doink": ["goalpostdoink1"],
 	"wallhit": ["wallhit_b"],
+	"wallslide": ["wallslide_c"],
 	"windgust": ["windgust_b"],
 	"menu": ["menuclick1", "menuclick2", "menuclick3"],
 	"ui": ["menuclick1", "menuclick2", "menuclick3"],
-	"cheer": ["crowdcheer1", "crowdcheer2"],
+	"cheer": ["crowdcheer1", "crowdcheer2", "crowdcheer3", "crowdcheer4"],
 	"groan": ["crowdgroan1", "crowdgroan2"],
 	"ooh": ["crowdooh1"],
 	"clock_count_5": ["clockcount5"],
@@ -60,6 +61,9 @@ var _crowd_logged := {}
 var _mud_logged := false
 var _mud_done := false
 var last_length := 0.0
+const BRIDGE_VOICES := 2
+var bridge_state := "idle"
+var bridge_slides := 0
 
 
 func _ready() -> void:
@@ -78,10 +82,11 @@ func _ensure_players() -> void:
 				_assign_bus(_players[pool])
 		return
 	_air = _make_player("Airborne")
-	for pool in ["footsteps", "ballcontact", "shank", "doink", "wallhit", "windgust", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
+	for pool in ["footsteps", "ballcontact", "shank", "doink", "wallhit", "wallslide", "windgust", "menu", "ui", "cheer", "groan", "ooh", "clock_count_5", "clock_count_4", "clock_count_3", "clock_count_2", "clock_count_1", "clock_buzzer", "mud"]:
 		_players[pool] = _make_player(pool)
 	for pool in ["cheer", "groan", "ooh"]:
 		_assign_crowd(_players[pool])
+	_players["wallslide"].max_polyphony = BRIDGE_VOICES
 	_players["air_bad"] = _air
 	_players["air_good"] = _air
 	_players["air_perfect"] = _air
@@ -244,6 +249,42 @@ func wall() -> String:
 		return ""
 	kick_wall = true
 	return play_pool("wallhit")
+
+
+func bridge_slide() -> String:
+	_ensure_players()
+	var player: AudioStreamPlayer = _players.get("wallslide")
+	if player != null and player.stream_paused:
+		player.stream_paused = false
+	var file := play_pool("wallslide")
+	if file != "":
+		bridge_slides += 1
+		bridge_state = "sliding"
+	return file
+
+
+func bridge_hold(on: bool) -> void:
+	var player: AudioStreamPlayer = _players.get("wallslide")
+	if player == null:
+		return
+	if on:
+		if bridge_state == "sliding":
+			player.stream_paused = true
+			bridge_state = "held"
+	elif bridge_state == "held":
+		player.stream_paused = false
+		bridge_state = "sliding"
+
+
+func bridge_stop() -> void:
+	if bridge_state == "idle":
+		return
+	bridge_state = "idle"
+	var player: AudioStreamPlayer = _players.get("wallslide")
+	if player == null:
+		return
+	player.stream_paused = false
+	player.stop()
 
 
 func gust() -> String:
