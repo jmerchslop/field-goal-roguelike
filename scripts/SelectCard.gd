@@ -17,6 +17,21 @@ const BAND_Y := 93.0 / 134.0
 const BAND_H := 15.0 / 134.0
 const WELL_Y := 109.0 / 134.0
 const WELL_H := 15.0 / 134.0
+const SKIN_ARROW_Y := 0.30
+const SKIN_ARROW_H := 0.13
+const SKIN_ARROW_W := 0.16
+
+
+static func skin_arrow_rects(card: Rect2) -> Dictionary:
+	var left_x := card.position.x + card.size.x * (WIN_X + 0.01)
+	var right_x := card.position.x + card.size.x * (WIN_X + WIN_W - 0.01 - SKIN_ARROW_W)
+	var top := card.position.y + card.size.y * SKIN_ARROW_Y
+	var arrow_w := card.size.x * SKIN_ARROW_W
+	var arrow_h := card.size.y * SKIN_ARROW_H
+	return {
+		"left": Rect2(left_x, top, arrow_w, arrow_h),
+		"right": Rect2(right_x, top, arrow_w, arrow_h),
+	}
 
 
 static func order() -> PackedStringArray:

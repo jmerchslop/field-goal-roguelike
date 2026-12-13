@@ -1364,6 +1364,8 @@ func layout_select_chrome() -> void:
 	kicker_rects = SelectCard.grid_rects()
 	clear_tad_picker()
 	go_rect = Rect2()
+	skin_left_rect = Rect2()
+	skin_right_rect = Rect2()
 	if game == null or game.select_back_slot >= 0:
 		return
 	if game.front == null or game.front.run_mode != "standard":
@@ -1420,7 +1422,11 @@ func _draw_kicker_select() -> void:
 	_draw_kicker_rundown(picked)
 	var footer := "1 TO 8 HIGHLIGHT. SPACE OR CLICK TO PICK."
 	if game.select_back_showing():
-		footer = "GO STARTS THE RUN. ESC FLIPS BACK."
+		var shown := Kickers.id_for_slot(int(game.highlight))
+		if game.skin_owned(shown, int(game.select_skin)):
+			footer = "ARROWS CHANGE THE LOOK. GO STARTS THE RUN. ESC FLIPS BACK."
+		else:
+			footer = "LOCKED LOOKS ARE A PREVIEW. ARROWS CHANGE THE LOOK. ESC FLIPS BACK."
 	elif game.front != null and game.front.run_mode == "standard" and int(game.tad_picker_slot) >= 0 and int(game.select_back_slot) < 0:
 		footer = "BRACKETS CHANGE TAD. SPACE OR CLICK TO FLIP. ESC BACKS OUT."
 	_pg_centered(footer, 700.0, 13, Color(0.95, 0.92, 0.84))
@@ -1455,47 +1461,72 @@ func _pg_centered_in(rect: Rect2, text: String, size: int, color: Color, y_offse
 
 
 var go_rect := Rect2()
+var skin_left_rect := Rect2()
+var skin_right_rect := Rect2()
 
 
 func go_hit(point: Vector2) -> bool:
 	return go_rect.size.x > 1.0 and go_rect.has_point(point)
 
 
+func skin_arrow_at(point: Vector2) -> int:
+	if skin_left_rect.size.x > 1.0 and skin_left_rect.has_point(point):
+		return -1
+	if skin_right_rect.size.x > 1.0 and skin_right_rect.has_point(point):
+		return 1
+	return 0
+
+
 func _draw_skin_card(rect: Rect2, id: String, screen_card: Rect2) -> void:
+	go_rect = Rect2()
+	skin_left_rect = Rect2()
+	skin_right_rect = Rect2()
 	var shadow := rect.position + Vector2(7, 8)
 	_fill_round(Rect2(shadow, rect.size), rect.size.y * (9.0 / 134.0), Color(0.0, 0.0, 0.0, 0.72))
 	_draw_card_plate(rect)
 	var window := _card_slice(rect, SelectCard.WIN_X, SelectCard.WIN_Y, SelectCard.WIN_W, SelectCard.WIN_H)
-	var label := "DEFAULT"
-	var bust_on := true
-	var bust_path := ""
-	if int(game.select_skin) == 1:
-		bust_path = Kickers.color_skin_portrait(id)
-		if game.color_skin_unlocked(id):
-			label = "SKIN"
-		else:
-			label = "LOCKED"
-			bust_on = false
-	elif int(game.select_skin) == 2:
-		bust_path = Kickers.legendary_portrait(id)
-		if game.legendary_unlocked(id):
-			label = "LEGENDARY"
-		else:
-			label = "LOCKED"
-			bust_on = false
-	_draw_card_bust(id, window, bust_on, bust_path)
+	var skin_index: int = int(game.select_skin)
+	var owned: bool = game.skin_owned(id, skin_index)
+	var grey: bool = not owned
+	var bust_path := str(game.skin_portrait(id, skin_index))
+	_draw_card_bust(id, window, owned, bust_path, grey)
 	var frame := _card_frame(Vector2i(int(rect.size.x), int(rect.size.y)))
 	if frame != null:
 		draw_texture_rect(frame, rect, false)
+	var arrows: Dictionary = SelectCard.skin_arrow_rects(rect)
+	var left_local: Rect2 = arrows["left"]
+	var right_local: Rect2 = arrows["right"]
+	_page_arrow(left_local, true, true)
+	_page_arrow(right_local, false, true)
+	var pip_y: float = window.end.y - 10.0
+	var pip_mid: float = window.position.x + window.size.x * 0.5
+	for i in 3:
+		var lit: bool = int(i) == skin_index
+		var pip_x: float = pip_mid + (float(i) - 1.0) * 12.0
+		var dot := Rect2(pip_x - 3.0, pip_y - 3.0, 6.0, 6.0)
+		if lit:
+			draw_rect(dot, Color(0.95, 0.78, 0.28))
+		else:
+			draw_rect(dot, Color(0.08, 0.06, 0.04))
+			draw_rect(dot, Color(0.95, 0.92, 0.84), false, 1.0)
 	var cream := Color(0.95, 0.92, 0.84)
+	var orange := Color(0.95, 0.58, 0.18)
 	var band := _card_slice(rect, 0.1, SelectCard.BAND_Y, 0.8, SelectCard.BAND_H)
-	_pg_block(label, band, maxi(8, int(rect.size.y * 0.045)), cream)
-	var button := _card_slice(rect, 0.14, 0.74, 0.72, 0.14)
-	draw_rect(button, Color(0.95, 0.78, 0.28))
-	_pg_block("GO", button, maxi(10, int(rect.size.y * 0.055)), Color(0.08, 0.06, 0.04))
+	_pg_block(str(game.skin_band_label(id)), band, maxi(8, int(rect.size.y * 0.045)), cream if owned else orange)
+	var button := _card_slice(rect, 0.14, SelectCard.WELL_Y + 0.008, 0.72, SelectCard.WELL_H - 0.016)
+	if owned:
+		draw_rect(button, Color(0.95, 0.78, 0.28))
+		_pg_block("GO", button, maxi(10, int(rect.size.y * 0.055)), Color(0.08, 0.06, 0.04))
+	else:
+		draw_rect(button, Color(0.16, 0.17, 0.19))
+		draw_rect(button, Color(0.36, 0.37, 0.40), false, 2.0)
+		_pg_block(str(game.skin_unlock_hint(skin_index)), button, maxi(8, int(rect.size.y * 0.04)), Color(0.62, 0.64, 0.68))
 	if absf(game.select_flip_progress() - 1.0) < 0.001:
-		var local_go := button.position - rect.position
-		go_rect = Rect2(screen_card.position + local_go, button.size)
+		skin_left_rect = Rect2(screen_card.position + (left_local.position - rect.position), left_local.size)
+		skin_right_rect = Rect2(screen_card.position + (right_local.position - rect.position), right_local.size)
+		if owned:
+			var local_go := button.position - rect.position
+			go_rect = Rect2(screen_card.position + local_go, button.size)
 
 
 func _draw_playing_card(rect: Rect2, id: String, unlocked: bool, picked: bool) -> void:
@@ -1665,7 +1696,7 @@ func _card_frame(size: Vector2i) -> Texture2D:
 	return picture
 
 
-func _draw_card_bust(id: String, window: Rect2, unlocked: bool, path_override: String = "") -> void:
+func _draw_card_bust(id: String, window: Rect2, unlocked: bool, path_override: String = "", grey: bool = false) -> void:
 	var path := path_override if path_override != "" else BroadcastHud.head_path(id)
 	var source := _portrait_texture(path)
 	if source == null:
@@ -1685,11 +1716,21 @@ func _draw_card_bust(id: String, window: Rect2, unlocked: bool, path_override: S
 	var crop_x := int(used.position.x) + int((int(used.size.x) - crop_w) / 2)
 	# Keep the head. Extra height is trimmed off the chest, not the helmet.
 	var crop_y := int(used.position.y)
-	var key := "%s:%d,%d:%s:%s" % [id, dest.x, dest.y, "on" if unlocked else "dim", path]
+	var key := "%s:%d,%d:%s:%s:%s" % [id, dest.x, dest.y, "on" if unlocked else "dim", path, "grey" if grey else "color"]
 	var picture: Texture2D = _card_busts.get(key)
 	if picture == null:
 		var crop := image.get_region(Rect2i(crop_x, crop_y, crop_w, crop_h))
 		crop.resize(dest.x, dest.y, Image.INTERPOLATE_NEAREST)
+		if grey:
+			if crop.get_format() != Image.FORMAT_RGBA8:
+				crop.convert(Image.FORMAT_RGBA8)
+			var crop_height: int = crop.get_height()
+			var crop_width: int = crop.get_width()
+			for gy in crop_height:
+				for gx in crop_width:
+					var sample: Color = crop.get_pixel(gx, gy)
+					var lum: float = 0.299 * sample.r + 0.587 * sample.g + 0.114 * sample.b
+					crop.set_pixel(gx, gy, Color(lum, lum, lum, sample.a))
 		picture = ImageTexture.create_from_image(crop)
 		_card_busts[key] = picture
 	draw_texture_rect(picture, Rect2(window.position, Vector2(dest)), false)
@@ -2139,23 +2180,126 @@ func _offer_text(at: Vector2, text: String, size: int, color: Color) -> void:
 	_text(at, text, size, color)
 
 
-func _center_offer(text: String, center_y: float, size: int, color: Color) -> void:
-	var font := ThemeDB.fallback_font
-	if font == null:
-		return
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	_offer_text(Vector2(640.0 - width * 0.5, _offer_baseline(center_y, size)), text, size, color)
+const FOOTER_PX := 14
+const FOOTER_CHIP_PAD := 6.0
+const FOOTER_GAP := 36.0
+const FOOTER_INK := Color(0.95, 0.92, 0.84)
+const FOOTER_KEY_INK := Color(0.08, 0.06, 0.04)
+
+
+static func footer_word(text: String) -> String:
+	var upper := text.to_upper()
+	var kept := ""
+	for i in upper.length():
+		var ch := upper.substr(i, 1)
+		if BitmapFonts.ui_allows(ch):
+			kept += ch
+	return kept
+
+
+static func offer_footer_parts(run: RunLogic) -> Array:
+	if run.forced_offer_live:
+		return [{"key": "", "label": "PICK ONE. THIS ONE CAN NOT BE SKIPPED."}]
+	var reroll_label := "REROLL  %d LEFT" % int(run.rerolls_left)
+	if run.free_reroll_ready():
+		reroll_label = "REROLL  %d FREE" % int(run.second_look_bank)
+	return [
+		{"key": footer_word(Settings.key_label("offer_reroll")), "label": reroll_label},
+		{"key": footer_word(Settings.key_label("skip")), "label": "SKIP  TAKES NOTHING"},
+	]
+
+
+static func offer_footer_rect(count: int) -> Rect2:
+	var panel := pick_panel_rect(count)
+	return Rect2(panel.position.x + 24.0, 550.0, panel.size.x - 48.0, 30.0)
+
+
+static func shop_footer_rect() -> Rect2:
+	return Rect2(0, 686, 1280, 34)
+
+
+static func shop_footer_parts() -> Array:
+	var buy_key := "%s %s %s" % [
+		footer_word(Settings.key_label("choose_1")),
+		footer_word(Settings.key_label("choose_2")),
+		footer_word(Settings.key_label("choose_3")),
+	]
+	var sell_key := "%s %s" % [
+		footer_word(Settings.key_label("belt_z")),
+		footer_word(Settings.key_label("belt_x")),
+	]
+	return [
+		{"key": buy_key, "label": "BUY"},
+		{"key": footer_word(Settings.key_label("buy_b12")), "label": "B12"},
+		{"key": sell_key, "label": "SELL"},
+		{"key": footer_word(Settings.key_label("shop_reroll")), "label": "REROLL"},
+		{"key": footer_word(Settings.key_label("confirm")), "label": "LEAVE"},
+	]
+
+
+static func footer_chip_layout(parts: Array, bar: Rect2, px: int) -> Array:
+	var measured: Array = []
+	var total := 0.0
+	for i in parts.size():
+		var part: Dictionary = parts[i]
+		var key := str(part.get("key", ""))
+		var label := str(part.get("label", ""))
+		var chip_w := 0.0
+		if key != "":
+			chip_w = float(BitmapFonts.measure_px("ui", key, px)) + FOOTER_CHIP_PAD * 2.0
+		var label_w := float(BitmapFonts.measure_px("ui", label, px))
+		var piece := label_w
+		if key != "":
+			piece += chip_w + 8.0
+		measured.append({"key": key, "label": label, "chip_w": chip_w, "piece": piece})
+		total += piece
+		if i < parts.size() - 1:
+			total += FOOTER_GAP
+	var x := bar.position.x + (bar.size.x - total) * 0.5
+	var chip_h := float(px) + 8.0
+	var chip_y := bar.position.y + (bar.size.y - chip_h) * 0.5
+	var laid: Array = []
+	for i in measured.size():
+		var sized: Dictionary = measured[i]
+		var key := str(sized["key"])
+		var chip_w: float = float(sized["chip_w"])
+		var chip := Rect2(x, chip_y, chip_w, chip_h)
+		var label_x := x
+		if key != "":
+			label_x = x + chip_w + 8.0
+		var label_at := Vector2(label_x, chip_y + 4.0)
+		var right := label_x + float(BitmapFonts.measure_px("ui", str(sized["label"]), px))
+		laid.append({
+			"chip": chip,
+			"key": key,
+			"label": str(sized["label"]),
+			"label_at": label_at,
+			"right": right,
+		})
+		x = right
+		if i < measured.size() - 1:
+			x += FOOTER_GAP
+	return laid
+
+
+func _draw_footer_bar(bar: Rect2, parts: Array) -> void:
+	draw_rect(bar, Color(0.03, 0.035, 0.045, 0.9))
+	draw_rect(bar, Color(0.42, 0.40, 0.42, 0.9), false, 2.0)
+	var laid: Array = footer_chip_layout(parts, bar, FOOTER_PX)
+	for item in laid:
+		var row: Dictionary = item
+		var key := str(row["key"])
+		var chip: Rect2 = row["chip"]
+		if key != "":
+			draw_rect(chip, FOOTER_INK)
+			var key_w := BitmapFonts.measure_px("ui", key, FOOTER_PX)
+			var key_at := Vector2(chip.position.x + (chip.size.x - float(key_w)) * 0.5, chip.position.y + 4.0)
+			_pg(key, key_at, FOOTER_PX, FOOTER_KEY_INK)
+		_pg(str(row["label"]), row["label_at"], FOOTER_PX, FOOTER_INK)
 
 
 func _draw_offer_footer(run: RunLogic) -> void:
-	if run.forced_offer_live:
-		_center_offer("Pick one. This one can't be skipped.", 556.0, 18, Color("e6e2da"))
-		return
-	if run.free_reroll_ready():
-		_center_offer("Free rerolls %d. %s rerolls. %s skips." % [run.second_look_bank, Settings.key_sentence("offer_reroll"), Settings.key_sentence("skip")], 556.0, 14, Color("e6e2da"))
-	else:
-		_center_offer("Rerolls left: %d. %s rerolls. %s skips." % [run.rerolls_left, Settings.key_sentence("offer_reroll"), Settings.key_sentence("skip")], 556.0, 14, Color("e6e2da"))
-	_center_offer("Skip takes nothing.", 578.0, 12, Color("aaa6a0"))
+	_draw_footer_bar(offer_footer_rect(run.offer.size()), offer_footer_parts(run))
 
 
 func _draw_offer_name(banner: Rect2, title: String, color: Color) -> void:
@@ -3102,10 +3246,84 @@ static func high_score_row_texts(mode: String, index: int, row: Dictionary) -> D
 	}
 
 
+const PAGE_ARROW_SIZE := Vector2(30, 26)
+const RECORDS_TROPHY_BASELINE := 480.0
+const RECORDS_BOARD_BASELINE := 78.0
+
+
 static func high_score_page_line() -> String:
 	var total := records_page_count()
-	var turn := "%s and %s turn pages" % [Settings.key_sentence("menu_left"), Settings.key_sentence("menu_right")]
-	return "Page %d of %d    %s" % [total, total, turn]
+	return "Page %d of %d" % [total, total]
+
+
+static func records_back_line() -> String:
+	return "Esc: back    %s and %s or the arrows turn pages" % [Settings.key_sentence("menu_left"), Settings.key_sentence("menu_right")]
+
+
+static func page_arrow_layout(page: int, pages: int, baseline: float, right: float = 1228.0) -> Dictionary:
+	var text := "Page %d of %d" % [page + 1, pages]
+	var font := ThemeDB.fallback_font
+	var text_w := 120.0
+	if font != null:
+		text_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var next := Rect2(right - PAGE_ARROW_SIZE.x, baseline - 19.0, PAGE_ARROW_SIZE.x, PAGE_ARROW_SIZE.y)
+	var text_x := next.position.x - 10.0 - text_w
+	var prev := Rect2(text_x - 10.0 - PAGE_ARROW_SIZE.x, baseline - 19.0, PAGE_ARROW_SIZE.x, PAGE_ARROW_SIZE.y)
+	return {
+		"text": text,
+		"text_x": text_x,
+		"baseline": baseline,
+		"prev": prev,
+		"next": next,
+		"has_prev": page > 0,
+		"has_next": page < pages - 1,
+	}
+
+
+static func records_arrow_layout(page: int) -> Dictionary:
+	var pages := records_page_count()
+	var baseline := RECORDS_BOARD_BASELINE if page == high_score_page() else RECORDS_TROPHY_BASELINE
+	return page_arrow_layout(page, pages, baseline)
+
+
+func records_arrow_at(point: Vector2) -> int:
+	if game == null:
+		return 0
+	var layout: Dictionary = records_arrow_layout(int(game.records_page))
+	var prev: Rect2 = layout["prev"]
+	var next: Rect2 = layout["next"]
+	if prev.has_point(point):
+		return -1
+	if next.has_point(point):
+		return 1
+	return 0
+
+
+func _page_arrow(rect: Rect2, point_left: bool, live: bool) -> void:
+	draw_rect(rect, Color(0.05, 0.06, 0.08, 0.94))
+	var border := Color(0.95, 0.78, 0.28) if live else Color(0.32, 0.33, 0.36)
+	var ink := Color(0.95, 0.92, 0.84) if live else Color(0.36, 0.37, 0.40)
+	draw_rect(rect, border, false, 2.0)
+	var mid_y := rect.position.y + rect.size.y * 0.5
+	var inset := 8.0
+	var points := PackedVector2Array()
+	if point_left:
+		points.append(Vector2(rect.position.x + inset, mid_y))
+		points.append(Vector2(rect.end.x - inset, rect.position.y + inset))
+		points.append(Vector2(rect.end.x - inset, rect.end.y - inset))
+	else:
+		points.append(Vector2(rect.end.x - inset, mid_y))
+		points.append(Vector2(rect.position.x + inset, rect.position.y + inset))
+		points.append(Vector2(rect.position.x + inset, rect.end.y - inset))
+	draw_colored_polygon(points, ink)
+
+
+func _draw_page_arrows(layout: Dictionary) -> void:
+	var prev: Rect2 = layout["prev"]
+	var next: Rect2 = layout["next"]
+	_page_arrow(prev, true, bool(layout["has_prev"]))
+	_text(Vector2(float(layout["text_x"]), float(layout["baseline"])), str(layout["text"]), 16, KickConstants.COLOR_TEXT)
+	_page_arrow(next, false, bool(layout["has_next"]))
 
 
 static func trophy_locked_label() -> String:
@@ -3116,19 +3334,16 @@ static func trophy_header_layout(earned: int, page: int, pages: int) -> Dictiona
 	var font := ThemeDB.fallback_font
 	var title := "Trophies"
 	var count_text := "%d of %d earned" % [earned, SaveData.TROPHY_IDS.size()]
-	var turn := "%s and %s turn pages" % [Settings.key_sentence("menu_left"), Settings.key_sentence("menu_right")]
-	var page_text := "Page %d of %d    %s" % [page + 1, pages, turn]
+	var arrows: Dictionary = page_arrow_layout(page, pages, RECORDS_TROPHY_BASELINE)
+	var page_text := str(arrows["text"])
 	var title_w := 120.0
 	var count_w := 160.0
-	var page_w := 420.0
 	if font != null:
 		title_w = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		count_w = font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		page_w = font.get_string_size(page_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 	var title_x := 48.0
 	var earned_x := title_x + title_w + 24.0
-	var page_right := 1228.0
-	var page_x := page_right - page_w
+	var prev: Rect2 = arrows["prev"]
 	return {
 		"title": title,
 		"count": count_text,
@@ -3136,8 +3351,8 @@ static func trophy_header_layout(earned: int, page: int, pages: int) -> Dictiona
 		"title_x": title_x,
 		"earned_x": earned_x,
 		"earned_right": earned_x + count_w,
-		"page_x": page_x,
-		"page_right": page_right,
+		"page_x": prev.position.x,
+		"page_right": 1228.0,
 	}
 
 
@@ -3204,13 +3419,8 @@ func _draw_save_note() -> void:
 func _draw_high_scores() -> void:
 	draw_rect(Rect2(0, 0, KickConstants.WINDOW_WIDTH, KickConstants.WINDOW_HEIGHT), Color(0.04, 0.07, 0.1, 0.96))
 	_text(Vector2(48, 42), "High Scores", 32, KickConstants.COLOR_ATTEMPT)
-	_text(Vector2(48, 78), "Esc: back", 16, KickConstants.COLOR_TEXT)
-	var page_line := high_score_page_line()
-	var font := ThemeDB.fallback_font
-	var page_w := 296.0
-	if font != null:
-		page_w = font.get_string_size(page_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_text(Vector2(1228.0 - page_w, 78), page_line, 16, KickConstants.COLOR_TEXT)
+	_text(Vector2(48, 78), records_back_line(), 16, KickConstants.COLOR_TEXT)
+	_draw_page_arrows(records_arrow_layout(high_score_page()))
 	trophy_tile_rects = []
 	high_score_row_rects = []
 	var gold := Color("F4CE6E")
@@ -3282,7 +3492,7 @@ func _draw_records() -> void:
 		return
 	draw_rect(Rect2(0, 0, KickConstants.WINDOW_WIDTH, KickConstants.WINDOW_HEIGHT), Color(0.04, 0.07, 0.1, 0.96))
 	_text(Vector2(48, 42), "Trophy Room", 32, KickConstants.COLOR_ATTEMPT)
-	_text(Vector2(48, 78), "Esc: back", 16, KickConstants.COLOR_TEXT)
+	_text(Vector2(48, 78), records_back_line(), 16, KickConstants.COLOR_TEXT)
 	var y := 120.0
 	_text(Vector2(48, y), "Lifetime", 22, KickConstants.COLOR_TEXT)
 	y += 28.0
@@ -3326,7 +3536,7 @@ func _draw_records() -> void:
 	var header: Dictionary = trophy_header_layout(earned_count, page, records_page_count())
 	_text(Vector2(float(header["title_x"]), 480), str(header["title"]), 22, KickConstants.COLOR_TEXT)
 	_text(Vector2(float(header["earned_x"]), 480), str(header["count"]), 16, KickConstants.COLOR_TEXT)
-	_text(Vector2(float(header["page_x"]), 480), str(header["page"]), 16, KickConstants.COLOR_TEXT)
+	_draw_page_arrows(records_arrow_layout(page))
 	trophy_tile_rects = []
 	var slot := 0
 	for id in trophy_page_ids(page):
@@ -3506,7 +3716,7 @@ func _draw_shop(run: RunLogic) -> void:
 			_text(plate.position + Vector2(8, 16), "%d  $%d  %s" % [i + 1, run.item_price(id), Vitamins.piece_name(id)], 12, price_color)
 			_draw_wrapped(run.vitamin_line(id), Rect2(plate.position + Vector2(8, 30), Vector2(plate.size.x - 16, 40)), 10)
 			if shelf_blocked:
-				_text(Vector2(plate.position.x + 8, plate.position.y + plate.size.y + 4), "Sudden Death", 16, Color(0.8, 0.8, 0.8))
+				_text(Vector2(frame.position.x + 8, frame.end.y - 10), "Sudden Death", 16, Color(0.8, 0.8, 0.8))
 	var b12 := shop_b12_rect()
 	var grey := run.b12_grey()
 	draw_rect(b12, Color(0.08, 0.08, 0.08, 0.9) if grey else Color(0.16, 0.12, 0.05, 0.92))
@@ -3524,11 +3734,7 @@ func _draw_shop(run: RunLogic) -> void:
 	_text(Vector2(reroll_at.position.x, reroll_at.position.y + reroll_at.size.y), "Reroll (%s): $%d" % [Settings.key_sentence("shop_reroll"), run.shop_reroll_cost()], 16, reroll_color)
 	if run.shop_note != "":
 		_text(Vector2(36, 92), run.shop_note, 18, Color(1.0, 0.45, 0.35))
-	_text_centered("%s/%s/%s buy  %s B12  %s/%s sell  %s reroll  %s leave" % [
-		Settings.key_sentence("choose_1"), Settings.key_sentence("choose_2"), Settings.key_sentence("choose_3"),
-		Settings.key_sentence("buy_b12"), Settings.key_sentence("belt_z"), Settings.key_sentence("belt_x"),
-		Settings.key_sentence("shop_reroll"), Settings.key_sentence("confirm"),
-	], 704.0, 18, KickConstants.COLOR_TEXT)
+	_draw_footer_bar(shop_footer_rect(), shop_footer_parts())
 
 
 var _menu_textures := {}

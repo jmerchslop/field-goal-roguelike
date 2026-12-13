@@ -471,17 +471,13 @@ static func effect_line(id: String, rank: int) -> String:
 		SCOUT_LID:
 			var scout := _scout_rerolls(rank)
 			var swings := scout_practice_count(rank)
-			if rank <= 1:
-				return "+1 reroll"
-			if rank <= 3:
-				return "+%d rerolls" % scout
-			if rank == 4:
-				return "+3 rerolls, and one Practice Swing each half"
-			if rank == 5:
-				return "+4 rerolls, and one Practice Swing each half"
-			if rank == 6:
-				return "+5 rerolls, and two Practice Swings each half"
-			return "+%d rerolls, and %s Practice Swings each half" % [scout, _swing_word(swings)]
+			if swings <= 0:
+				if scout == 1:
+					return "+1 offer reroll per run"
+				return "+%d offer rerolls per run" % scout
+			if swings == 1:
+				return "+%d offer rerolls per run, and one Practice Swing each half" % scout
+			return "+%d offer rerolls per run, and %s Practice Swings each half" % [scout, _swing_word(swings)]
 		DOINK_CAP:
 			var charges := doink_charges(rank)
 			var line := ""

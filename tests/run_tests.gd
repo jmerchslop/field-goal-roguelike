@@ -182,6 +182,7 @@ func _finish_live() -> void:
 	_check_pt35c()
 	_check_pt35d()
 	_check_ps1a()
+	_check_ps2()
 	_release_sfx()
 	await create_timer(0.6).timeout
 	_release_sfx()
@@ -1645,7 +1646,7 @@ func _check_ui_copy() -> void:
 	check(hud.find("\"TROPHY ROOM\"") < 0 and hud.find("\"VITAMIN SHOP\"") < 0 and hud.find("\"TROPHY: ") < 0, "trophy and shop chrome is title case")
 	check(hud.find("Nothing left to pick —") < 0 and hud.find("Space accepts the miss") < 0 and hud.find("Reroll: %d left") < 0, "the old offer and mulligan lines are gone")
 	check(Loadout.effect_line(Loadout.PINPOINT, 1) == "Perfect +2, Good +3", "Pinpoint I says Perfect and Good")
-	check(Loadout.effect_line(Loadout.SCOUT_LID, 1) == "+1 reroll" and Loadout.effect_line(Loadout.SCOUT_LID, 2) == "+2 rerolls", "Scout Lid 1 is singular and 2 is plural")
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 1) == "+1 offer reroll per run" and Loadout.effect_line(Loadout.SCOUT_LID, 2) == "+2 offer rerolls per run", "Scout Lid 1 is singular and 2 is plural")
 	check(Loadout.effect_line(Loadout.REPLAY_GLOVES, 1) == "1 practice swing each half" and Loadout.effect_line(Loadout.REPLAY_GLOVES, 2) == "2 practice swings each half", "Replay Gloves says each half")
 	check(Loadout.effect_line(Loadout.DOINK_CAP, 1) == "1 doink becomes Good each half", "Doink Cap I says a doink becomes Good")
 	check(Loadout.effect_line(Loadout.IRON_GRIP, 1) == "OVERPOWER band +10% wide.", "Iron Grip I widens the OVERPOWER band")
@@ -2706,6 +2707,14 @@ func _key_event(code: Key) -> InputEventKey:
 	event.keycode = code
 	event.pressed = true
 	event.echo = false
+	return event
+
+
+func _mouse_click(at: Vector2) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = at
 	return event
 
 
@@ -4774,7 +4783,7 @@ func _check_pk1() -> void:
 	look.second_look_bank = 1
 	check(look.free_reroll_ready(), "the offer shows a banked free reroll")
 	var hud_source := FileAccess.get_file_as_string("res://scripts/hud.gd")
-	check(hud_source.find("_center_offer(\"Free rerolls %d") >= 0 and hud_source.find("free_reroll_ready") >= 0, "the offer uses a default-font Free rerolls count")
+	check(hud_source.find("REROLL  %d FREE") >= 0 and hud_source.find("free_reroll_ready") >= 0, "the offer uses a default-font Free rerolls count")
 	look.streak = 7
 	var saved := look.export_resume()
 	var resumed := RunLogic.new()
@@ -5629,7 +5638,7 @@ func _check_honest_cards_and_bench() -> void:
 	check(Loadout.effect_line(Loadout.WIND_VISOR, 6).find("70%") >= 0 and Loadout.effect_line(Loadout.WIND_VISOR, 12).find("full flight") >= 0, "Wind Visor VI is 70% and XII is the full path")
 	check(Loadout.effect_line(Loadout.ICE_CAGE, 6) == "Immune to Iced. The OVERPOWER band shrink is halved. Both needles ×0.90. Perfect +2, good +4.", "Ice Cage VI lists the full package")
 	check(Loadout.effect_line(Loadout.ICE_CAGE, 12) == "Immune to Iced. The OVERPOWER band shrink is halved. Both needles ×0.90. Perfect +5, good +10.", "Ice Cage XII lists the grown bands")
-	check(Loadout.effect_line(Loadout.SCOUT_LID, 7) == "+6 rerolls, and two Practice Swings each half", "Scout Lid VII says +6 rerolls and two swings")
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 7) == "+6 offer rerolls per run, and two Practice Swings each half", "Scout Lid VII says +6 rerolls and two swings")
 	check(Loadout.effect_line(Loadout.DOINK_CAP, 7) == "7 doinks become Good each half, unused carry (max 7). +2 luck", "Doink Cap VII carries 7 and adds luck")
 	check(Loadout.effect_line(Loadout.DOINK_CAP, 12) == "12 doinks become Good each half, unused carry (max 12). +4 luck", "Doink Cap XII carries 12 and adds luck")
 	check(Loadout.effect_line(Loadout.REPLAY_GLOVES, 7) == "7 practice swings, unused carry (max 7)", "Replay Gloves VII carries 7")
@@ -6200,7 +6209,7 @@ func _check_soft_caps() -> void:
 	check(not iron_low.stats.red_tip_off and not iron_high.stats.red_tip_off and near(iron_low.stats.tip_lock_yards, 11.0) and near(iron_high.stats.tip_lock_yards, 23.0), "Iron Grip XII pays +11 and XXIV pays +23")
 	check(Loadout.effect_line(Loadout.WIND_VISOR, 24).find("full flight") >= 0, "Wind Visor XXIV still describes the full path")
 	check(Loadout.effect_line(Loadout.ANCHOR, 24) == "Power needle ×0.40 and +24 yd", "Anchor XXIV shows the floor factor and +24 yd")
-	check(Loadout.effect_line(Loadout.SCOUT_LID, 24).begins_with("+17 rerolls"), "Scout Lid XXIV reads 17 rerolls, got %s" % Loadout.effect_line(Loadout.SCOUT_LID, 24))
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 24).begins_with("+17 offer rerolls"), "Scout Lid XXIV reads 17 rerolls, got %s" % Loadout.effect_line(Loadout.SCOUT_LID, 24))
 	check(Loadout.effect_line(Loadout.SHANKY, 1).find("+1.0 Mult") >= 0, "Shanky Cleats shows +1.0 Mult")
 	check(Loadout.effect_line(Loadout.STONE, 1).find("+10 yd") >= 0, "Stone Toe shows +10 yd")
 	var strong := _pace_range(Kickers.COLE, 24, true)
@@ -6721,7 +6730,7 @@ func _check_legendary_look() -> void:
 	game._select_input(_key_event(KEY_BRACKETRIGHT))
 	check(game.select_skin == 2 and game.skin_band_label(Kickers.WALK_ON) == "LOCKED" and records.tad_selected(Kickers.WALK_ON) == tad_now, "the flipped card steps to a locked legendary look without changing TAD")
 	game.press_select_go()
-	check(not game.run_legendary and not game.run_color_skin and game._kicker_art_path().find("/skins/") < 0, "GO on a locked legendary look starts in the default idle")
+	check(game.selecting and game.select_back_showing() and not game.run_legendary and not game.run_color_skin, "GO on a locked legendary look does not start the run")
 	records.kickers[Kickers.WALK_ON]["legendary_unlocked"] = true
 	game.open_select()
 	game.front.run_mode = "endless"
@@ -6954,7 +6963,7 @@ func _check_skin_unlock() -> void:
 	game._select_input(_key_event(KEY_BRACKETRIGHT))
 	check(game.select_skin == 1 and game.skin_band_label(Kickers.WALK_ON) == "LOCKED" and records.tad_selected(Kickers.WALK_ON) == picked, "brackets on the flipped card show the locked color skin and do not change TAD")
 	game.press_select_go()
-	check(not game.run_color_skin and game._kicker_art_path().find("/skins/") < 0, "GO on a locked look starts in the default idle")
+	check(game.selecting and game.select_back_showing() and not game.run_color_skin, "GO on a locked look does not start the run")
 	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 2
 	records.kickers[Kickers.WALK_ON]["tad_selected"] = 1
 	game.front.run_mode = "standard"
@@ -10337,7 +10346,7 @@ func _check_pace3() -> void:
 	resumed.import_resume(saved.export_resume())
 	check(resumed.forced_offer_live and resumed.forced_curse_done and _pace3_ids(resumed.offer) == saved_ids and not resumed.forced_curse_due(), "PACE3 a reload keeps the same forced cards")
 	var hud := FileAccess.get_file_as_string("res://scripts/hud.gd")
-	var body := "Pick one. This one can't be skipped."
+	var body := "PICK ONE. THIS ONE CAN NOT BE SKIPPED."
 	check(hud.find("FORCED CURSE") >= 0 and BitmapFonts.ui_allows("FORCED CURSE"), "PACE3 the title is Pixel Gothic")
 	check(hud.find(body) >= 0 and body.find("!") < 0, "PACE3 the body has no exclamation point")
 	var packed: PackedScene = load("res://scenes/main.tscn")
@@ -18456,6 +18465,16 @@ func _check_endless_night_sky() -> void:
 	game.free()
 
 
+func _ps1a_game():
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	var game = packed.instantiate()
+	get_root().add_child(game)
+	game._taking_pictures = true
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game.confirm_kicker()
+	return game
+
+
 func _check_ps1a() -> void:
 	var beds = get_root().get_node("Beds")
 	var rain_plan: Dictionary = beds.weather_plan(RunLogic.RAIN)
@@ -18468,12 +18487,7 @@ func _check_ps1a() -> void:
 	var sync_at := rules.find("func _sync_rung_choice")
 	var sync_body := rules.substr(sync_at, rules.find("\nfunc ", sync_at + 8) - sync_at)
 	check(sync_body.find("if not awaiting_rung:") >= 0, "PS1A the rung highlight resets only when the choice opens")
-	var packed: PackedScene = load("res://scenes/main.tscn")
-	var game = packed.instantiate()
-	get_root().add_child(game)
-	game._taking_pictures = true
-	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
-	game.confirm_kicker()
+	var game = _ps1a_game()
 	game.run.special_kicks[game.run.kick_number] = SpecialKicks.LONG_OR_SAFE
 	game.run.rungs.erase(game.run.kick_number)
 	game.run.awaiting_rung = false
@@ -18556,5 +18570,189 @@ func _check_ps1a() -> void:
 			if body.find(phrase) >= 0:
 				clean = false
 	check(clean and rules.find("var ring_factor") >= 0 and FileAccess.get_file_as_string("res://scripts/KickConstants.gd").find("RING_FACTOR_CAP") >= 0, "PS1A player copy says zone and the ring factor names stay")
+	game.free()
+
+
+func _check_ps2() -> void:
+	var hud_script = load("res://scripts/hud.gd")
+	var hud_text := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	var settings = get_root().get_node("Settings")
+	var offer_run := RunLogic.new()
+	offer_run.start_with_kicker(Kickers.WALK_ON)
+	var panel: Rect2 = hud_script.pick_panel_rect(3)
+	var bar: Rect2 = hud_script.offer_footer_rect(3)
+	var card_bottom := 0.0
+	for card in hud_script.pick_row_rects(3):
+		var offer_card: Rect2 = card
+		card_bottom = maxf(card_bottom, offer_card.end.y)
+	check(panel.encloses(bar) and bar.position.y >= card_bottom and bar.position.y == 550.0 and bar.size.y == 30.0, "PS2 the offer bar sits inside the panel and under the cards")
+	var parts: Array = hud_script.offer_footer_parts(offer_run)
+	check(parts.size() == 2 and str(parts[0]["label"]).begins_with("REROLL") and str(parts[1]["label"]) == "SKIP  TAKES NOTHING", "PS2 the offer parts are REROLL and SKIP TAKES NOTHING")
+	check(str(parts[0]["key"]) == hud_script.footer_word(str(settings.key_label("offer_reroll"))), "PS2 the reroll chip shows the bound key")
+	var laid: Array = hud_script.footer_chip_layout(parts, bar, int(hud_script.FOOTER_PX))
+	var chips_fit := true
+	var previous_right := bar.position.x
+	for item in laid:
+		var row: Dictionary = item
+		var chip: Rect2 = row["chip"]
+		if not BitmapFonts.ui_allows(str(row["key"])) or not BitmapFonts.ui_allows(str(row["label"])):
+			chips_fit = false
+		if str(row["key"]) != "" and not bar.encloses(chip):
+			chips_fit = false
+		if float(row["label_at"].x) < bar.position.x or float(row["right"]) > bar.end.x + 0.01:
+			chips_fit = false
+		if float(chip.position.x) + 0.01 < previous_right:
+			chips_fit = false
+		previous_right = float(row["right"])
+	check(chips_fit, "PS2 offer chips stay inside the bar without overlapping and pass Pixel Gothic")
+	offer_run.forced_offer_live = true
+	var forced: Array = hud_script.offer_footer_parts(offer_run)
+	check(forced.size() == 1 and str(forced[0]["label"]) == "PICK ONE. THIS ONE CAN NOT BE SKIPPED." and str(forced[0]["key"]) == "", "PS2 the forced part says CAN NOT BE SKIPPED")
+	var shop_bar: Rect2 = hud_script.shop_footer_rect()
+	var below_plates := shop_bar.position.y >= 678.0 and shop_bar.end.y <= 720.0
+	for frame in hud_script.shop_shelf_frames():
+		var plate: Rect2 = hud_script.shop_price_plate(frame)
+		if shop_bar.position.y < plate.end.y:
+			below_plates = false
+	var shop_parts: Array = hud_script.shop_footer_parts()
+	check(below_plates, "PS2 the shop bar sits inside 678 to 720 and below every price plate")
+	check(shop_parts.size() == 5 and str(shop_parts[0]["label"]) == "BUY" and str(shop_parts[4]["label"]) == "LEAVE", "PS2 the shop bar has 5 parts, BUY first and LEAVE last")
+	var shop_font := true
+	for item in shop_parts:
+		var shop_row: Dictionary = item
+		if not BitmapFonts.ui_allows(str(shop_row["key"])) or not BitmapFonts.ui_allows(str(shop_row["label"])):
+			shop_font = false
+	check(shop_font, "PS2 the shop chips are Pixel Gothic")
+	check(hud_text.find("Skip takes nothing") < 0 and hud_text.find("Rerolls left:") < 0 and hud_text.find("buy  %s B12") < 0 and hud_text.find("Free rerolls") < 0, "PS2 the old footer strings are gone from hud.gd")
+	var page_count: int = int(hud_script.records_page_count())
+	for page in page_count:
+		var layout: Dictionary = hud_script.records_arrow_layout(page)
+		var prev: Rect2 = layout["prev"]
+		var next: Rect2 = layout["next"]
+		var text_x: float = float(layout["text_x"])
+		var baseline: float = float(layout["baseline"])
+		var want_base: float = float(hud_script.RECORDS_BOARD_BASELINE) if page == int(hud_script.high_score_page()) else float(hud_script.RECORDS_TROPHY_BASELINE)
+		var flanked: bool = prev.end.x <= text_x and next.position.x > text_x and next.end.x <= 1228.0 and prev.end.x <= 1228.0
+		check(bool(layout["has_prev"]) == (page > 0) and bool(layout["has_next"]) == (page < page_count - 1) and flanked and str(layout["text"]) == "Page %d of %d" % [page + 1, page_count] and is_equal_approx(baseline, want_base), "PS2 records page %d arrows flank Page N of M" % [page + 1])
+	var header: Dictionary = hud_script.trophy_header_layout(0, 0, page_count)
+	check(float(header["page_x"]) > float(header["earned_right"]) and float(header["page_right"]) == 1228.0, "PS2 the trophy page_x stays clear of the earned count")
+	check(str(hud_script.records_back_line()).find("arrows") >= 0 and str(hud_script.records_back_line()).find("Left") >= 0, "PS2 the back line mentions the arrows")
+	var records = get_root().get_node("SaveData")
+	var old_path := str(records.file_path)
+	var kept_kickers: Dictionary = records.kickers.duplicate(true)
+	records.file_path = "user://ps2_live.cfg"
+	var game = _ps1a_game()
+	game._taking_pictures = false
+	game.showing_records = true
+	game.records_page = 0
+	var first: Dictionary = game._hud.records_arrow_layout(0)
+	game._unhandled_input(_mouse_click((first["next"] as Rect2).get_center()))
+	check(game.records_page == 1, "PS2 clicking > goes from page 0 to 1")
+	var second: Dictionary = game._hud.records_arrow_layout(1)
+	game._unhandled_input(_mouse_click((second["prev"] as Rect2).get_center()))
+	check(game.records_page == 0, "PS2 clicking < goes from page 1 to 0")
+	var dim_prev: Dictionary = game._hud.records_arrow_layout(0)
+	game._unhandled_input(_mouse_click((dim_prev["prev"] as Rect2).get_center()))
+	check(game.records_page == 0, "PS2 a dim < on page 1 does not move")
+	var last_page: int = page_count - 1
+	game.records_page = last_page
+	var last_layout: Dictionary = game._hud.records_arrow_layout(last_page)
+	game._unhandled_input(_mouse_click((last_layout["next"] as Rect2).get_center()))
+	check(game.records_page == last_page, "PS2 a dim > on the last page does not move")
+	var board: Dictionary = game._hud.records_arrow_layout(int(game._hud.high_score_page()))
+	game.records_page = int(game._hud.high_score_page())
+	game._unhandled_input(_mouse_click((board["prev"] as Rect2).get_center()))
+	check(game.records_page == int(game._hud.high_score_page()) - 1, "PS2 < on High Scores goes back to the trophies")
+	game.records_page = 0
+	game._unhandled_input(_key_event(KEY_RIGHT))
+	check(game.records_page == 1, "PS2 Right still turns the records page")
+	game._unhandled_input(_key_event(KEY_LEFT))
+	check(game.records_page == 0, "PS2 Left still turns the records page")
+	game._unhandled_input(_mouse_click(Vector2(20, 400)))
+	check(game.records_page == 0, "PS2 a click away from the arrows does not turn the page")
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 0
+	records.kickers[Kickers.WALK_ON]["tad_selected"] = 0
+	records.kickers[Kickers.WALK_ON]["legendary_unlocked"] = false
+	game.front.run_mode = "standard"
+	game.open_select()
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	var walker := Kickers.WALK_ON
+	check(game.select_back_showing() and game.select_skin == 0 and game.skin_owned(walker, 0) and game.skin_band_label(walker) == "DEFAULT", "PS2 the flipped Walk-On opens on owned DEFAULT")
+	game._hud.layout_select_chrome()
+	var face: Rect2 = game._hud.kicker_rects[int(game.highlight)]
+	var portrait := Rect2(face.position + Vector2(face.size.x * SelectCard.WIN_X, face.size.y * SelectCard.WIN_Y), Vector2(face.size.x * SelectCard.WIN_W, face.size.y * SelectCard.WIN_H))
+	var skin_arrows: Dictionary = SelectCard.skin_arrow_rects(face)
+	var skin_left: Rect2 = skin_arrows["left"]
+	var skin_right: Rect2 = skin_arrows["right"]
+	check(portrait.encloses(skin_left) and portrait.encloses(skin_right), "PS2 both skin arrows sit inside the portrait window")
+	game._select_input(_key_event(KEY_RIGHT))
+	check(game.select_skin == 1 and game.skin_band_label(walker) == "LOCKED" and not game.skin_owned(walker, 1), "PS2 Right goes to a locked color look")
+	game._select_input(_key_event(KEY_LEFT))
+	check(game.select_skin == 0 and game.skin_owned(walker, 0), "PS2 Left goes back to DEFAULT")
+	game._select_input(_key_event(KEY_BRACKETLEFT))
+	check(game.select_skin == 2 and game.skin_band_label(walker) == "LOCKED" and not game.skin_owned(walker, 2), "PS2 [ wraps to the locked legendary look")
+	game._select_input(_key_event(KEY_BRACKETRIGHT))
+	check(game.select_skin == 0, "PS2 ] wraps back to DEFAULT")
+	game._hud.skin_left_rect = skin_left
+	game._hud.skin_right_rect = skin_right
+	game._select_input(_mouse_click(skin_right.get_center()))
+	check(game.select_skin == 1, "PS2 clicking the right arrow steps +1")
+	game._hud.skin_left_rect = skin_left
+	game._hud.skin_right_rect = skin_right
+	game._select_input(_mouse_click(skin_left.get_center()))
+	check(game.select_skin == 0, "PS2 clicking the left arrow steps -1")
+	game._select_input(_key_event(KEY_RIGHT))
+	var tad_before: int = int(records.tad_selected(walker))
+	var unlocked_before: int = int(records.tad_unlocked(walker))
+	game.press_select_go()
+	check(game.selecting and game.select_back_showing() and not game.run_color_skin and not game.run_legendary, "PS2 GO on locked look 1 does not start")
+	check(int(records.tad_selected(walker)) == tad_before and int(records.tad_unlocked(walker)) == unlocked_before, "PS2 GO on a locked look does not change TAD")
+	check(game.skin_unlock_hint(1) == "WIN STANDARD" and game.skin_unlock_hint(2) == "WIN AT TAD 5", "PS2 the unlock hints are WIN STANDARD and WIN AT TAD 5")
+	check(BitmapFonts.ui_allows("ARROWS CHANGE THE LOOK. GO STARTS THE RUN. ESC FLIPS BACK.") and BitmapFonts.ui_allows("LOCKED LOOKS ARE A PREVIEW. ARROWS CHANGE THE LOOK. ESC FLIPS BACK."), "PS2 the flipped-card footers pass Pixel Gothic")
+	check(game.skin_portrait(walker, 0) == "" and game.skin_portrait(walker, 1) == Kickers.color_skin_portrait(walker) and game.skin_portrait(walker, 2) == Kickers.legendary_portrait(walker), "PS2 skin_portrait maps each look")
+	var skin_at := hud_text.find("func _draw_skin_card")
+	var skin_body := hud_text.substr(skin_at, hud_text.find("\nfunc ", skin_at + 8) - skin_at)
+	check(skin_body.find("grey") >= 0 and skin_body.find("skin_unlock_hint") >= 0 and skin_body.find("SelectCard.WELL_Y") >= 0, "PS2 the flipped card greys locked looks, shows the hint, and puts GO in the well")
+	records.kickers[Kickers.WALK_ON]["tad_unlocked"] = 1
+	game.open_select()
+	game.front.run_mode = "standard"
+	game.highlight = Kickers.slot_for(Kickers.WALK_ON)
+	game._confirm_select()
+	game._confirm_select()
+	game.tick_select_flip(game.SELECT_FLIP_SEC)
+	game._select_input(_key_event(KEY_RIGHT))
+	check(game.select_skin == 1 and game.skin_owned(walker, 1) and game.skin_band_label(walker) == "SKIN", "PS2 look 1 is owned SKIN after a Standard win")
+	game.press_select_go()
+	check(not game.selecting and game.run_color_skin and not game.run_legendary, "PS2 GO on the owned color look starts the run")
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 1) == "+1 offer reroll per run", "PS2 Scout Lid I says +1 offer reroll per run")
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 2) == "+2 offer rerolls per run" and Loadout.effect_line(Loadout.SCOUT_LID, 3) == "+3 offer rerolls per run", "PS2 Scout Lid II and III say offer rerolls per run")
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 4) == "+3 offer rerolls per run, and one Practice Swing each half", "PS2 Scout Lid IV keeps one Practice Swing")
+	check(Loadout.effect_line(Loadout.SCOUT_LID, 6) == "+5 offer rerolls per run, and two Practice Swings each half", "PS2 Scout Lid VI keeps two Practice Swings")
+	var meter = hud_script.new()
+	for rank in range(1, 25):
+		var line := Loadout.effect_line(Loadout.SCOUT_LID, rank)
+		var digits := ""
+		for i in range(1, line.length()):
+			var ch := line.substr(i, 1)
+			if ch < "0" or ch > "9":
+				break
+			digits += ch
+		var leading: int = int(digits)
+		var mode := "standard"
+		if rank > Loadout.max_rank(Loadout.SCOUT_LID, "standard"):
+			mode = "endless"
+		var scout_run := RunLogic.new()
+		scout_run.start_with_kicker(Kickers.WALK_ON)
+		scout_run.run_mode = mode
+		var before: int = int(scout_run.stats.rerolls_per_run)
+		scout_run.give(Loadout.SCOUT_LID, rank)
+		var gain: int = int(scout_run.stats.rerolls_per_run) - before
+		var wrapped: Dictionary = meter.offer_effect_lines(line)
+		var effect_lines = wrapped["lines"]
+		check(line.find("offer reroll") >= 0 and line.find("per run") >= 0 and leading == gain and effect_lines.size() <= 5, "PS2 Scout Lid rank %d matches the reroll gain, got %s" % [rank, line])
+	records.kickers = kept_kickers
+	records.file_path = old_path
 	game.free()
 

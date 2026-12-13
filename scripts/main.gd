@@ -59,6 +59,7 @@ var tad_card_fade := -1.0
 var tad_card_done := false
 var tad_picker_slot := -1
 const SELECT_FLIP_SEC := 0.3
+const SKIN_COUNT := 3
 var select_back_slot := -1
 var select_skin := 0
 var run_color_skin := false
@@ -711,9 +712,41 @@ func press_select_go() -> void:
 	if not select_back_showing() or select_flip_age >= 0.0:
 		return
 	var id := Kickers.id_for_slot(highlight)
+	if not skin_owned(id, select_skin):
+		return
 	_pending_color_skin = select_skin == 1 and id != "" and SaveData.tad_unlocked(id) >= 1
 	_pending_legendary = select_skin == 2 and id != "" and SaveData.legendary_unlocked(id)
 	confirm_kicker()
+
+
+func skin_owned(id: String, skin: int) -> bool:
+	if skin == 1:
+		return color_skin_unlocked(id)
+	if skin == 2:
+		return legendary_unlocked(id)
+	return true
+
+
+func skin_portrait(id: String, skin: int) -> String:
+	if skin == 1:
+		return Kickers.color_skin_portrait(id)
+	if skin == 2:
+		return Kickers.legendary_portrait(id)
+	return ""
+
+
+static func skin_unlock_hint(skin: int) -> String:
+	if skin == 1:
+		return "WIN STANDARD"
+	if skin == 2:
+		return "WIN AT TAD 5"
+	return ""
+
+
+func step_select_skin(delta: int) -> void:
+	select_skin = posmod(select_skin + delta, SKIN_COUNT)
+	_cue("menu")
+	refresh_view()
 
 
 func color_skin_unlocked(id: String) -> bool:
@@ -904,8 +937,13 @@ func _select_input(event: InputEvent) -> void:
 func _select_back_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
-		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT and _hud.go_hit(mouse.position):
-			press_select_go()
+		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT:
+			if _hud.go_hit(mouse.position):
+				press_select_go()
+			else:
+				var turn := int(_hud.skin_arrow_at(mouse.position))
+				if turn != 0:
+					step_select_skin(turn)
 		return
 	if not event is InputEventKey:
 		return
@@ -916,13 +954,11 @@ func _select_back_input(event: InputEvent) -> void:
 		begin_select_flip(false)
 		refresh_view()
 		return
-	if key.keycode == KEY_BRACKETRIGHT:
-		select_skin = posmod(select_skin + 1, 3)
-		refresh_view()
+	if key.keycode == KEY_BRACKETRIGHT or key.keycode == KEY_RIGHT or Settings.pressed_event(event, "menu_right"):
+		step_select_skin(1)
 		return
-	if key.keycode == KEY_BRACKETLEFT:
-		select_skin = posmod(select_skin - 1, 3)
-		refresh_view()
+	if key.keycode == KEY_BRACKETLEFT or key.keycode == KEY_LEFT or Settings.pressed_event(event, "menu_left"):
+		step_select_skin(-1)
 		return
 	if Settings.pressed_event(event, "confirm"):
 		press_select_go()
@@ -1490,6 +1526,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if paused:
 		_pause_input(event)
 		return
+	if _records_visible() and event is InputEventMouseButton:
+		var page_click := event as InputEventMouseButton
+		if page_click.pressed and page_click.button_index == MOUSE_BUTTON_LEFT and _hud != null:
+			var page_turn := int(_hud.records_arrow_at(page_click.position))
+			if page_turn != 0:
+				step_records_page(page_turn)
+				return
 	if _active_run() and _is_back(event):
 		_open_pause()
 		return
@@ -2747,6 +2790,17 @@ func _records_visible() -> bool:
 	return showing_records or (front != null and front.screen == FrontEnd.Screen.RECORDS)
 
 
+func step_records_page(step: int) -> void:
+	var pages := 1
+	if _hud != null:
+		pages = _hud.records_page_count()
+	var next := clampi(records_page + step, 0, pages - 1)
+	if next != records_page:
+		records_page = next
+		_cue("menu")
+	refresh_view()
+
+
 func _turn_records_page(event: InputEvent) -> bool:
 	if not _records_visible():
 		return false
@@ -2757,14 +2811,7 @@ func _turn_records_page(event: InputEvent) -> bool:
 		step = 1
 	if step == 0:
 		return false
-	var pages := 1
-	if _hud != null:
-		pages = _hud.records_page_count()
-	var next := clampi(records_page + step, 0, pages - 1)
-	if next != records_page:
-		records_page = next
-		_cue("menu")
-	refresh_view()
+	step_records_page(step)
 	return true
 
 
