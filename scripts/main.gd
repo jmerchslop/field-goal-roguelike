@@ -630,6 +630,7 @@ func _pick_rung(index: int) -> void:
 	if not run.pick_rung(index, logic):
 		refresh_view()
 		return
+	_cue("offer")
 	logic.kick_distance = run.distance_yards()
 	logic.sync_tee()
 	consider_too_weak()
@@ -709,6 +710,7 @@ func begin_select_flip(to_back: bool) -> void:
 			return
 		select_flip_to_back = false
 	select_flip_age = 0.0
+	_cue("select")
 
 
 func tick_select_flip(delta: float) -> void:
@@ -2430,6 +2432,7 @@ func _is_confirm(event: InputEvent) -> bool:
 
 func _open_pause() -> void:
 	paused = true
+	_cue("menu")
 	Sfx.bridge_hold(true)
 	pause_index = 0
 	pause_settings = false
@@ -2438,6 +2441,7 @@ func _open_pause() -> void:
 
 func _resume_pause() -> void:
 	paused = false
+	_cue("menu")
 	Sfx.bridge_hold(false)
 	help_open = false
 	pause_settings = false
@@ -2469,6 +2473,7 @@ func _write_quit_slot() -> void:
 
 func _save_and_quit() -> void:
 	help_open = false
+	_cue("menu")
 	_write_quit_slot()
 	_return_to_main_menu()
 
@@ -2588,6 +2593,7 @@ func _leave_character_select() -> void:
 
 
 func _start_new_run() -> void:
+	_cue("menu")
 	front.gate = ""
 	front.came_from_gate = true
 	selecting = true
@@ -2598,6 +2604,7 @@ func _start_new_run() -> void:
 
 
 func _keep_saved_run() -> void:
+	_cue("menu")
 	front.gate = "choose"
 	front.gate_index = 0
 	refresh_view()
@@ -2639,6 +2646,7 @@ func _activate_pause() -> void:
 	if pause_index == 0:
 		_resume_pause()
 	elif pause_index == 1:
+		_cue("menu")
 		_open_help()
 	elif pause_index == PAUSE_SETTINGS_INDEX:
 		_open_pause_settings()
@@ -2715,12 +2723,21 @@ func _open_help() -> void:
 
 
 func _close_help() -> void:
+	if help_open:
+		_cue("options")
 	help_open = false
 	if front.screen == FrontEnd.Screen.OPTIONS or pause_settings:
 		front.focus = front.focus_index("help")
 	else:
 		pause_index = 1
 	refresh_view()
+
+
+func _turn_help_page(step: int) -> void:
+	var next := clampi(help_page + step, 0, HowToPlay.page_count() - 1)
+	if next != help_page:
+		help_page = next
+		_cue("options")
 
 
 func _help_input(event: InputEvent) -> void:
@@ -2733,12 +2750,12 @@ func _help_input(event: InputEvent) -> void:
 		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT:
 			var hit: int = _hud.help_hit(mouse.position)
 			if hit == 0:
-				help_page = maxi(0, help_page - 1)
+				_turn_help_page(-1)
 			elif hit == 1:
 				_close_help()
 				return
 			elif hit == 2:
-				help_page = mini(last, help_page + 1)
+				_turn_help_page(1)
 			refresh_view()
 		return
 	if not event is InputEventKey:
@@ -2747,14 +2764,14 @@ func _help_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 	if Settings.pressed_event(event, "menu_left") or Settings.pressed_event(event, "aim_left"):
-		help_page = maxi(0, help_page - 1)
+		_turn_help_page(-1)
 	elif Settings.pressed_event(event, "menu_right") or Settings.pressed_event(event, "aim_right"):
-		help_page = mini(last, help_page + 1)
+		_turn_help_page(1)
 	elif _is_confirm(event):
 		if help_page >= last:
 			_close_help()
 			return
-		help_page += 1
+		_turn_help_page(1)
 	refresh_view()
 
 
@@ -2774,6 +2791,7 @@ func _gate_input(event: InputEvent) -> void:
 			_keep_saved_run()
 		else:
 			front.gate = ""
+			_cue("menu")
 			refresh_view()
 		return
 	if Settings.pressed_event(event, "menu_up") or Settings.pressed_event(event, "menu_left"):
@@ -2789,10 +2807,13 @@ func _gate_input(event: InputEvent) -> void:
 func _activate_gate() -> void:
 	if front.gate == "choose":
 		if front.gate_index == 0:
+			if str(SaveData.run_slot(front.run_mode).get("kicker_id", "")) != "":
+				_cue("menu")
 			_continue_mode(front.run_mode)
 		else:
 			front.gate = "confirm"
 			front.gate_index = 0
+			_cue("menu")
 			refresh_view()
 		return
 	if front.gate_index == 0:

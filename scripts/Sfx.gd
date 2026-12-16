@@ -87,6 +87,8 @@ func _ensure_players() -> void:
 	for pool in ["cheer", "groan", "ooh"]:
 		_assign_crowd(_players[pool])
 	_players["wallslide"].max_polyphony = BRIDGE_VOICES
+	# Menu clicks and in-game clicks share one voice, so a click never stacks on a click.
+	_players["ui"] = _players["menu"]
 	_players["air_bad"] = _air
 	_players["air_good"] = _air
 	_players["air_perfect"] = _air
