@@ -791,7 +791,9 @@ static func _walk_pngs(dir_path: String, found: Array) -> void:
 			if dir.current_is_dir():
 				if name != ".godot" and not (dir_path == "res://art" and name == "skins"):
 					_walk_pngs(full, found)
-			elif name.to_lower().ends_with(".png") and not name.to_lower().ends_with(".import"):
-				found.append(full)
+			elif AssetWalk.source_name(name).to_lower().ends_with(".png"):
+				var path := AssetWalk.source_path(dir_path, name)
+				if not found.has(path):
+					found.append(path)
 		name = dir.get_next()
 	dir.list_dir_end()

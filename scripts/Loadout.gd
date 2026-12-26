@@ -1600,11 +1600,10 @@ static func _walk_images(dir_path: String, found: Array) -> void:
 			var full := dir_path.path_join(name)
 			if dir.current_is_dir():
 				_walk_images(full, found)
-			else:
-				var lower := name.to_lower()
-				var image := lower.ends_with(".png") or lower.ends_with(".webp") or lower.ends_with(".jpg") or lower.ends_with(".jpeg")
-				if image and not lower.ends_with(".import"):
-					found.append(full)
+			elif AssetWalk.is_image_name(name):
+				var path := AssetWalk.source_path(dir_path, name)
+				if not found.has(path):
+					found.append(path)
 		name = dir.get_next()
 	dir.list_dir_end()
 

@@ -2041,10 +2041,10 @@ func trophy_texture(id: String) -> Texture2D:
 		return _trophy_tex[id]
 	var path := TROPHY_ART_DIR + id + ".png"
 	var texture: Texture2D = null
-	if not FileAccess.file_exists(path):
+	if not AssetWalk.file_present(path):
 		_trophy_tex[id] = null
 		return null
-	if ResourceLoader.exists(path) and FileAccess.file_exists(path + ".import"):
+	if ResourceLoader.exists(path) and (FileAccess.file_exists(path + ".import") or not FileAccess.file_exists(path)):
 		texture = load(path) as Texture2D
 	elif FileAccess.file_exists(path):
 		var image := Image.new()
@@ -2088,10 +2088,10 @@ func offer_texture(file_name: String) -> Texture2D:
 		return _offer_tex[file_name]
 	var path := "res://art/ui/offer/%s" % file_name
 	var texture: Texture2D = null
-	if not FileAccess.file_exists(path):
+	if not AssetWalk.file_present(path):
 		_offer_tex[file_name] = null
 		return null
-	if ResourceLoader.exists(path) and FileAccess.file_exists(path + ".import"):
+	if ResourceLoader.exists(path) and (FileAccess.file_exists(path + ".import") or not FileAccess.file_exists(path)):
 		texture = load(path) as Texture2D
 	elif FileAccess.file_exists(path):
 		var image := Image.new()

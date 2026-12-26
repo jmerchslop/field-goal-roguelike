@@ -146,12 +146,13 @@ static func _walk_for(wanted: Dictionary, root: String) -> String:
 					dir.list_dir_end()
 					return nested
 		else:
-			var base := entry.get_basename().to_lower().replace("-", "_").replace(" ", "_")
-			var file_name := entry.to_lower().replace("-", "_").replace(" ", "_")
+			var listed := AssetWalk.source_name(entry)
+			var base := listed.get_basename().to_lower().replace("-", "_").replace(" ", "_")
+			var file_name := listed.to_lower().replace("-", "_").replace(" ", "_")
 			if wanted.has(base) or wanted.has(file_name) or wanted.has(base + ".png"):
-				if not entry.ends_with(".import"):
+				if AssetWalk.is_image_name(listed):
 					dir.list_dir_end()
-					return path
+					return AssetWalk.source_path(root, entry)
 		entry = dir.get_next()
 	dir.list_dir_end()
 	return ""

@@ -395,11 +395,10 @@ func _walk(path: String, found: Dictionary) -> void:
 			var full := path.path_join(name)
 			if dir.current_is_dir():
 				_walk(full, found)
-			else:
-				var ext := name.get_extension().to_lower()
-				if ext == "mp3" or ext == "ogg" or ext == "wav":
-					var key := normalize_stem(name)
-					if not found.has(key):
-						found[key] = full
+			elif AssetWalk.is_audio_name(name):
+				var source := AssetWalk.source_path(path, name)
+				var key := normalize_stem(AssetWalk.source_name(name))
+				if not found.has(key):
+					found[key] = source
 		name = dir.get_next()
 	dir.list_dir_end()
