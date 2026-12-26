@@ -83,7 +83,7 @@ func go() -> void:
 	settings.save_file()
 
 	check(KickConstants.BUILD_LABEL == "PLAYTEST V0.9", "BUILD_LABEL is PLAYTEST V0.9")
-	check(KickConstants.FEEDBACK_FORM_URL == "PASTE_FEEDBACK_FORM_URL_HERE", "FEEDBACK_FORM_URL is the placeholder")
+	check(KickConstants.FEEDBACK_FORM_URL == "https://docs.google.com/forms/d/e/1FAIpQLScgzFJ26qV6oLNUAA1tl8yk3bV1PCRvdww5K0-qJPJmdAbyUw/viewform", "FEEDBACK_FORM_URL is the playtest form")
 	var hud_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
 	check(hud_src.find("KickConstants.BUILD_LABEL") >= 0, "the version label text comes from BUILD_LABEL")
 	check(BitmapFonts.ui_allows(KickConstants.BUILD_LABEL), "BUILD_LABEL fits the UI font")
@@ -108,7 +108,7 @@ func go() -> void:
 
 	game.save_note = ""
 	game._unhandled_input(click(feedback_center))
-	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET", "placeholder FEEDBACK shows INFO COPIED. FEEDBACK FORM NOT READY YET")
+	check(game.save_note == "INFO COPIED. PASTE IT IN THE FORM", "FEEDBACK shows INFO COPIED. PASTE IT IN THE FORM")
 	check(game.front.screen == FrontEnd.Screen.MAIN, "FEEDBACK leaves the main menu open")
 
 	var save_before := file_bytes(records.file_path)
@@ -145,7 +145,7 @@ func go() -> void:
 	var phase_before: int = game.logic.phase
 	game.save_note = ""
 	game._unhandled_input(click(pause_feedback))
-	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET", "pause FEEDBACK shows INFO COPIED. FEEDBACK FORM NOT READY YET")
+	check(game.save_note == "INFO COPIED. PASTE IT IN THE FORM", "pause FEEDBACK shows INFO COPIED. PASTE IT IN THE FORM")
 	check(game.paused and game.run.kick_number == kick_before and game.logic.phase == phase_before, "pause FEEDBACK leaves the run paused and unchanged")
 	game.pause_index = 0
 	game._unhandled_input(key(KEY_DOWN))

@@ -92,7 +92,7 @@ func go() -> void:
 	check(logs_center.y > feedback_center.y, "the LOGS button sits under FEEDBACK")
 	game.save_note = ""
 	game._unhandled_input(click(feedback_center))
-	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET", "main menu FEEDBACK copies info and says the form is not ready")
+	check(game.save_note == "INFO COPIED. PASTE IT IN THE FORM", "main menu FEEDBACK copies info and says to paste it in the form")
 	game._unhandled_input(click(logs_center))
 	check(game.front.screen == FrontEnd.Screen.MAIN, "LOGS leaves the main menu open")
 
@@ -115,7 +115,7 @@ func go() -> void:
 	var kick_before: int = game.run.kick_number
 	game.save_note = ""
 	game._unhandled_input(click(game._hud.corner_screen_rect(MenuLayout.FEEDBACK).get_center()))
-	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET" and game.paused and game.run.kick_number == kick_before, "pause FEEDBACK copies info and leaves the run paused")
+	check(game.save_note == "INFO COPIED. PASTE IT IN THE FORM" and game.paused and game.run.kick_number == kick_before, "pause FEEDBACK copies info and leaves the run paused")
 	game.pause_settings = true
 	game.save_note = ""
 	game._unhandled_input(click(pause_logs))
@@ -147,7 +147,7 @@ func go() -> void:
 	check(game._hud.end_button_at(end_feedback) < 0, "end screen FEEDBACK is not PLAY AGAIN or MAIN MENU")
 	game.save_note = ""
 	game._unhandled_input(click(end_feedback))
-	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET" and game.end_screen_up(), "end screen FEEDBACK copies info and stays on the end screen")
+	check(game.save_note == "INFO COPIED. PASTE IT IN THE FORM" and game.end_screen_up(), "end screen FEEDBACK copies info and stays on the end screen")
 	var buttons: Dictionary = game._hud.end_screen_rects(0)
 	game.end_age = 10.0
 	game._unhandled_input(click((buttons["main_menu"] as Rect2).get_center()))
