@@ -108,7 +108,7 @@ func go() -> void:
 
 	game.save_note = ""
 	game._unhandled_input(click(feedback_center))
-	check(game.save_note == "FEEDBACK FORM NOT READY YET", "placeholder FEEDBACK shows FEEDBACK FORM NOT READY YET")
+	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET", "placeholder FEEDBACK shows INFO COPIED. FEEDBACK FORM NOT READY YET")
 	check(game.front.screen == FrontEnd.Screen.MAIN, "FEEDBACK leaves the main menu open")
 
 	var save_before := file_bytes(records.file_path)
@@ -145,7 +145,7 @@ func go() -> void:
 	var phase_before: int = game.logic.phase
 	game.save_note = ""
 	game._unhandled_input(click(pause_feedback))
-	check(game.save_note == "FEEDBACK FORM NOT READY YET", "pause FEEDBACK shows FEEDBACK FORM NOT READY YET")
+	check(game.save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET", "pause FEEDBACK shows INFO COPIED. FEEDBACK FORM NOT READY YET")
 	check(game.paused and game.run.kick_number == kick_before and game.logic.phase == phase_before, "pause FEEDBACK leaves the run paused and unchanged")
 	game.pause_index = 0
 	game._unhandled_input(key(KEY_DOWN))

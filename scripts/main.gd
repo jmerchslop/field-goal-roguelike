@@ -1409,7 +1409,11 @@ func _process(delta: float) -> void:
 	if not _taking_pictures:
 		if save_note != "":
 			_note_time += delta
-			var hold := 2.5 if save_note == "FEEDBACK FORM NOT READY YET" else 2.0
+			var hold := 2.0
+			if save_note == "FEEDBACK FORM NOT READY YET":
+				hold = 2.5
+			elif save_note == "INFO COPIED. PASTE IT IN THE FORM" or save_note == "INFO COPIED. FEEDBACK FORM NOT READY YET":
+				hold = 3.0
 			if _note_time >= hold:
 				save_note = ""
 				_note_time = 0.0
@@ -2378,9 +2382,13 @@ func _end_input(event: InputEvent) -> bool:
 			return true
 		return false
 	if click:
+		var point := (event as InputEventMouseButton).position
+		if _hud != null and not paused and _hud.feedback_hit(point):
+			_open_feedback("END SCREEN")
+			return true
 		var at := -1
 		if _hud != null:
-			at = _hud.end_button_at((event as InputEventMouseButton).position)
+			at = _hud.end_button_at(point)
 		if at >= 0:
 			end_choice = at
 			_press_end_choice()
@@ -2457,17 +2465,50 @@ func _fullscreen_hotkey(event: InputEvent) -> bool:
 	return true
 
 
-func _open_feedback() -> void:
+func feedback_info_text(where: String) -> String:
+	var lines: PackedStringArray = []
+	lines.append("Overtime 2000 " + KickConstants.BUILD_LABEL)
+	lines.append("System: " + OS.get_name() + " " + OS.get_version())
+	var screen_mode := "FULLSCREEN" if Settings.fullscreen else "WINDOWED"
+	var window_size := DisplayServer.window_get_size()
+	lines.append("Screen: " + screen_mode + " " + str(window_size.x) + "x" + str(window_size.y))
+	lines.append("Where: " + where)
+	if where == "PAUSED" or where == "END SCREEN":
+		var mode_name := str(run.run_mode).to_upper()
+		var kicker_name := str(Kickers.get_def(run.kicker_id).get("name", run.kicker_id))
+		lines.append("Mode: " + mode_name)
+		lines.append("Kicker: " + kicker_name)
+		lines.append("Kick: " + str(run.kick_number))
+		lines.append("Distance: " + str(int(round(run.distance_yards()))))
+		lines.append("Score: " + str(run.score))
+	return "\n".join(lines)
+
+
+func _open_feedback(where: String) -> void:
 	_cue("menu")
+	var info := feedback_info_text(where)
+	if not Settings.headless_run():
+		DisplayServer.clipboard_set(info)
 	var url := KickConstants.FEEDBACK_FORM_URL
-	if url.begins_with("https://") or url.begins_with("http://"):
-		if not Settings.headless_run():
-			OS.shell_open(url)
-		refresh_view()
-		return
-	save_note = "FEEDBACK FORM NOT READY YET"
+	var form_ready := url.begins_with("https://") or url.begins_with("http://")
+	if form_ready and not Settings.headless_run():
+		OS.shell_open(url)
+	if form_ready:
+		save_note = "INFO COPIED. PASTE IT IN THE FORM"
+	else:
+		save_note = "INFO COPIED. FEEDBACK FORM NOT READY YET"
 	_note_time = 0.0
 	refresh_view()
+
+
+func _open_logs() -> void:
+	_cue("menu")
+	if Settings.headless_run():
+		return
+	var logs_path := ProjectSettings.globalize_path("user://logs")
+	if not DirAccess.dir_exists_absolute(logs_path):
+		logs_path = ProjectSettings.globalize_path("user://")
+	OS.shell_open(logs_path)
 
 
 func _quit_to_desktop() -> void:
@@ -2702,7 +2743,10 @@ func _pause_input(event: InputEvent) -> void:
 		var mouse := event as InputEventMouseButton
 		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT:
 			if _hud != null and _hud.feedback_hit(mouse.position):
-				_open_feedback()
+				_open_feedback("PAUSED")
+				return
+			if _hud != null and _hud.logs_hit(mouse.position):
+				_open_logs()
 				return
 			var hit: int = _hud.pause_hit(mouse.position)
 			if hit >= 0:
@@ -2961,7 +3005,10 @@ func _front_input(event: InputEvent) -> bool:
 					_quit_to_desktop()
 					return true
 				if _hud.feedback_hit(mouse.position):
-					_open_feedback()
+					_open_feedback("MAIN MENU")
+					return true
+				if _hud.logs_hit(mouse.position):
+					_open_logs()
 					return true
 			var tile := MenuLayout.tile_at(mouse.position, _hud._menu_window())
 			if tile == front.menu_index and tile >= 0:

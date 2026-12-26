@@ -11,6 +11,7 @@ const PRESS_START := Rect2(480, 628, 320, 72)
 # Corner buttons. Picture pixels, same space as the tiles.
 const QUIT_DESKTOP := Rect2(24, 20, 240, 44)
 const FEEDBACK := Rect2(1056, 20, 200, 44)
+const LOGS := Rect2(1056, 72, 200, 44)
 const FULLSCREEN := Rect2(1000, 20, 256, 44)
 
 const TILES: Array[Rect2] = [

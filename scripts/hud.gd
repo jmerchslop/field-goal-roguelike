@@ -89,6 +89,10 @@ func feedback_hit(point: Vector2) -> bool:
 	return corner_screen_rect(MenuLayout.FEEDBACK).has_point(point)
 
 
+func logs_hit(point: Vector2) -> bool:
+	return corner_screen_rect(MenuLayout.LOGS).has_point(point)
+
+
 func fullscreen_hit(point: Vector2) -> bool:
 	return corner_screen_rect(MenuLayout.FULLSCREEN).has_point(point)
 
@@ -175,6 +179,7 @@ func _draw_pause_panel() -> void:
 	for index in buttons.size():
 		_menu_button(buttons[index], str(labels[index]), index == game.pause_index)
 	_menu_button(corner_screen_rect(MenuLayout.FEEDBACK), "FEEDBACK", false)
+	_menu_button(corner_screen_rect(MenuLayout.LOGS), "LOGS", false)
 
 
 func help_book_rects() -> Dictionary:
@@ -2791,6 +2796,8 @@ func _draw_end_screen(run: RunLogic) -> void:
 	var buttons: Dictionary = end_screen_rects(0)
 	_menu_button(buttons["play_again"], "PLAY AGAIN", choice == 0, blocked)
 	_menu_button(buttons["main_menu"], "MAIN MENU", choice == 1, blocked)
+	if game == null or not game.paused:
+		_menu_button(corner_screen_rect(MenuLayout.FEEDBACK), "FEEDBACK", false)
 	var trophy := Settings.key_label("trophy").to_upper()
 	var footer := end_footer(run.phase, run.board_rank, trophy)
 	_pg_center(footer, 612.0, 12, grey)
@@ -3890,6 +3897,7 @@ func _draw_main_menu(front: FrontEnd) -> void:
 	if front.gate == "":
 		_menu_button(MenuLayout.screen_rect(MenuLayout.QUIT_DESKTOP, window, image), "QUIT TO DESKTOP", false)
 		_menu_button(MenuLayout.screen_rect(MenuLayout.FEEDBACK, window, image), "FEEDBACK", false)
+		_menu_button(MenuLayout.screen_rect(MenuLayout.LOGS, window, image), "LOGS", false)
 	_draw_build_label()
 
 
