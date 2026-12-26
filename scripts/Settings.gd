@@ -38,6 +38,7 @@ var music := MUSIC_DEFAULT
 var crowd := CROWD_DEFAULT
 var sfx := SFX_DEFAULT
 var ball_cam := KickConstants.BALL_CAM_DEFAULT
+var fullscreen := false
 var binds: Dictionary = {}
 
 
@@ -73,6 +74,7 @@ func load_file() -> void:
 	crowd = _clamp_volume(cfg.get_value("audio", "crowd", CROWD_DEFAULT))
 	sfx = _clamp_volume(cfg.get_value("audio", "sfx", SFX_DEFAULT))
 	ball_cam = bool(cfg.get_value("video", "ball_cam", KickConstants.BALL_CAM_DEFAULT))
+	fullscreen = bool(cfg.get_value("video", "fullscreen", false))
 	for row in ACTION_ROWS:
 		var id := str(row["id"])
 		binds[id] = int(cfg.get_value("input", id, int(row["key"])))
@@ -86,6 +88,7 @@ func save_file() -> void:
 	cfg.set_value("audio", "crowd", crowd)
 	cfg.set_value("audio", "sfx", sfx)
 	cfg.set_value("video", "ball_cam", ball_cam)
+	cfg.set_value("video", "fullscreen", fullscreen)
 	for id in binds.keys():
 		cfg.set_value("input", str(id), int(binds[id]))
 	cfg.save(file_path)
@@ -95,6 +98,38 @@ func apply_all() -> void:
 	_ensure_buses()
 	apply_volumes()
 	apply_binds()
+	apply_fullscreen()
+
+
+func headless_run() -> bool:
+	return DisplayServer.get_name() == "headless" or OS.has_feature("headless")
+
+
+func apply_fullscreen() -> void:
+	# Headless tests and servers must not touch the window.
+	if headless_run():
+		return
+	if fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var size := Vector2i(int(KickConstants.WINDOW_WIDTH), int(KickConstants.WINDOW_HEIGHT))
+	DisplayServer.window_set_size(size)
+	var screen := DisplayServer.window_get_current_screen()
+	var screen_pos := DisplayServer.screen_get_position(screen)
+	var screen_size := DisplayServer.screen_get_size(screen)
+	DisplayServer.window_set_position(screen_pos + (screen_size - size) / 2)
+
+
+func set_fullscreen(on: bool, persist: bool = true) -> void:
+	fullscreen = on
+	apply_fullscreen()
+	if persist:
+		save_file()
+
+
+func toggle_fullscreen() -> void:
+	set_fullscreen(not fullscreen)
 
 
 func set_volume(which: String, value: int, persist: bool = true) -> void:

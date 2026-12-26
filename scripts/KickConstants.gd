@@ -34,6 +34,11 @@ const METER_MAX := 100.0
 # Playtest switch. Leave false in committed code. True makes Phil, Gary, and Vex selectable.
 const debug_unlock_all_kickers := false
 
+# Shown on the title screen and the main menu. Change this when the build number changes.
+const BUILD_LABEL := "PLAYTEST V0.9"
+# Jordan replaces this with the real form link later.
+const FEEDBACK_FORM_URL := "PASTE_FEEDBACK_FORM_URL_HERE"
+
 const POWER_RISE_PER_SEC := 100.0
 const ACCURACY_FALL_PER_SEC := 120.0
 const PERFECT_BAND := 1.5

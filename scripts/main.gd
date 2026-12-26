@@ -44,6 +44,7 @@ const PAUSE_SETTINGS_INDEX := 2
 var _checkpoint: Dictionary = {}
 var save_note := ""
 var _note_time := 0.0
+var hold_desktop_quit := false
 var _trophy_time := 0.0
 var _unlock_time := 0.0
 var _unlock_seen := ""
@@ -1406,7 +1407,8 @@ func _process(delta: float) -> void:
 	if not _taking_pictures:
 		if save_note != "":
 			_note_time += delta
-			if _note_time >= 2.0:
+			var hold := 2.5 if save_note == "FEEDBACK FORM NOT READY YET" else 2.0
+			if _note_time >= hold:
 				save_note = ""
 				_note_time = 0.0
 		if run.trophy_name != "":
@@ -1546,6 +1548,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if loading_active():
 		get_viewport().set_input_as_handled()
+		return
+	if _fullscreen_hotkey(event):
 		return
 	if paused:
 		_pause_input(event)
@@ -2430,6 +2434,45 @@ func _is_confirm(event: InputEvent) -> bool:
 	return Settings.pressed_event(event, "confirm") or key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER
 
 
+func _fullscreen_hotkey(event: InputEvent) -> bool:
+	if not event is InputEventKey:
+		return false
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return false
+	if front != null and front.rebinding != "":
+		return false
+	var alt_enter := key.alt_pressed and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER)
+	if key.keycode != KEY_F11 and not alt_enter:
+		return false
+	Settings.toggle_fullscreen()
+	get_viewport().set_input_as_handled()
+	refresh_view()
+	return true
+
+
+func _open_feedback() -> void:
+	_cue("menu")
+	var url := KickConstants.FEEDBACK_FORM_URL
+	if url.begins_with("https://") or url.begins_with("http://"):
+		if not Settings.headless_run():
+			OS.shell_open(url)
+		refresh_view()
+		return
+	save_note = "FEEDBACK FORM NOT READY YET"
+	_note_time = 0.0
+	refresh_view()
+
+
+func _quit_to_desktop() -> void:
+	_cue("menu")
+	if _active_run() and not _taking_pictures:
+		_write_quit_slot()
+	if hold_desktop_quit:
+		return
+	get_tree().quit()
+
+
 func _open_pause() -> void:
 	paused = true
 	_cue("menu")
@@ -2623,6 +2666,9 @@ func _pause_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
 		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT:
+			if _hud != null and _hud.feedback_hit(mouse.position):
+				_open_feedback()
+				return
 			var hit: int = _hud.pause_hit(mouse.position)
 			if hit >= 0:
 				pause_index = hit
@@ -2871,6 +2917,13 @@ func _front_input(event: InputEvent) -> bool:
 			_cue("menu")
 			refresh_view()
 		elif mode == FrontEnd.Screen.MAIN and mouse.pressed:
+			if front.gate == "" and _hud != null:
+				if _hud.quit_desktop_hit(mouse.position):
+					_quit_to_desktop()
+					return true
+				if _hud.feedback_hit(mouse.position):
+					_open_feedback()
+					return true
 			var tile := MenuLayout.tile_at(mouse.position, _hud._menu_window())
 			if tile == front.menu_index and tile >= 0:
 				_apply_menu_choice(front.confirm_menu())
@@ -3014,6 +3067,11 @@ func _options_hover(point: Vector2) -> void:
 
 
 func _options_click(point: Vector2) -> void:
+	if _hud != null and _hud.fullscreen_hit(point):
+		Settings.toggle_fullscreen()
+		_cue("options")
+		refresh_view()
+		return
 	var index := _options_index_at(point)
 	if index < 0:
 		return

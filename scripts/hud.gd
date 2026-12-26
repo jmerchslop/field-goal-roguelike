@@ -18,6 +18,7 @@ func _draw() -> void:
 		_draw_main_menu(front)
 		if front.gate != "":
 			_draw_gate(front)
+		_draw_save_note()
 		return
 	if front != null and front.screen == FrontEnd.Screen.OPTIONS:
 		_draw_options(front)
@@ -73,6 +74,23 @@ func _draw() -> void:
 	_draw_belt_tooltip()
 	if game.paused:
 		_draw_paused_layer()
+		_draw_save_note()
+
+
+func corner_screen_rect(pixel_rect: Rect2) -> Rect2:
+	return MenuLayout.screen_rect(pixel_rect, _menu_window())
+
+
+func quit_desktop_hit(point: Vector2) -> bool:
+	return corner_screen_rect(MenuLayout.QUIT_DESKTOP).has_point(point)
+
+
+func feedback_hit(point: Vector2) -> bool:
+	return corner_screen_rect(MenuLayout.FEEDBACK).has_point(point)
+
+
+func fullscreen_hit(point: Vector2) -> bool:
+	return corner_screen_rect(MenuLayout.FULLSCREEN).has_point(point)
 
 
 func pause_hit(point: Vector2) -> int:
@@ -156,6 +174,7 @@ func _draw_pause_panel() -> void:
 	var buttons := _pause_buttons()
 	for index in buttons.size():
 		_menu_button(buttons[index], str(labels[index]), index == game.pause_index)
+	_menu_button(corner_screen_rect(MenuLayout.FEEDBACK), "FEEDBACK", false)
 
 
 func help_book_rects() -> Dictionary:
@@ -3844,6 +3863,7 @@ func _draw_title(_front: FrontEnd) -> void:
 		draw_rect(letters, Color(1, 1, 1, (wave - 0.5) * 0.55))
 	if art == null:
 		_text_in_rect("PRESS START", MenuLayout.screen_rect(MenuLayout.PRESS_START, window, image), 28, Color.WHITE)
+	_draw_build_label()
 
 
 func _draw_main_menu(front: FrontEnd) -> void:
@@ -3867,6 +3887,10 @@ func _draw_main_menu(front: FrontEnd) -> void:
 		var banner := MenuLayout.screen_rect(Rect2(360, 430, 560, 40), window, image)
 		draw_rect(banner, Color(0.05, 0.05, 0.06, 0.88))
 		_text_in_rect(front.lock_message, banner, 18, Color(1.0, 0.92, 0.45))
+	if front.gate == "":
+		_menu_button(MenuLayout.screen_rect(MenuLayout.QUIT_DESKTOP, window, image), "QUIT TO DESKTOP", false)
+		_menu_button(MenuLayout.screen_rect(MenuLayout.FEEDBACK, window, image), "FEEDBACK", false)
+	_draw_build_label()
 
 
 func _draw_options(front: FrontEnd) -> void:
@@ -3897,6 +3921,8 @@ func _draw_options(front: FrontEnd) -> void:
 		draw_rect(number_screen, panel)
 		_text_in_rect(str(value), number_screen, 18, Color(0.98, 0.84, 0.22))
 	_draw_options_help_button(window, image)
+	var full_label := "FULLSCREEN ON" if Settings.fullscreen else "FULLSCREEN OFF"
+	_menu_button(MenuLayout.screen_rect(MenuLayout.FULLSCREEN, window, image), full_label, false)
 	for row_index in Settings.ACTION_ROWS.size():
 		var row: Dictionary = Settings.ACTION_ROWS[row_index]
 		var plate := MenuLayout.bind_rect(int(row["column"]), int(row["row"]))
@@ -3956,6 +3982,16 @@ func _menu_label_rect(index: int) -> Rect2:
 	if index == 3:
 		return Rect2(1000, 590, 179, 67)
 	return Rect2(88, 590, 215, 64)
+
+
+func _draw_build_label() -> void:
+	var window := _menu_window()
+	var label := KickConstants.BUILD_LABEL
+	var size := 14
+	var width := BitmapFonts.measure_px("ui", label, size)
+	var at := Vector2(window.x - 16.0 - float(width), window.y - 16.0 - float(size))
+	BitmapFonts.paint_px(self, "ui", label, at + Vector2(1, 1), size, Color(0.02, 0.02, 0.03, 0.75))
+	BitmapFonts.paint_px(self, "ui", label, at, size, Color(0.85, 0.86, 0.88, 0.80))
 
 
 func _draw_options_help_button(window: Vector2, image: Vector2) -> void:
