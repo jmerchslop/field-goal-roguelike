@@ -887,7 +887,7 @@ func _select_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_F9:
+	if _debug_keys_on() and key.keycode == KEY_F9:
 		tap_f9()
 		return
 	if Settings.pressed_event(event, "trophy"):
@@ -948,9 +948,9 @@ func _select_input(event: InputEvent) -> void:
 		_step_tad(-1)
 	elif key.keycode == KEY_BRACKETRIGHT:
 		_step_tad(1)
-	elif key.keycode == KEY_U and key.shift_pressed:
+	elif _debug_keys_on() and key.keycode == KEY_U and key.shift_pressed:
 		_debug_tad(true)
-	elif key.keycode == KEY_U:
+	elif _debug_keys_on() and key.keycode == KEY_U:
 		_debug_tad(false)
 	elif Settings.pressed_event(event, "confirm"):
 		_confirm_select()
@@ -1684,48 +1684,48 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cue("offer")
 		refresh_view()
 		return
-	if key.shift_pressed and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
+	if _debug_keys_on() and key.shift_pressed and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
 		var forced := _shift_weather(key.keycode)
 		if forced != "":
 			force_weather(forced)
 			return
-	if not key.shift_pressed and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and not run.awaiting_shop:
+	if _debug_keys_on() and not key.shift_pressed and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and not run.awaiting_shop:
 		var boss := _boss_force_key(key.keycode)
 		if boss != "":
 			force_weather(boss)
 			return
-	if key.keycode == KEY_Y and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING and not run.practicing:
+	if _debug_keys_on() and key.keycode == KEY_Y and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING and not run.practicing:
 		debug_too_weak(key.shift_pressed)
 		return
-	if key.keycode == KEY_V and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING and not run.practicing:
+	if _debug_keys_on() and key.keycode == KEY_V and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING and not run.practicing:
 		var note := run.debug_pk2(key.shift_pressed)
 		if note != "":
 			run.vitamin_note = note
 			_vitamin_time = 0.0
 		_sync_debug_loadout()
 		return
-	if key.keycode == KEY_B and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING and not run.practicing:
+	if _debug_keys_on() and key.keycode == KEY_B and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING and not run.practicing:
 		if run.arm_debug_ring():
 			refresh_view()
 		return
-	if key.keycode == KEY_H and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
+	if _debug_keys_on() and key.keycode == KEY_H and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
 		cycle_spot()
 		return
-	if key.keycode == KEY_J and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING:
+	if _debug_keys_on() and key.keycode == KEY_J and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan and logic.phase == KickLogic.Phase.AIMING:
 		cycle_debug_distance()
 		return
-	if key.keycode == KEY_K and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
+	if _debug_keys_on() and key.keycode == KEY_K and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
 		run.cycle_range_fixture()
 		_sync_debug_loadout()
 		return
-	if key.keycode == KEY_L and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
+	if _debug_keys_on() and key.keycode == KEY_L and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
 		if key.shift_pressed:
 			run.bump_style_fixture()
 		else:
 			run.cycle_style_fixture()
 		_sync_debug_loadout()
 		return
-	if key.keycode == KEY_W and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
+	if _debug_keys_on() and key.keycode == KEY_W and run.phase == RunLogic.Phase.PLAYING and not run.awaiting_offer and not run.awaiting_mulligan:
 		run.apply_debug_wind()
 		logic.wind_speed = run.wind_speed
 		logic.wind_direction = run.wind_direction
@@ -1748,7 +1748,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cue("belt")
 			apply_live_vitamins()
 			return
-		if key.keycode == KEY_C:
+		if _debug_keys_on() and key.keycode == KEY_C:
 			run.add_debug_cash()
 			_cash_time = 0.0
 			consider_too_weak()
@@ -1809,6 +1809,10 @@ func _confirm_kick() -> void:
 	if logic.insured:
 		run.consume_insurance()
 	refresh_view()
+
+
+func _debug_keys_on() -> bool:
+	return OS.is_debug_build()
 
 
 func _boss_force_key(code: Key) -> String:
@@ -3178,7 +3182,7 @@ func _shop_input(event: InputEvent) -> void:
 	elif Settings.pressed_event(event, "shop_reroll"):
 		if run.reroll_shop():
 			_cue("shop")
-	elif key != null and key.keycode == KEY_C:
+	elif _debug_keys_on() and key != null and key.keycode == KEY_C:
 		run.add_debug_cash()
 		_cash_time = 0.0
 	elif Settings.pressed_event(event, "confirm") or (key != null and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER)):
