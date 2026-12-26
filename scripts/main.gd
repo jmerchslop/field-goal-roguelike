@@ -132,6 +132,8 @@ var offer_hover_age := 0.08
 var offer_primed := false
 var help_open := false
 var help_page := 0
+var first_run_help_live := false
+var _first_run_help_open := false
 var _beams: Node3D
 var _beam_mat: ShaderMaterial
 var _pool_mat: ShaderMaterial
@@ -2610,6 +2612,7 @@ func _load_then(kind: String, mode: String, work: Callable) -> void:
 		if _veil != null:
 			_veil.set_status(LOADING_READY_STATUS)
 			_veil.close(true)
+		_after_loading_card(kind)
 		return
 	var started := Time.get_ticks_msec()
 	await get_tree().process_frame
@@ -2624,6 +2627,34 @@ func _load_then(kind: String, mode: String, work: Callable) -> void:
 		await get_tree().process_frame
 	if _veil != null:
 		_veil.close(false)
+	_after_loading_card(kind)
+
+
+func _after_loading_card(kind: String) -> void:
+	if kind == "start":
+		_maybe_first_run_help(true)
+
+
+func _first_run_help_allowed() -> bool:
+	if _taking_pictures:
+		return false
+	if first_run_help_live:
+		return true
+	if DisplayServer.get_name() == "headless" or OS.has_feature("headless"):
+		return false
+	return true
+
+
+func _maybe_first_run_help(is_new_run: bool) -> void:
+	if not is_new_run:
+		return
+	if Settings.help_seen:
+		return
+	if not _first_run_help_allowed():
+		return
+	_first_run_help_open = true
+	_open_pause()
+	_open_help()
 
 
 func _leave_character_select() -> void:
@@ -2776,6 +2807,10 @@ func _close_help() -> void:
 	if help_open:
 		_cue("options")
 	help_open = false
+	if _first_run_help_open:
+		_first_run_help_open = false
+		Settings.help_seen = true
+		Settings.save_file()
 	if front.screen == FrontEnd.Screen.OPTIONS or pause_settings:
 		front.focus = front.focus_index("help")
 	else:

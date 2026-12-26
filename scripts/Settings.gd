@@ -39,6 +39,7 @@ var crowd := CROWD_DEFAULT
 var sfx := SFX_DEFAULT
 var ball_cam := KickConstants.BALL_CAM_DEFAULT
 var fullscreen := false
+var help_seen := false
 var binds: Dictionary = {}
 
 
@@ -75,6 +76,7 @@ func load_file() -> void:
 	sfx = _clamp_volume(cfg.get_value("audio", "sfx", SFX_DEFAULT))
 	ball_cam = bool(cfg.get_value("video", "ball_cam", KickConstants.BALL_CAM_DEFAULT))
 	fullscreen = bool(cfg.get_value("video", "fullscreen", false))
+	help_seen = bool(cfg.get_value("ui", "help_seen", false))
 	for row in ACTION_ROWS:
 		var id := str(row["id"])
 		binds[id] = int(cfg.get_value("input", id, int(row["key"])))
@@ -89,6 +91,7 @@ func save_file() -> void:
 	cfg.set_value("audio", "sfx", sfx)
 	cfg.set_value("video", "ball_cam", ball_cam)
 	cfg.set_value("video", "fullscreen", fullscreen)
+	cfg.set_value("ui", "help_seen", help_seen)
 	for id in binds.keys():
 		cfg.set_value("input", str(id), int(binds[id]))
 	cfg.save(file_path)
