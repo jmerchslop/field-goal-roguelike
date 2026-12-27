@@ -7,6 +7,8 @@ config_version=5
 
 config/name="Overtime 2000"
 config/description="One playable field goal kick."
+config/icon="res://art/icon/icon_256.png"
+config/windows_native_icon="res://art/icon/overtime_2000.ico"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/flush_stdout_on_print=true
